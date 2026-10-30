@@ -1,0 +1,26 @@
+<main class="viewer" aria-label="Map viewer">
+  <canvas
+    #mapCanvas
+    class="viewer__canvas"
+    [attr.aria-label]="mode() === 'globe' ? 'World map. Drag to rotate and scroll to zoom the globe.' : 'World map. Drag to pan and scroll to zoom the Mercator map.'"
+  ></canvas>
+
+  <button
+    class="viewer__mode-switch"
+    type="button"
+    [attr.aria-pressed]="mode() === 'mercator'"
+    [attr.aria-label]="mode() === 'globe' ? 'Current view: 3D Globe. Switch to 2D Mercator.' : 'Current view: 2D Mercator. Switch to 3D Globe.'"
+    (click)="toggleMode()"
+  >
+    {{ mode() === 'globe' ? '3D Globe' : '2D Mercator' }}
+  </button>
+
+  <div class="viewer__zoom-controls" role="group" aria-label="Zoom controls">
+    <button class="viewer__zoom-button" type="button" aria-label="Zoom in" (click)="zoomIn()">+</button>
+    <button class="viewer__zoom-button" type="button" aria-label="Zoom out" (click)="zoomOut()">−</button>
+  </div>
+
+  @if (status()) {
+    <p class="viewer__status" role="status">{{ status() }}</p>
+  }
+</main>

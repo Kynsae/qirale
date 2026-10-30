@@ -19,171 +19,6 @@ const MIN_ZOOM = 0.75;
 const MAX_GLOBE_ZOOM = 20;
 const MAX_MAP_ZOOM = 20;
 
-const OCEAN_VERTEX_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in vec2 a_position;
-out vec2 v_position;
-
-void main() {
-  v_position = a_position;
-  gl_Position = vec4(a_position, 0.0, 1.0);
-}`;
-
-const OCEAN_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in vec2 v_position;
-uniform int u_mode;
-uniform vec2 u_globeScale;
-uniform vec2 u_center;
-uniform vec4 u_oceanColor;
-out vec4 outColor;
-
-const float PI = 3.1415926535897932384626433832795;
-const float MERCATOR_MAX_LAT = 85.0511287798066;
-
-void main() {
-  if (u_mode != 0) {
-    outColor = u_oceanColor;
-    return;
-  }
-
-  vec2 spherePosition = v_position / u_globeScale;
-  float radiusSquared = dot(spherePosition, spherePosition);
-  if (radiusSquared > 1.0) discard;
-  float facing = sqrt(max(0.0, 1.0 - radiusSquared));
-  float shade = 0.92 + facing * 0.08;
-  vec3 viewPoint = vec3(spherePosition, facing);
-  vec3 ocean = u_oceanColor.rgb * shade;
-  outColor = vec4(ocean, 1.0);
-}`;
-
-const LAND_VERTEX_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in vec2 a_geo;
-uniform vec2 u_center;
-uniform vec2 u_mapScale;
-uniform float u_centerMercatorY;
-uniform float u_wrapOffset;
-out float v_relativeLongitude;
-
-const float PI = 3.1415926535897932384626433832795;
-const float MERCATOR_LIMIT_LAT = 85.0511287798066;
-
-void main() {
-  float longitude = radians(a_geo.x + u_wrapOffset);
-  float latitude = radians(clamp(a_geo.y, -MERCATOR_LIMIT_LAT, MERCATOR_LIMIT_LAT));
-  float relativeLongitude = longitude - u_center.x;
-  v_relativeLongitude = relativeLongitude;
-  float mercator = log(tan(PI * 0.25 + latitude * 0.5));
-  gl_Position = vec4(relativeLongitude * u_mapScale.x,
-    (mercator - u_centerMercatorY) * u_mapScale.y, 0.0, 1.0);
-}`;
-
-const LAND_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in float v_relativeLongitude;
-uniform vec4 u_color;
-out vec4 outColor;
-
-const float PI = 3.1415926535897932384626433832795;
-
-void main() {
-  if (abs(v_relativeLongitude) > PI + 0.000001) discard;
-  outColor = u_color;
-}`;
-
-const BORDER_VERTEX_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in vec2 a_mapPosition;
-uniform vec2 u_mapScale;
-uniform vec2 u_center;
-uniform float u_centerMercatorY;
-uniform float u_wrapOffset;
-out float v_relativeLongitude;
-
-void main() {
-  float relativeLongitude = a_mapPosition.x + u_wrapOffset - u_center.x;
-  v_relativeLongitude = relativeLongitude;
-  gl_Position = vec4(relativeLongitude * u_mapScale.x,
-    (a_mapPosition.y - u_centerMercatorY) * u_mapScale.y, 0.0, 1.0);
-}`;
-
-const BORDER_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in float v_relativeLongitude;
-uniform vec4 u_color;
-out vec4 outColor;
-
-const float PI = 3.1415926535897932384626433832795;
-
-void main() {
-  if (abs(v_relativeLongitude) > PI + 0.000001) discard;
-  outColor = u_color;
-}`;
-
-const GLOBE_GEOMETRY_VERTEX_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in vec2 a_geo;
-uniform vec2 u_center;
-uniform vec2 u_globeScale;
-out float v_frontFacing;
-
-void main() {
-  float longitude = radians(a_geo.x);
-  float latitude = radians(a_geo.y);
-  float cosLatitude = cos(latitude);
-  vec3 worldPoint = vec3(
-    cosLatitude * sin(longitude),
-    sin(latitude),
-    cosLatitude * cos(longitude)
-  );
-
-  float sinLongitude = sin(u_center.x);
-  float cosLongitude = cos(u_center.x);
-  vec3 longitudeUnrotated = vec3(
-    worldPoint.x * cosLongitude - worldPoint.z * sinLongitude,
-    worldPoint.y,
-    worldPoint.x * sinLongitude + worldPoint.z * cosLongitude
-  );
-  float sinLatitude = sin(u_center.y);
-  float cosCenterLatitude = cos(u_center.y);
-  vec3 viewPoint = vec3(
-    longitudeUnrotated.x,
-    longitudeUnrotated.y * cosCenterLatitude - longitudeUnrotated.z * sinLatitude,
-    longitudeUnrotated.y * sinLatitude + longitudeUnrotated.z * cosCenterLatitude
-  );
-
-  v_frontFacing = viewPoint.z;
-  gl_Position = vec4(viewPoint.x * u_globeScale.x, viewPoint.y * u_globeScale.y, 0.0, 1.0);
-}`;
-
-const GLOBE_GEOMETRY_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-precision highp int;
-
-in float v_frontFacing;
-uniform vec4 u_color;
-out vec4 outColor;
-
-void main() {
-  if (v_frontFacing < 0.0) discard;
-  outColor = u_color;
-}`;
-
 interface MeshBuffer {
   buffer: WebGLBuffer | null;
   vertexCount: number;
@@ -201,10 +36,10 @@ interface MeshCollection {
 /** Native WebGL2 renderer for the local Natural Earth land polygons. */
 export class MapRenderer {
   private readonly gl: WebGL2RenderingContext;
-  private readonly oceanProgram: WebGLProgram;
-  private readonly landProgram: WebGLProgram;
-  private readonly borderProgram: WebGLProgram;
-  private readonly globeGeometryProgram: WebGLProgram;
+  private oceanProgram!: WebGLProgram;
+  private landProgram!: WebGLProgram;
+  private borderProgram!: WebGLProgram;
+  private globeGeometryProgram!: WebGLProgram;
   private readonly oceanBuffer: WebGLBuffer;
   private readonly resizeObserver?: ResizeObserver;
   private meshes?: MeshCollection;
@@ -276,14 +111,6 @@ export class MapRenderer {
     }
     this.gl = context;
 
-    this.oceanProgram = createProgram(this.gl, OCEAN_VERTEX_SHADER, OCEAN_FRAGMENT_SHADER);
-    this.landProgram = createProgram(this.gl, LAND_VERTEX_SHADER, LAND_FRAGMENT_SHADER);
-    this.borderProgram = createProgram(this.gl, BORDER_VERTEX_SHADER, BORDER_FRAGMENT_SHADER);
-    this.globeGeometryProgram = createProgram(
-      this.gl,
-      GLOBE_GEOMETRY_VERTEX_SHADER,
-      GLOBE_GEOMETRY_FRAGMENT_SHADER,
-    );
     this.oceanBuffer = this.createOceanBuffer();
 
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
@@ -305,13 +132,38 @@ export class MapRenderer {
   }
 
   async loadLandData(url: string): Promise<void> {
-    const response = await fetch(url);
+    const [
+      response,
+      oceanVertex,
+      oceanFragment,
+      landVertex,
+      landFragment,
+      borderVertex,
+      borderFragment,
+      globeVertex,
+      globeFragment,
+    ] = await Promise.all([
+      fetch(url),
+      loadShaderSource('ocean.vert.glsl'),
+      loadShaderSource('ocean.frag.glsl'),
+      loadShaderSource('mercator-land.vert.glsl'),
+      loadShaderSource('mercator-land.frag.glsl'),
+      loadShaderSource('mercator-borders.vert.glsl'),
+      loadShaderSource('mercator-borders.frag.glsl'),
+      loadShaderSource('globe-geometry.vert.glsl'),
+      loadShaderSource('globe-geometry.frag.glsl'),
+    ]);
+    if (this.isDestroyed) return;
     if (!response.ok) {
       throw new Error(`Could not load the local map data (HTTP ${response.status}).`);
     }
 
     const polygons = parsePolygonShapefile(await response.arrayBuffer());
     const data = buildLandMeshes(polygons);
+    this.oceanProgram = createProgram(this.gl, oceanVertex, oceanFragment);
+    this.landProgram = createProgram(this.gl, landVertex, landFragment);
+    this.borderProgram = createProgram(this.gl, borderVertex, borderFragment);
+    this.globeGeometryProgram = createProgram(this.gl, globeVertex, globeFragment);
     this.meshes = {
       globeSurface: this.createMesh(data.globeSurface),
       globeFillCommands: data.globeFillCommands,
@@ -352,10 +204,10 @@ export class MapRenderer {
 
     const gl = this.gl;
     gl.deleteBuffer(this.oceanBuffer);
-    gl.deleteProgram(this.oceanProgram);
-    gl.deleteProgram(this.landProgram);
-    gl.deleteProgram(this.borderProgram);
-    gl.deleteProgram(this.globeGeometryProgram);
+    if (this.oceanProgram) gl.deleteProgram(this.oceanProgram);
+    if (this.landProgram) gl.deleteProgram(this.landProgram);
+    if (this.borderProgram) gl.deleteProgram(this.borderProgram);
+    if (this.globeGeometryProgram) gl.deleteProgram(this.globeGeometryProgram);
     if (this.meshes) {
       Object.values(this.meshes).forEach(({ buffer }) => {
         if (buffer) gl.deleteBuffer(buffer);
@@ -456,6 +308,7 @@ export class MapRenderer {
   }
 
   private draw(): void {
+    if (!this.oceanProgram || !this.landProgram || !this.borderProgram || !this.globeGeometryProgram) return;
     const gl = this.gl;
     gl.clearColor(...BACKGROUND_COLOR);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -475,7 +328,6 @@ export class MapRenderer {
     gl.useProgram(this.oceanProgram);
     this.setUniform1i(this.oceanProgram, 'u_mode', isGlobe ? 0 : 1);
     this.setUniform2f(this.oceanProgram, 'u_globeScale', globeScale[0], globeScale[1]);
-    this.setUniform2f(this.oceanProgram, 'u_center', center[0], center[1]);
     this.setUniform4f(this.oceanProgram, 'u_oceanColor', OCEAN_COLOR);
     this.bindMesh(this.oceanProgram, this.oceanBuffer, 6, 'a_position', 2);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -595,6 +447,25 @@ export class MapRenderer {
     const location = this.gl.getUniformLocation(program, name);
     this.gl.uniform4f(location, value[0], value[1], value[2], value[3]);
   }
+}
+
+async function loadShaderSource(fileName: string): Promise<string> {
+  const url = new URL(`shaders/${fileName}`, document.baseURI).toString();
+  const response = await fetch(url, { cache: 'no-cache' });
+  if (!response.ok) {
+    throw new Error(
+      `Could not load the local shader source "${fileName}" from ${response.url || url} (HTTP ${response.status}).`,
+    );
+  }
+  const source = (await response.text()).replace(/^\uFEFF/, '');
+  if (!source.trimStart().startsWith('#version 300 es')) {
+    const preview = source.trimStart().slice(0, 80).replace(/\s+/g, ' ');
+    throw new Error(
+      `The local shader source "${fileName}" from ${response.url || url} is not GLSL. ` +
+        `The server may have returned the app's HTML fallback: "${preview}".`,
+    );
+  }
+  return source;
 }
 
 function createProgram(gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: string): WebGLProgram {
