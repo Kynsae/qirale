@@ -1,10 +1,10 @@
 import {
   buildLandMeshes,
+  type FillDrawCommand,
   latitudeFromMercatorY,
   mercatorY,
   parsePolygonShapefile,
   wrapLongitude,
-  WORLD_MAP_MASK_SIZE,
 } from './map-geometry';
 
 export type MapViewMode = 'globe' | 'mercator';
@@ -39,8 +39,6 @@ in vec2 v_position;
 uniform int u_mode;
 uniform vec2 u_globeScale;
 uniform vec2 u_center;
-uniform sampler2D u_worldMap;
-uniform vec4 u_landColor;
 uniform vec4 u_oceanColor;
 out vec4 outColor;
 
@@ -53,41 +51,14 @@ void main() {
     return;
   }
 
-  vec2 worldUv;
   vec2 spherePosition = v_position / u_globeScale;
   float radiusSquared = dot(spherePosition, spherePosition);
   if (radiusSquared > 1.0) discard;
   float facing = sqrt(max(0.0, 1.0 - radiusSquared));
   float shade = 0.92 + facing * 0.08;
   vec3 viewPoint = vec3(spherePosition, facing);
-  float sinLatitude = sin(u_center.y);
-  float cosLatitude = cos(u_center.y);
-  vec3 latitudeUnrotated = vec3(
-    viewPoint.x,
-    viewPoint.y * cosLatitude + viewPoint.z * sinLatitude,
-    -viewPoint.y * sinLatitude + viewPoint.z * cosLatitude
-  );
-  float sinLongitude = sin(u_center.x);
-  float cosLongitude = cos(u_center.x);
-  vec3 worldPoint = vec3(
-    latitudeUnrotated.x * cosLongitude + latitudeUnrotated.z * sinLongitude,
-    latitudeUnrotated.y,
-    -latitudeUnrotated.x * sinLongitude + latitudeUnrotated.z * cosLongitude
-  );
-  float longitude = atan(worldPoint.x, worldPoint.z);
-  float latitude = clamp(
-    asin(clamp(worldPoint.y, -1.0, 1.0)),
-    radians(-MERCATOR_MAX_LAT),
-    radians(MERCATOR_MAX_LAT)
-  );
-  float mercatorY = log(tan(PI * 0.25 + latitude * 0.5));
-  worldUv = vec2((longitude + PI) / (2.0 * PI), (mercatorY + PI) / (2.0 * PI));
-
-  vec4 worldMap = texture(u_worldMap, worldUv);
   vec3 ocean = u_oceanColor.rgb * shade;
-  float landAntialias = max(fwidth(worldMap.r) * 0.5, 0.035);
-  float land = smoothstep(0.5 - landAntialias, 0.5 + landAntialias, worldMap.r);
-  outColor = vec4(mix(ocean, u_landColor.rgb, land), 1.0);
+  outColor = vec4(ocean, 1.0);
 }`;
 
 const LAND_VERTEX_SHADER = `#version 300 es
@@ -162,7 +133,7 @@ void main() {
   outColor = u_color;
 }`;
 
-const GLOBE_BORDER_VERTEX_SHADER = `#version 300 es
+const GLOBE_GEOMETRY_VERTEX_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 
@@ -200,7 +171,7 @@ void main() {
   gl_Position = vec4(viewPoint.x * u_globeScale.x, viewPoint.y * u_globeScale.y, 0.0, 1.0);
 }`;
 
-const GLOBE_BORDER_FRAGMENT_SHADER = `#version 300 es
+const GLOBE_GEOMETRY_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 
@@ -219,8 +190,10 @@ interface MeshBuffer {
 }
 
 interface MeshCollection {
-  mercatorLand: MeshBuffer;
-  mercatorWater: MeshBuffer;
+  globeSurface: MeshBuffer;
+  globeFillCommands: FillDrawCommand[];
+  mercatorSurface: MeshBuffer;
+  mercatorFillCommands: FillDrawCommand[];
   countryBorderLines: MeshBuffer;
   countryBorderGeoLines: MeshBuffer;
 }
@@ -231,12 +204,10 @@ export class MapRenderer {
   private readonly oceanProgram: WebGLProgram;
   private readonly landProgram: WebGLProgram;
   private readonly borderProgram: WebGLProgram;
-  private readonly globeBorderProgram: WebGLProgram;
+  private readonly globeGeometryProgram: WebGLProgram;
   private readonly oceanBuffer: WebGLBuffer;
-  private readonly worldMaskSize: number;
   private readonly resizeObserver?: ResizeObserver;
   private meshes?: MeshCollection;
-  private worldMaskTexture?: WebGLTexture;
   private mode: MapViewMode = 'globe';
   private centerLongitude = 0;
   private centerLatitude = 0;
@@ -304,15 +275,15 @@ export class MapRenderer {
       throw new Error('WebGL2 is unavailable in this browser.');
     }
     this.gl = context;
-    this.worldMaskSize = Math.min(
-      WORLD_MAP_MASK_SIZE,
-      this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number,
-    );
 
     this.oceanProgram = createProgram(this.gl, OCEAN_VERTEX_SHADER, OCEAN_FRAGMENT_SHADER);
     this.landProgram = createProgram(this.gl, LAND_VERTEX_SHADER, LAND_FRAGMENT_SHADER);
     this.borderProgram = createProgram(this.gl, BORDER_VERTEX_SHADER, BORDER_FRAGMENT_SHADER);
-    this.globeBorderProgram = createProgram(this.gl, GLOBE_BORDER_VERTEX_SHADER, GLOBE_BORDER_FRAGMENT_SHADER);
+    this.globeGeometryProgram = createProgram(
+      this.gl,
+      GLOBE_GEOMETRY_VERTEX_SHADER,
+      GLOBE_GEOMETRY_FRAGMENT_SHADER,
+    );
     this.oceanBuffer = this.createOceanBuffer();
 
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
@@ -342,12 +313,13 @@ export class MapRenderer {
     const polygons = parsePolygonShapefile(await response.arrayBuffer());
     const data = buildLandMeshes(polygons);
     this.meshes = {
-      mercatorLand: this.createMesh(data.mercatorLand),
-      mercatorWater: this.createMesh(data.mercatorWater),
+      globeSurface: this.createMesh(data.globeSurface),
+      globeFillCommands: data.globeFillCommands,
+      mercatorSurface: this.createMesh(data.mercatorSurface),
+      mercatorFillCommands: data.mercatorFillCommands,
       countryBorderLines: this.createMesh(data.countryBorderLines),
       countryBorderGeoLines: this.createMesh(data.countryBorderGeoLines),
     };
-    this.worldMaskTexture = this.createWorldMaskTexture();
     this.invalidate();
   }
 
@@ -383,8 +355,7 @@ export class MapRenderer {
     gl.deleteProgram(this.oceanProgram);
     gl.deleteProgram(this.landProgram);
     gl.deleteProgram(this.borderProgram);
-    gl.deleteProgram(this.globeBorderProgram);
-    if (this.worldMaskTexture) gl.deleteTexture(this.worldMaskTexture);
+    gl.deleteProgram(this.globeGeometryProgram);
     if (this.meshes) {
       Object.values(this.meshes).forEach(({ buffer }) => {
         if (buffer) gl.deleteBuffer(buffer);
@@ -505,31 +476,18 @@ export class MapRenderer {
     this.setUniform1i(this.oceanProgram, 'u_mode', isGlobe ? 0 : 1);
     this.setUniform2f(this.oceanProgram, 'u_globeScale', globeScale[0], globeScale[1]);
     this.setUniform2f(this.oceanProgram, 'u_center', center[0], center[1]);
-    this.setUniform4f(this.oceanProgram, 'u_landColor', LAND_COLOR);
     this.setUniform4f(this.oceanProgram, 'u_oceanColor', OCEAN_COLOR);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.worldMaskTexture ?? null);
-    this.setUniform1i(this.oceanProgram, 'u_worldMap', 0);
     this.bindMesh(this.oceanProgram, this.oceanBuffer, 6, 'a_position', 2);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
     if (!this.meshes) return;
     if (isGlobe) {
+      this.drawGlobeLand(center, globeScale);
       this.drawGlobeBorders(center, globeScale);
       return;
     }
 
-    gl.useProgram(this.landProgram);
-    this.setUniform2f(this.landProgram, 'u_center', center[0], center[1]);
-    this.setUniform2f(this.landProgram, 'u_mapScale', mapScale[0], mapScale[1]);
-    this.setUniform1f(this.landProgram, 'u_centerMercatorY', mercatorY(this.centerLatitude));
-    this.setUniform4f(this.landProgram, 'u_color', LAND_COLOR);
-    this.drawMapCopies(this.meshes.mercatorLand);
-
-    if (this.meshes.mercatorWater.vertexCount > 0) {
-      this.setUniform4f(this.landProgram, 'u_color', OCEAN_COLOR);
-      this.drawMapCopies(this.meshes.mercatorWater);
-    }
+    this.drawMercatorLand(center, mapScale);
 
     gl.useProgram(this.borderProgram);
     this.setUniform2f(this.borderProgram, 'u_center', center[0], center[1]);
@@ -543,90 +501,66 @@ export class MapRenderer {
     }
   }
 
+  private drawGlobeLand(center: number[], globeScale: number[]): void {
+    const program = this.globeGeometryProgram;
+    this.gl.useProgram(program);
+    this.setUniform2f(program, 'u_center', center[0], center[1]);
+    this.setUniform2f(program, 'u_globeScale', globeScale[0], globeScale[1]);
+    for (const command of this.meshes!.globeFillCommands) {
+      this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
+      this.drawMeshRange(
+        program,
+        this.meshes!.globeSurface,
+        command.firstVertex,
+        command.vertexCount,
+      );
+    }
+  }
+
+  private drawMercatorLand(center: number[], mapScale: number[]): void {
+    const program = this.landProgram;
+    this.gl.useProgram(program);
+    this.setUniform2f(program, 'u_center', center[0], center[1]);
+    this.setUniform2f(program, 'u_mapScale', mapScale[0], mapScale[1]);
+    this.setUniform1f(program, 'u_centerMercatorY', mercatorY(this.centerLatitude));
+
+    for (const command of this.meshes!.mercatorFillCommands) {
+      this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
+      this.drawMapCopies(
+        this.meshes!.mercatorSurface,
+        command.firstVertex,
+        command.vertexCount,
+      );
+    }
+  }
+
   private drawGlobeBorders(center: number[], globeScale: number[]): void {
     const gl = this.gl;
-    gl.useProgram(this.globeBorderProgram);
-    this.setUniform2f(this.globeBorderProgram, 'u_center', center[0], center[1]);
-    this.setUniform2f(this.globeBorderProgram, 'u_globeScale', globeScale[0], globeScale[1]);
-    this.setUniform4f(this.globeBorderProgram, 'u_color', BORDER_COLOR);
+    gl.useProgram(this.globeGeometryProgram);
+    this.setUniform2f(this.globeGeometryProgram, 'u_center', center[0], center[1]);
+    this.setUniform2f(this.globeGeometryProgram, 'u_globeScale', globeScale[0], globeScale[1]);
+    this.setUniform4f(this.globeGeometryProgram, 'u_color', BORDER_COLOR);
     gl.lineWidth(1);
-    this.drawLines(this.globeBorderProgram, this.meshes!.countryBorderGeoLines, 'a_geo');
+    this.drawLines(this.globeGeometryProgram, this.meshes!.countryBorderGeoLines, 'a_geo');
   }
 
-  private drawMapCopies(mesh: MeshBuffer): void {
+  private drawMapCopies(mesh: MeshBuffer, firstVertex: number, vertexCount: number): void {
     for (const offset of [-360, 0, 360]) {
       this.setUniform1f(this.landProgram, 'u_wrapOffset', offset);
-      this.drawMesh(this.landProgram, mesh);
+      this.drawMeshRange(this.landProgram, mesh, firstVertex, vertexCount);
     }
   }
 
-  private createWorldMaskTexture(): WebGLTexture {
-    const gl = this.gl;
-    const texture = gl.createTexture();
-    if (!texture) throw new Error('Could not allocate the WebGL2 globe mask.');
-
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.R8,
-      this.worldMaskSize,
-      this.worldMaskSize,
-      0,
-      gl.RED,
-      gl.UNSIGNED_BYTE,
-      null,
-    );
-
-    const framebuffer = gl.createFramebuffer();
-    if (!framebuffer) {
-      gl.deleteTexture(texture);
-      throw new Error('Could not allocate a framebuffer for the globe mask.');
-    }
-
-    try {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-        throw new Error('Could not initialize the WebGL2 globe mask.');
-      }
-
-      gl.viewport(0, 0, this.worldMaskSize, this.worldMaskSize);
-      gl.disable(gl.DEPTH_TEST);
-      gl.colorMask(true, true, true, true);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(this.landProgram);
-      this.setUniform2f(this.landProgram, 'u_center', 0, 0);
-      this.setUniform2f(this.landProgram, 'u_mapScale', 1 / Math.PI, 1 / Math.PI);
-      this.setUniform1f(this.landProgram, 'u_centerMercatorY', 0);
-      this.setUniform1f(this.landProgram, 'u_wrapOffset', 0);
-      gl.colorMask(true, false, false, false);
-      this.setUniform4f(this.landProgram, 'u_color', [1, 0, 0, 1]);
-      this.drawMesh(this.landProgram, this.meshes!.mercatorLand);
-      this.setUniform4f(this.landProgram, 'u_color', [0, 0, 0, 1]);
-      this.drawMesh(this.landProgram, this.meshes!.mercatorWater);
-    } catch (error) {
-      gl.deleteTexture(texture);
-      throw error;
-    } finally {
-      gl.colorMask(true, true, true, true);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.deleteFramebuffer(framebuffer);
-      gl.viewport(0, 0, this.width, this.height);
-    }
-
-    return texture;
-  }
-
-  private drawMesh(program: WebGLProgram, mesh: MeshBuffer, attribute = 'a_geo'): void {
-    if (!mesh.buffer || mesh.vertexCount === 0) return;
+  private drawMeshRange(
+    program: WebGLProgram,
+    mesh: MeshBuffer,
+    firstVertex: number,
+    vertexCount: number,
+    attribute = 'a_geo',
+  ): void {
+    if (!mesh.buffer || vertexCount === 0) return;
     this.bindMesh(program, mesh.buffer, mesh.vertexCount, attribute, 2);
-    this.gl.drawArrays(this.gl.TRIANGLES, 0, mesh.vertexCount);
+    this.gl.drawArrays(this.gl.TRIANGLES, firstVertex, vertexCount);
   }
 
   private drawLines(program: WebGLProgram, mesh: MeshBuffer, attribute: string): void {
