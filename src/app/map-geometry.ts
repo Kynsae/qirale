@@ -33,6 +33,37 @@ const EAR_EPSILON = 1e-10;
 const MESH_SIMPLIFICATION_TOLERANCE = 0.0001;
 const GLOBE_TESSELLATION_DIVISIONS = 6;
 
+type GeoProjector = (point: GeoPoint) => GeoPoint;
+
+function projectIdentity(point: GeoPoint): GeoPoint {
+  return point;
+}
+
+function projectMercatorForSimplification(point: GeoPoint): GeoPoint {
+  return {
+    longitude: point.longitude * Math.PI / 180,
+    latitude: mercatorY(point.latitude),
+  };
+}
+
+function projectSouthPolar(point: GeoPoint): GeoPoint {
+  const longitude = point.longitude * Math.PI / 180;
+  const radius = Math.tan((90 + point.latitude) * Math.PI / 360);
+  return {
+    longitude: radius * Math.sin(longitude),
+    latitude: -radius * Math.cos(longitude),
+  };
+}
+
+function unprojectSouthPolar(point: GeoPoint): GeoPoint {
+  const radius = Math.hypot(point.longitude, point.latitude);
+  if (radius < EAR_EPSILON) return { longitude: 0, latitude: -90 };
+  return {
+    longitude: Math.atan2(point.longitude, -point.latitude) * 180 / Math.PI,
+    latitude: -90 + 2 * Math.atan(radius) * 180 / Math.PI,
+  };
+}
+
 /** Read the polygon records from an ESRI Polygon shapefile (shape type 5). */
 export function parsePolygonShapefile(buffer: ArrayBuffer): LandPolygon[] {
   if (buffer.byteLength < SHAPEFILE_HEADER_BYTES) {
@@ -181,20 +212,39 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
     const outer = alignLongitudes(polygon.outer, polygon.outer);
     const southPolarCap = isSouthPolarCap(outer);
     const coastline = southPolarCap
-      ? outer.filter(({ latitude }) => latitude > -89.9)
+      ? prepareRingForTriangulation(
+        outer.filter(({ latitude }) => latitude > -89.9),
+        projectSouthPolar,
+        projectSouthPolar,
+      )
       : prepareRingForTriangulation(outer);
     const outerTriangles = southPolarCap
-      ? triangulateSouthPolarCap(outer)
+      ? triangulatePreparedRing(coastline, projectSouthPolar)
       : triangulatePreparedRing(coastline);
     const globeLandStart = globeSurface.length / 2;
-    appendGlobeTriangles(outerTriangles, globeSurface);
+    appendGlobeTriangles(
+      outerTriangles,
+      globeSurface,
+      southPolarCap ? projectSouthPolar : projectIdentity,
+      southPolarCap ? unprojectSouthPolar : projectIdentity,
+    );
     appendFillCommand(globeFillCommands, globeLandStart, globeSurface.length / 2, false);
 
     const mercatorLandStart = mercatorSurface.length / 2;
-    appendMercatorTriangles(outerTriangles, mercatorSurface);
+    const projectedTriangles = southPolarCap
+      ? globeSurface.slice(globeLandStart * 2)
+      : outerTriangles;
+    appendMercatorTriangles(projectedTriangles, mercatorSurface, southPolarCap);
     appendFillCommand(mercatorFillCommands, mercatorLandStart, mercatorSurface.length / 2, false);
-    appendMercatorTriangles(outerTriangles, mercatorLand);
-    appendCountryBorder(coastline, countryBorderLines, countryBorderGeoLines);
+    appendMercatorTriangles(projectedTriangles, mercatorLand, southPolarCap);
+    appendCountryBorder(
+      coastline,
+      countryBorderLines,
+      countryBorderGeoLines,
+      southPolarCap ? projectSouthPolar : projectIdentity,
+      southPolarCap ? unprojectSouthPolar : projectIdentity,
+      southPolarCap,
+    );
 
     for (const sourceHole of polygon.holes) {
       const hole = alignLongitudes(sourceHole, outer);
@@ -242,23 +292,28 @@ function appendFillCommand(
   commands.push({ firstVertex, vertexCount, water });
 }
 
-function appendGlobeTriangles(triangles: number[], output: number[]): void {
+function appendGlobeTriangles(
+  triangles: number[],
+  output: number[],
+  project: GeoProjector = projectIdentity,
+  unproject: GeoProjector = projectIdentity,
+): void {
   const divisions = GLOBE_TESSELLATION_DIVISIONS;
 
   for (let triangleOffset = 0; triangleOffset < triangles.length; triangleOffset += 6) {
-    const a = { longitude: triangles[triangleOffset], latitude: triangles[triangleOffset + 1] };
-    const b = { longitude: triangles[triangleOffset + 2], latitude: triangles[triangleOffset + 3] };
-    const c = { longitude: triangles[triangleOffset + 4], latitude: triangles[triangleOffset + 5] };
+    const a = project({ longitude: triangles[triangleOffset], latitude: triangles[triangleOffset + 1] });
+    const b = project({ longitude: triangles[triangleOffset + 2], latitude: triangles[triangleOffset + 3] });
+    const c = project({ longitude: triangles[triangleOffset + 4], latitude: triangles[triangleOffset + 5] });
     const grid: GeoPoint[][] = [];
 
     for (let alongB = 0; alongB <= divisions; alongB += 1) {
       const row: GeoPoint[] = [];
       for (let alongC = 0; alongB + alongC <= divisions; alongC += 1) {
         const alongA = divisions - alongB - alongC;
-        row.push({
+        row.push(unproject({
           longitude: (a.longitude * alongA + b.longitude * alongB + c.longitude * alongC) / divisions,
           latitude: (a.latitude * alongA + b.latitude * alongB + c.latitude * alongC) / divisions,
-        });
+        }));
       }
       grid.push(row);
     }
@@ -295,6 +350,9 @@ function appendCountryBorder(
   ring: GeoPoint[],
   mercatorLines: number[],
   geoLines: number[],
+  project: GeoProjector = projectIdentity,
+  unproject: GeoProjector = projectIdentity,
+  subdivideMercatorPath = false,
 ): void {
   if (ring.length < 2) return;
 
@@ -314,18 +372,44 @@ function appendCountryBorder(
     const length = Math.hypot(dx, dy);
     if (length < EAR_EPSILON) continue;
 
-    mercatorLines.push(ax, ay, bx, by);
+    const globeStart = project(a);
+    const globeEnd = project({ longitude: longitudeB, latitude: sourceB.latitude });
+    if (!subdivideMercatorPath) mercatorLines.push(ax, ay, bx, by);
+
     for (let step = 0; step < GLOBE_TESSELLATION_DIVISIONS; step += 1) {
       const start = step / GLOBE_TESSELLATION_DIVISIONS;
       const end = (step + 1) / GLOBE_TESSELLATION_DIVISIONS;
+      const geoStart = unproject(interpolatePoint(globeStart, globeEnd, start));
+      const geoEnd = unproject(interpolatePoint(globeStart, globeEnd, end));
       geoLines.push(
-        a.longitude + (longitudeB - a.longitude) * start,
-        a.latitude + (sourceB.latitude - a.latitude) * start,
-        a.longitude + (longitudeB - a.longitude) * end,
-        a.latitude + (sourceB.latitude - a.latitude) * end,
+        geoStart.longitude,
+        geoStart.latitude,
+        geoEnd.longitude,
+        geoEnd.latitude,
       );
+
+      if (subdivideMercatorPath) appendWrappedMercatorLine(mercatorLines, geoStart, geoEnd);
     }
   }
+}
+
+function appendWrappedMercatorLine(output: number[], start: GeoPoint, end: GeoPoint): void {
+  let endLongitude = end.longitude;
+  while (endLongitude - start.longitude > 180) endLongitude -= 360;
+  while (endLongitude - start.longitude < -180) endLongitude += 360;
+  output.push(
+    start.longitude * Math.PI / 180,
+    mercatorY(start.latitude),
+    endLongitude * Math.PI / 180,
+    mercatorY(end.latitude),
+  );
+}
+
+function interpolatePoint(a: GeoPoint, b: GeoPoint, fraction: number): GeoPoint {
+  return {
+    longitude: a.longitude + (b.longitude - a.longitude) * fraction,
+    latitude: a.latitude + (b.latitude - a.latitude) * fraction,
+  };
 }
 
 function isSouthPolarCap(ring: GeoPoint[]): boolean {
@@ -335,30 +419,6 @@ function isSouthPolarCap(ring: GeoPoint[]): boolean {
   return Math.min(...latitudes) < -89.9
     && Math.max(...latitudes) < -60
     && Math.max(...longitudes) - Math.min(...longitudes) > 300;
-}
-
-function triangulateSouthPolarCap(ring: GeoPoint[]): number[] {
-  const coastline = ring.filter(({ latitude }) => latitude > -89.9);
-  if (coastline.length < 3) return triangulatePreparedRing(prepareRingForTriangulation(ring));
-
-  const triangles: number[] = [];
-  for (let i = 0; i < coastline.length; i += 1) {
-    const a = coastline[i];
-    const next = coastline[(i + 1) % coastline.length];
-    let nextLongitude = next.longitude;
-    while (nextLongitude - a.longitude > 180) nextLongitude -= 360;
-    while (nextLongitude - a.longitude < -180) nextLongitude += 360;
-    const b = { longitude: nextLongitude, latitude: next.latitude };
-    const poleA = { longitude: a.longitude, latitude: -90 };
-    const poleB = { longitude: b.longitude, latitude: -90 };
-    appendPoint(triangles, a);
-    appendPoint(triangles, b);
-    appendPoint(triangles, poleB);
-    appendPoint(triangles, a);
-    appendPoint(triangles, poleB);
-    appendPoint(triangles, poleA);
-  }
-  return triangles;
 }
 
 export function mercatorY(latitude: number): number {
@@ -378,7 +438,11 @@ export function wrapLongitude(longitude: number): number {
   return ((longitude + 180) % 360 + 360) % 360 - 180;
 }
 
-function appendMercatorTriangles(triangles: number[], output: number[]): void {
+function appendMercatorTriangles(
+  triangles: number[],
+  output: number[],
+  unwrapTriangle = false,
+): void {
   const minLatitude = -MERCATOR_MAX_LATITUDE;
   const maxLatitude = MERCATOR_MAX_LATITUDE;
 
@@ -388,6 +452,7 @@ function appendMercatorTriangles(triangles: number[], output: number[]): void {
       { longitude: triangles[i + 2], latitude: triangles[i + 3] },
       { longitude: triangles[i + 4], latitude: triangles[i + 5] },
     ];
+    if (unwrapTriangle) unwrapTriangleLongitudes(triangle);
     const minLongitude = Math.min(...triangle.map(({ longitude }) => longitude));
     const maxLongitude = Math.max(...triangle.map(({ longitude }) => longitude));
     const firstStrip = Math.floor((minLongitude + 180) / 360);
@@ -411,6 +476,26 @@ function appendMercatorTriangles(triangles: number[], output: number[]): void {
       }
     }
   }
+}
+
+function unwrapTriangleLongitudes(triangle: GeoPoint[]): void {
+  const original = triangle.map(({ longitude }) => longitude);
+  let best = original;
+  let bestSpan = Number.POSITIVE_INFINITY;
+
+  for (const shiftB of [-360, 0, 360]) {
+    for (const shiftC of [-360, 0, 360]) {
+      const candidate = [original[0], original[1] + shiftB, original[2] + shiftC];
+      const span = Math.max(...candidate) - Math.min(...candidate);
+      if (span < bestSpan) {
+        best = candidate;
+        bestSpan = span;
+      }
+    }
+  }
+
+  triangle[1].longitude = best[1];
+  triangle[2].longitude = best[2];
 }
 
 function clipAgainstLongitude(points: GeoPoint[], boundary: number, keepGreater: boolean): GeoPoint[] {
@@ -455,13 +540,25 @@ function clipPolygon(
   return result;
 }
 
-function prepareRingForTriangulation(sourceRing: GeoPoint[]): GeoPoint[] {
-  return removeCollinearPoints(normalizeWinding(simplifyRing(sourceRing), true));
+function prepareRingForTriangulation(
+  sourceRing: GeoPoint[],
+  topologyProjection: GeoProjector = projectIdentity,
+  simplificationProjection: GeoProjector = projectMercatorForSimplification,
+): GeoPoint[] {
+  const simplified = simplifyRing(sourceRing, simplificationProjection);
+  return removeCollinearPoints(
+    normalizeWinding(simplified, true, topologyProjection),
+    topologyProjection,
+  );
 }
 
-function triangulatePreparedRing(ring: GeoPoint[]): number[] {
+function triangulatePreparedRing(
+  ring: GeoPoint[],
+  projection: GeoProjector = projectIdentity,
+): number[] {
   if (ring.length < 3) return [];
 
+  const projectedRing = ring.map(projection);
   const vertices = ring.map((_, index) => index);
   const triangles: number[] = [];
   let stalledPasses = 0;
@@ -472,21 +569,21 @@ function triangulatePreparedRing(ring: GeoPoint[]): number[] {
       const previousIndex = vertices[(i + vertices.length - 1) % vertices.length];
       const currentIndex = vertices[i];
       const nextIndex = vertices[(i + 1) % vertices.length];
-      const a = ring[previousIndex];
-      const b = ring[currentIndex];
-      const c = ring[nextIndex];
+      const a = projectedRing[previousIndex];
+      const b = projectedRing[currentIndex];
+      const c = projectedRing[nextIndex];
 
       if (cross(a, b, c) <= EAR_EPSILON) continue;
       if (vertices.some((pointIndex) => {
         if (pointIndex === previousIndex || pointIndex === currentIndex || pointIndex === nextIndex) return false;
-        const point = ring[pointIndex];
+        const point = projectedRing[pointIndex];
         if (samePoint(point, a) || samePoint(point, b) || samePoint(point, c)) return false;
         return pointInTriangle(point, a, b, c);
       })) continue;
 
-      appendPoint(triangles, a);
-      appendPoint(triangles, b);
-      appendPoint(triangles, c);
+      appendPoint(triangles, ring[previousIndex]);
+      appendPoint(triangles, ring[currentIndex]);
+      appendPoint(triangles, ring[nextIndex]);
       vertices.splice(i, 1);
       foundEar = true;
       break;
@@ -495,7 +592,7 @@ function triangulatePreparedRing(ring: GeoPoint[]): number[] {
     if (foundEar) {
       stalledPasses = 0;
     } else if (stalledPasses++ < 2) {
-      const index = findLeastCurvedVertex(vertices, ring);
+      const index = findLeastCurvedVertex(vertices, projectedRing);
       if (index < 0) break;
       vertices.splice(index, 1);
     } else {
@@ -513,14 +610,18 @@ function triangulatePreparedRing(ring: GeoPoint[]): number[] {
 }
 
 /** Keep map detail at subpixel scale while bounding triangulation cost for 10m data. */
-function simplifyRing(source: GeoPoint[]): GeoPoint[] {
+function simplifyRing(
+  source: GeoPoint[],
+  projection: GeoProjector = projectMercatorForSimplification,
+): GeoPoint[] {
   if (source.length < 4) return [...source];
 
   const points = [...source, source[0]];
   const projected = new Float64Array(points.length * 2);
-  points.forEach(({ longitude, latitude }, index) => {
-    projected[index * 2] = longitude * Math.PI / 180;
-    projected[index * 2 + 1] = mercatorY(latitude);
+  points.forEach((point, index) => {
+    const projectedPoint = projection(point);
+    projected[index * 2] = projectedPoint.longitude;
+    projected[index * 2 + 1] = projectedPoint.latitude;
   });
   const keep = new Uint8Array(points.length);
   keep[0] = 1;
@@ -590,18 +691,28 @@ function findLeastCurvedVertex(vertices: number[], ring: GeoPoint[]): number {
   return bestIndex;
 }
 
-function normalizeWinding(ring: GeoPoint[], counterClockwise: boolean): GeoPoint[] {
-  const isCounterClockwise = signedArea(ring) > 0;
+function normalizeWinding(
+  ring: GeoPoint[],
+  counterClockwise: boolean,
+  projection: GeoProjector = projectIdentity,
+): GeoPoint[] {
+  const isCounterClockwise = signedArea(ring.map(projection)) > 0;
   return isCounterClockwise === counterClockwise ? [...ring] : [...ring].reverse();
 }
 
-function removeCollinearPoints(source: GeoPoint[]): GeoPoint[] {
+function removeCollinearPoints(
+  source: GeoPoint[],
+  projection: GeoProjector = projectIdentity,
+): GeoPoint[] {
   const points = source.filter((point, index) => !samePoint(point, source[(index + source.length - 1) % source.length]));
   let changed = true;
   while (changed && points.length > 3) {
     changed = false;
     for (let i = 0; i < points.length; i += 1) {
-      if (Math.abs(cross(points[(i + points.length - 1) % points.length], points[i], points[(i + 1) % points.length])) <= EAR_EPSILON) {
+      const previous = projection(points[(i + points.length - 1) % points.length]);
+      const current = projection(points[i]);
+      const next = projection(points[(i + 1) % points.length]);
+      if (Math.abs(cross(previous, current, next)) <= EAR_EPSILON) {
         points.splice(i, 1);
         changed = true;
         break;
