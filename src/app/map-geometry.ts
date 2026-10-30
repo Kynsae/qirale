@@ -561,5 +561,3 @@ function samePoint(a: GeoPoint, b: GeoPoint): boolean {
 function appendPoint(output: number[], point: GeoPoint): void {
   output.push(point.longitude, point.latitude);
 }
-
-
