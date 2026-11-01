@@ -9,14 +9,14 @@ import {
 
 export type MapViewMode = 'globe' | 'mercator';
 
-const OCEAN_COLOR: [number, number, number, number] = [0.035, 0.13, 0.16, 1];
-const LAND_COLOR: [number, number, number, number] = [0.76, 0.82, 0.74, 1];
-const BORDER_COLOR: [number, number, number, number] = [0.18, 0.27, 0.25, 1];
-const BACKGROUND_COLOR: [number, number, number, number] = [0.012, 0.035, 0.05, 1];
+const OCEAN_COLOR: [number, number, number, number] = [0.1, 0.1, 0.1, 1];
+const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
+const BORDER_COLOR: [number, number, number, number] = [0.3, 0.3, 0.3, 1];
+const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 2;
 const MERCATOR_LIMIT = Math.PI;
-const MIN_ZOOM = 0.75;
-const MAX_GLOBE_ZOOM = 20;
+const MIN_ZOOM = 0.8;
+const MAX_GLOBE_ZOOM = 8;
 const MAX_MAP_ZOOM = 20;
 
 interface MeshBuffer {
