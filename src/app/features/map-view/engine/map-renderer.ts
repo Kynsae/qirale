@@ -371,21 +371,54 @@ export class MapRenderer {
     const maxZoom = this.mode === 'globe' ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM;
     const nextZoom = clamp(this.zoom * factor, minZoom, maxZoom);
     if (nextZoom === this.zoom) return;
+    const oldMapScale = this.mapScalePixels;
+    const oldGlobeRadius = this.globeRadiusPixels;
     this.zoom = nextZoom;
+    this.updateScales();
+
+    const bounds = this.canvas.getBoundingClientRect();
+    const pixelRatioX = this.width / Math.max(bounds.width, 1);
+    const pixelRatioY = this.height / Math.max(bounds.height, 1);
+    const focusX = ((clientX ?? bounds.left + bounds.width / 2) - (bounds.left + bounds.width / 2)) * pixelRatioX;
+    const focusY = ((bounds.top + bounds.height / 2) - (clientY ?? bounds.top + bounds.height / 2)) * pixelRatioY;
 
     if (this.mode === 'mercator') {
-      const bounds = this.canvas.getBoundingClientRect();
-      const pixelRatioX = this.width / Math.max(bounds.width, 1);
-      const pixelRatioY = this.height / Math.max(bounds.height, 1);
-      const focusX = ((clientX ?? bounds.left + bounds.width / 2) - (bounds.left + bounds.width / 2)) * pixelRatioX;
-      const focusY = ((bounds.top + bounds.height / 2) - (clientY ?? bounds.top + bounds.height / 2)) * pixelRatioY;
-      const oldScale = this.mapScalePixels;
-      const focusLongitude = this.centerLongitude * Math.PI / 180 + focusX / oldScale;
-      const focusMercatorY = mercatorY(this.centerLatitude) + focusY / oldScale;
-      this.updateScales();
+      const focusLongitude = this.centerLongitude * Math.PI / 180 + focusX / oldMapScale;
+      const focusMercatorY = mercatorY(this.centerLatitude) + focusY / oldMapScale;
       this.centerLongitude = wrapLongitude((focusLongitude - focusX / this.mapScalePixels) * 180 / Math.PI);
       const centerY = this.clampMercatorCenterY(focusMercatorY - focusY / this.mapScalePixels);
       this.centerLatitude = latitudeFromMercatorY(centerY);
+    } else {
+      const oldFocusX = focusX / oldGlobeRadius;
+      const oldFocusY = focusY / oldGlobeRadius;
+      const oldFocusRadiusSquared = oldFocusX ** 2 + oldFocusY ** 2;
+      if (oldFocusRadiusSquared <= 1) {
+        const surfacePoint = inverseRotateGlobePoint({
+          x: oldFocusX,
+          y: oldFocusY,
+          z: Math.sqrt(1 - oldFocusRadiusSquared),
+        }, this.centerLongitude * Math.PI / 180, this.centerLatitude * Math.PI / 180);
+        const newFocusX = focusX / this.globeRadiusPixels;
+        const newFocusY = focusY / this.globeRadiusPixels;
+        const newFocusRadiusSquared = newFocusX ** 2 + newFocusY ** 2;
+        if (newFocusRadiusSquared <= 1) {
+          const targetPoint = {
+            x: newFocusX,
+            y: newFocusY,
+            z: Math.sqrt(1 - newFocusRadiusSquared),
+          };
+          const orientation = findGlobeOrientationForPoint(
+            surfacePoint,
+            targetPoint,
+            this.centerLongitude * Math.PI / 180,
+            this.centerLatitude * Math.PI / 180,
+          );
+          if (orientation) {
+            this.centerLongitude = wrapLongitude(orientation.longitude * 180 / Math.PI);
+            this.centerLatitude = clamp(orientation.latitude * 180 / Math.PI, -85, 85);
+          }
+        }
+      }
     }
 
     this.updateScales();
@@ -710,6 +743,94 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+interface GlobePoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+function rotateGlobePoint(point: GlobePoint, longitude: number, latitude: number): GlobePoint {
+  const sinLongitude = Math.sin(longitude);
+  const cosLongitude = Math.cos(longitude);
+  const sinLatitude = Math.sin(latitude);
+  const cosLatitude = Math.cos(latitude);
+  const rotatedZ = sinLongitude * point.x + cosLongitude * point.z;
+  return {
+    x: cosLongitude * point.x - sinLongitude * point.z,
+    y: cosLatitude * point.y - sinLatitude * rotatedZ,
+    z: sinLatitude * point.y + cosLatitude * rotatedZ,
+  };
+}
+
+function inverseRotateGlobePoint(point: GlobePoint, longitude: number, latitude: number): GlobePoint {
+  const sinLongitude = Math.sin(longitude);
+  const cosLongitude = Math.cos(longitude);
+  const sinLatitude = Math.sin(latitude);
+  const cosLatitude = Math.cos(latitude);
+  const unpitchedY = cosLatitude * point.y + sinLatitude * point.z;
+  const unpitchedZ = -sinLatitude * point.y + cosLatitude * point.z;
+  return {
+    x: cosLongitude * point.x + sinLongitude * unpitchedZ,
+    y: unpitchedY,
+    z: -sinLongitude * point.x + cosLongitude * unpitchedZ,
+  };
+}
+
+function findGlobeOrientationForPoint(
+  surfacePoint: GlobePoint,
+  targetPoint: GlobePoint,
+  currentLongitude: number,
+  currentLatitude: number,
+): { longitude: number; latitude: number } | null {
+  const horizontalLength = Math.hypot(surfacePoint.x, surfacePoint.z);
+  if (horizontalLength < 1e-8) return null;
+
+  const longitudeRatio = targetPoint.x / horizontalLength;
+  if (Math.abs(longitudeRatio) > 1 + 1e-8) return null;
+
+  const longitudeOffset = Math.acos(clamp(longitudeRatio, -1, 1));
+  const pointLongitude = Math.atan2(surfacePoint.z, surfacePoint.x);
+  const latitudeLimit = 85 * Math.PI / 180;
+  let best: { longitude: number; latitude: number; error: number; movement: number } | undefined;
+
+  for (const candidate of [longitudeOffset - pointLongitude, -longitudeOffset - pointLongitude]) {
+    const longitude = nearestEquivalentAngle(candidate, currentLongitude);
+    const rotatedZ = Math.sin(longitude) * surfacePoint.x + Math.cos(longitude) * surfacePoint.z;
+    const latitude = clamp(
+      nearestEquivalentAngle(
+        Math.atan2(targetPoint.z, targetPoint.y) - Math.atan2(rotatedZ, surfacePoint.y),
+        currentLatitude,
+      ),
+      -latitudeLimit,
+      latitudeLimit,
+    );
+    const projected = rotateGlobePoint(surfacePoint, longitude, latitude);
+    const error = Math.hypot(
+      projected.x - targetPoint.x,
+      projected.y - targetPoint.y,
+      projected.z - targetPoint.z,
+    );
+    const movement = Math.hypot(
+      normalizeRadians(longitude - currentLongitude),
+      normalizeRadians(latitude - currentLatitude),
+    );
+
+    if (!best || error < best.error - 1e-9 || (Math.abs(error - best.error) <= 1e-9 && movement < best.movement)) {
+      best = { longitude, latitude, error, movement };
+    }
+  }
+
+  return best ? { longitude: best.longitude, latitude: best.latitude } : null;
+}
+
+function nearestEquivalentAngle(angle: number, reference: number): number {
+  return reference + normalizeRadians(angle - reference);
+}
+
+function normalizeRadians(angle: number): number {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
 function createGlobeRotation(longitude: number, latitude: number): Float32Array {
