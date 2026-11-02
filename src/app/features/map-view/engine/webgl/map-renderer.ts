@@ -497,7 +497,7 @@ export class MapRenderer {
 
     gl.useProgram(program);
     this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
-    this.setUniform1f(program, 'u_edgeExtent', 1 + strokeWidth);
+    this.setUniform1f(program, 'u_edgeExtent', 1 + strokeWidth * 5);
     this.setUniform1f(program, 'u_strokeWidth', strokeWidth);
     this.bindMesh(program, this.screenQuadBuffer, 'a_position', 2);
     gl.enable(gl.BLEND);

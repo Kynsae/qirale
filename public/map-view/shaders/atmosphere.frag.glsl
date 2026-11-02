@@ -17,15 +17,20 @@ void main() {
     u_strokeWidth * 0.5 + fwidth(radius),
     strokeDistance
   );
+  float blurWidth = max(u_strokeWidth * 5.5, fwidth(radius));
+  float softHalo = 0.3 * exp(-pow(strokeDistance / blurWidth, 2.0));
+  float outlineCoverage = max(strokeCoverage, softHalo);
 
-  if (radius > 1.0 && strokeCoverage <= 0.0) discard;
+  if (radius > 1.0 && outlineCoverage <= 0.1) discard;
 
   vec4 fillColor = mix(
     vec4(1.0, 1.0, 1.0, 0.0),
-    vec4(1.0, 1.0, 1.0, 0.1),
-    clamp(min(radius, 1.0) + dither * 0.05, 0.0, 1.0)
+    vec4(1.0, 1.0, 1.0, 0.11),
+    clamp((min(radius, 1.0) - 0.3) / 0.9 + dither * 0.05, 0.0, 1.0)
   );
+  float outlineOpacity = outlineCoverage * 0.6;
+  vec4 strokeColor = vec4(0.9, 0.9, 0.9, 1.0);
   outColor = radius > 1.0
-    ? vec4(1.0, 1.0, 1.0, strokeCoverage)
-    : mix(fillColor, vec4(1.0), strokeCoverage);
+    ? vec4(strokeColor.rgb, outlineOpacity)
+    : mix(fillColor, strokeColor, outlineOpacity);
 }
