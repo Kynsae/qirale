@@ -1,13 +1,11 @@
-import {
-  buildLandMeshes,
-  type FillDrawCommand,
-  latitudeFromMercatorY,
-  mercatorY,
-  parsePolygonShapefile,
-  wrapLongitude,
-} from './map-geometry';
+import type { FillDrawCommand } from '../../models/map-geometry';
+import type { MapAssets } from '../../models/map-assets';
+import type { MapViewMode } from '../../models/map-view-mode';
+import { MapInputController } from '../input/map-input-controller';
+import { latitudeFromMercatorY, mercatorY, wrapLongitude } from '../geometry/projection';
+import { createShaderProgram } from './shader-program';
 
-export type MapViewMode = 'globe' | 'mercator';
+export type { MapViewMode } from '../../models/map-view-mode';
 
 // Ocean fill color as normalized red, green, blue, and alpha channels.
 const OCEAN_COLOR: [number, number, number, number] = [0.1, 0.1, 0.1, 1];
@@ -29,13 +27,6 @@ const MIN_MAP_ZOOM = 1;
 const MAX_GLOBE_ZOOM = 10;
 // Highest allowed map scale multiplier relative to the width-fit scale.
 const MAX_MAP_ZOOM = 10;
-// Time in milliseconds for pointer velocity to decay by roughly two-thirds.
-const INERTIA_DECAY_TIME_MS = 300;
-// Stop the inertial pan once movement falls below 15 CSS pixels per second.
-const MIN_INERTIA_SPEED = 0.015;
-// Limit large pointer spikes from producing an excessive inertial fling.
-const MAX_INERTIA_SPEED = 2.5;
-
 interface MeshBuffer {
   buffer: WebGLBuffer | null;
   vertexCount: number;
@@ -62,7 +53,11 @@ export class MapRenderer {
   private globeGeometryProgram!: WebGLProgram;
   private readonly oceanBuffer: WebGLBuffer;
   private readonly resizeObserver?: ResizeObserver;
-  private readonly uniformLocations = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  private readonly inputController: MapInputController;
+  private readonly uniformLocations = new WeakMap<
+    WebGLProgram,
+    Map<string, WebGLUniformLocation | null>
+  >();
   private readonly attributeLocations = new WeakMap<WebGLProgram, Map<string, number>>();
   private meshBinding?: {
     buffer: WebGLBuffer;
@@ -80,72 +75,8 @@ export class MapRenderer {
   private height = 0;
   private mapScalePixels = 0;
   private globeRadiusPixels = 0;
-  private dragPointerId: number | null = null;
-  private lastPointerX = 0;
-  private lastPointerY = 0;
-  private lastPointerTime = 0;
-  private pointerVelocityX = 0;
-  private pointerVelocityY = 0;
-  private inertiaVelocityX = 0;
-  private inertiaVelocityY = 0;
-  private inertiaLastTime = 0;
-  private inertiaFrame = 0;
   private animationFrame = 0;
   private isDestroyed = false;
-
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || this.dragPointerId !== null) return;
-    this.stopInertia();
-    this.dragPointerId = event.pointerId;
-    this.lastPointerX = event.clientX;
-    this.lastPointerY = event.clientY;
-    this.lastPointerTime = event.timeStamp;
-    this.pointerVelocityX = 0;
-    this.pointerVelocityY = 0;
-    this.canvas.setPointerCapture(event.pointerId);
-    this.canvas.classList.add('is-dragging');
-    event.preventDefault();
-  };
-
-  private readonly onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== this.dragPointerId) return;
-    
-    const deltaX = event.clientX - this.lastPointerX;
-    const deltaY = event.clientY - this.lastPointerY;
-
-    const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
-    
-    this.pointerVelocityX += (deltaX / elapsed - this.pointerVelocityX);
-    this.pointerVelocityY += (deltaY / elapsed - this.pointerVelocityY);
-    this.lastPointerX = event.clientX;
-    this.lastPointerY = event.clientY;
-    this.lastPointerTime = event.timeStamp;
-    
-    this.pan(deltaX, deltaY);
-  };
-
-  private readonly onPointerEnd = (event: PointerEvent): void => {
-    this.dragPointerId = null;
-    this.canvas.classList.remove('is-dragging');
-
-    // Abort if the last recorded pointerMovement is older than 200ms.
-    if (event.timeStamp - this.lastPointerTime > 200) return;
-    
-    // Start inertia only if mouse velocity is more than 0.1
-    if (
-      Math.abs(this.pointerVelocityX) > 0.1 || 
-      Math.abs(this.pointerVelocityY) > 0.1
-    ) {
-      this.startInertia(this.pointerVelocityX, this.pointerVelocityY);
-    }
-  };
-
-  private readonly onWheel = (event: WheelEvent): void => {
-    if (event.deltaY === 0) return;
-    this.stopInertia();
-    event.preventDefault();
-    this.zoomBy(clamp(Math.exp(-event.deltaY * 0.001), 0.5, 2), event.clientX, event.clientY);
-  };
 
   private readonly onContextLost = (event: Event): void => {
     event.preventDefault();
@@ -170,13 +101,11 @@ export class MapRenderer {
     this.gl.disable(this.gl.DEPTH_TEST);
 
     this.oceanBuffer = this.createOceanBuffer();
-
-    this.canvas.addEventListener('pointerdown', this.onPointerDown);
-    this.canvas.addEventListener('pointermove', this.onPointerMove);
-    this.canvas.addEventListener('pointerup', this.onPointerEnd);
-    this.canvas.addEventListener('pointercancel', this.onPointerEnd);
-    this.canvas.addEventListener('lostpointercapture', this.onPointerEnd);
-    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.inputController = new MapInputController(
+      this.canvas,
+      (deltaX, deltaY) => this.pan(deltaX, deltaY),
+      (factor, clientX, clientY) => this.zoomBy(factor, clientX, clientY),
+    );
     this.canvas.addEventListener('webglcontextlost', this.onContextLost);
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -189,53 +118,30 @@ export class MapRenderer {
     this.resize();
   }
 
-  async loadLandData(url: string): Promise<void> {
-    const [
-      response,
-      oceanVertex,
-      oceanFragment,
-      landVertex,
-      landFragment,
-      borderVertex,
-      borderFragment,
-      globeVertex,
-      globeFragment,
-    ] = await Promise.all([
-      fetch(url),
-      loadShaderSource('ocean.vert.glsl'),
-      loadShaderSource('ocean.frag.glsl'),
-      loadShaderSource('mercator-land.vert.glsl'),
-      loadShaderSource('mercator-land.frag.glsl'),
-      loadShaderSource('mercator-borders.vert.glsl'),
-      loadShaderSource('mercator-borders.frag.glsl'),
-      loadShaderSource('globe-geometry.vert.glsl'),
-      loadShaderSource('globe-geometry.frag.glsl'),
-    ]);
+  loadAssets({ landMeshes, shaders }: MapAssets): void {
     if (this.isDestroyed) return;
-    if (!response.ok) {
-      throw new Error(`Could not load the local map data (HTTP ${response.status}).`);
-    }
-
-    const polygons = parsePolygonShapefile(await response.arrayBuffer());
-    const data = buildLandMeshes(polygons);
-    this.oceanProgram = createProgram(this.gl, oceanVertex, oceanFragment);
-    this.landProgram = createProgram(this.gl, landVertex, landFragment);
-    this.borderProgram = createProgram(this.gl, borderVertex, borderFragment);
-    this.globeGeometryProgram = createProgram(this.gl, globeVertex, globeFragment);
+    this.oceanProgram = createShaderProgram(this.gl, shaders.oceanVertex, shaders.oceanFragment);
+    this.landProgram = createShaderProgram(this.gl, shaders.landVertex, shaders.landFragment);
+    this.borderProgram = createShaderProgram(this.gl, shaders.borderVertex, shaders.borderFragment);
+    this.globeGeometryProgram = createShaderProgram(
+      this.gl,
+      shaders.globeVertex,
+      shaders.globeFragment,
+    );
     this.meshes = {
-      globeSurface: this.createMesh(data.globeSurface, 3, true),
-      globeFillCommands: data.globeFillCommands,
-      mercatorSurface: this.createMesh(data.mercatorSurface),
-      mercatorFillCommands: data.mercatorFillCommands,
-      countryBorderLines: this.createMesh(data.countryBorderLines),
-      countryBorderGeoLines: this.createMesh(data.countryBorderGeoLines, 3, true),
+      globeSurface: this.createMesh(landMeshes.globeSurface, 3, true),
+      globeFillCommands: landMeshes.globeFillCommands,
+      mercatorSurface: this.createMesh(landMeshes.mercatorSurface),
+      mercatorFillCommands: landMeshes.mercatorFillCommands,
+      countryBorderLines: this.createMesh(landMeshes.countryBorderLines),
+      countryBorderGeoLines: this.createMesh(landMeshes.countryBorderGeoLines, 3, true),
     };
     this.invalidate();
   }
 
   setMode(mode: MapViewMode): void {
     if (this.mode === mode) return;
-    this.stopInertia();
+    this.inputController.stopInertia();
     this.mode = mode;
     this.zoom = clamp(
       this.zoom,
@@ -248,27 +154,21 @@ export class MapRenderer {
   }
 
   zoomIn(): void {
-    this.stopInertia();
+    this.inputController.stopInertia();
     this.zoomBy(1.25);
   }
 
   zoomOut(): void {
-    this.stopInertia();
+    this.inputController.stopInertia();
     this.zoomBy(1 / 1.25);
   }
 
   destroy(): void {
     this.isDestroyed = true;
     cancelAnimationFrame(this.animationFrame);
-    this.stopInertia();
+    this.inputController.destroy();
     this.resizeObserver?.disconnect();
     if (!this.resizeObserver) window.removeEventListener('resize', this.resize);
-    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
-    this.canvas.removeEventListener('pointermove', this.onPointerMove);
-    this.canvas.removeEventListener('pointerup', this.onPointerEnd);
-    this.canvas.removeEventListener('pointercancel', this.onPointerEnd);
-    this.canvas.removeEventListener('lostpointercapture', this.onPointerEnd);
-    this.canvas.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
 
     const gl = this.gl;
@@ -316,8 +216,14 @@ export class MapRenderer {
     const pixelDeltaY = deltaY * pixelRatioY;
 
     if (this.mode === 'globe') {
-      this.centerLongitude = wrapLongitude(this.centerLongitude - (pixelDeltaX * 90) / this.globeRadiusPixels);
-      this.centerLatitude = clamp(this.centerLatitude + (pixelDeltaY * 90) / this.globeRadiusPixels, -85, 85);
+      this.centerLongitude = wrapLongitude(
+        this.centerLongitude - (pixelDeltaX * 90) / this.globeRadiusPixels,
+      );
+      this.centerLatitude = clamp(
+        this.centerLatitude + (pixelDeltaY * 90) / this.globeRadiusPixels,
+        -85,
+        85,
+      );
     } else {
       const longitudeDelta = (pixelDeltaX / this.mapScalePixels) * (180 / Math.PI);
       const mercatorDelta = pixelDeltaY / this.mapScalePixels;
@@ -326,44 +232,6 @@ export class MapRenderer {
       this.centerLatitude = latitudeFromMercatorY(centerY);
     }
     this.invalidate();
-  }
-
-  private startInertia(velocityX: number, velocityY: number): void {
-    const speed = Math.hypot(velocityX, velocityY);
-    if (speed < MIN_INERTIA_SPEED) return;
-    const speedScale = Math.min(1, MAX_INERTIA_SPEED / speed);
-    this.inertiaVelocityX = velocityX * speedScale;
-    this.inertiaVelocityY = velocityY * speedScale;
-    this.inertiaLastTime = performance.now();
-    this.inertiaFrame = requestAnimationFrame(this.stepInertia);
-  }
-
-  private readonly stepInertia = (time: number): void => {
-    this.inertiaFrame = 0;
-    if (this.isDestroyed || this.dragPointerId !== null) return;
-
-    const elapsed = time - this.inertiaLastTime;
-    this.inertiaLastTime = time;
-    if (elapsed > 100) {
-      this.stopInertia();
-      return;
-    }
-
-    const deltaTime = clamp(elapsed, 0, 32);
-    this.pan(this.inertiaVelocityX * deltaTime, this.inertiaVelocityY * deltaTime);
-    const decay = Math.exp(-deltaTime / INERTIA_DECAY_TIME_MS);
-    this.inertiaVelocityX *= decay;
-    this.inertiaVelocityY *= decay;
-
-    if (Math.hypot(this.inertiaVelocityX, this.inertiaVelocityY) < MIN_INERTIA_SPEED) return;
-    this.inertiaFrame = requestAnimationFrame(this.stepInertia);
-  };
-
-  private stopInertia(): void {
-    if (this.inertiaFrame !== 0) cancelAnimationFrame(this.inertiaFrame);
-    this.inertiaFrame = 0;
-    this.inertiaVelocityX = 0;
-    this.inertiaVelocityY = 0;
   }
 
   private zoomBy(factor: number, clientX?: number, clientY?: number): void {
@@ -379,13 +247,18 @@ export class MapRenderer {
     const bounds = this.canvas.getBoundingClientRect();
     const pixelRatioX = this.width / Math.max(bounds.width, 1);
     const pixelRatioY = this.height / Math.max(bounds.height, 1);
-    const focusX = ((clientX ?? bounds.left + bounds.width / 2) - (bounds.left + bounds.width / 2)) * pixelRatioX;
-    const focusY = ((bounds.top + bounds.height / 2) - (clientY ?? bounds.top + bounds.height / 2)) * pixelRatioY;
+    const focusX =
+      ((clientX ?? bounds.left + bounds.width / 2) - (bounds.left + bounds.width / 2)) *
+      pixelRatioX;
+    const focusY =
+      (bounds.top + bounds.height / 2 - (clientY ?? bounds.top + bounds.height / 2)) * pixelRatioY;
 
     if (this.mode === 'mercator') {
-      const focusLongitude = this.centerLongitude * Math.PI / 180 + focusX / oldMapScale;
+      const focusLongitude = (this.centerLongitude * Math.PI) / 180 + focusX / oldMapScale;
       const focusMercatorY = mercatorY(this.centerLatitude) + focusY / oldMapScale;
-      this.centerLongitude = wrapLongitude((focusLongitude - focusX / this.mapScalePixels) * 180 / Math.PI);
+      this.centerLongitude = wrapLongitude(
+        ((focusLongitude - focusX / this.mapScalePixels) * 180) / Math.PI,
+      );
       const centerY = this.clampMercatorCenterY(focusMercatorY - focusY / this.mapScalePixels);
       this.centerLatitude = latitudeFromMercatorY(centerY);
     } else {
@@ -393,11 +266,15 @@ export class MapRenderer {
       const oldFocusY = focusY / oldGlobeRadius;
       const oldFocusRadiusSquared = oldFocusX ** 2 + oldFocusY ** 2;
       if (oldFocusRadiusSquared <= 1) {
-        const surfacePoint = inverseRotateGlobePoint({
-          x: oldFocusX,
-          y: oldFocusY,
-          z: Math.sqrt(1 - oldFocusRadiusSquared),
-        }, this.centerLongitude * Math.PI / 180, this.centerLatitude * Math.PI / 180);
+        const surfacePoint = inverseRotateGlobePoint(
+          {
+            x: oldFocusX,
+            y: oldFocusY,
+            z: Math.sqrt(1 - oldFocusRadiusSquared),
+          },
+          (this.centerLongitude * Math.PI) / 180,
+          (this.centerLatitude * Math.PI) / 180,
+        );
         const newFocusX = focusX / this.globeRadiusPixels;
         const newFocusY = focusY / this.globeRadiusPixels;
         const newFocusRadiusSquared = newFocusX ** 2 + newFocusY ** 2;
@@ -410,12 +287,12 @@ export class MapRenderer {
           const orientation = findGlobeOrientationForPoint(
             surfacePoint,
             targetPoint,
-            this.centerLongitude * Math.PI / 180,
-            this.centerLatitude * Math.PI / 180,
+            (this.centerLongitude * Math.PI) / 180,
+            (this.centerLatitude * Math.PI) / 180,
           );
           if (orientation) {
-            this.centerLongitude = wrapLongitude(orientation.longitude * 180 / Math.PI);
-            this.centerLatitude = clamp(orientation.latitude * 180 / Math.PI, -85, 85);
+            this.centerLongitude = wrapLongitude((orientation.longitude * 180) / Math.PI);
+            this.centerLatitude = clamp((orientation.latitude * 180) / Math.PI, -85, 85);
           }
         }
       }
@@ -447,14 +324,19 @@ export class MapRenderer {
     const buffer = this.gl.createBuffer();
     if (!buffer) throw new Error('Could not allocate the WebGL2 ocean buffer.');
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
-    this.gl.bufferData(this.gl.ARRAY_BUFFER, new Float32Array([
-      -1, -1, 1, -1, -1, 1,
-      -1, 1, 1, -1, 1, 1,
-    ]), this.gl.STATIC_DRAW);
+    this.gl.bufferData(
+      this.gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      this.gl.STATIC_DRAW,
+    );
     return buffer;
   }
 
-  private createMesh(data: Float32Array | Int16Array, componentCount = 2, normalized = false): MeshBuffer {
+  private createMesh(
+    data: Float32Array | Int16Array,
+    componentCount = 2,
+    normalized = false,
+  ): MeshBuffer {
     const buffer = this.gl.createBuffer();
     if (!buffer) throw new Error('Could not allocate the WebGL2 land mesh.');
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
@@ -477,14 +359,20 @@ export class MapRenderer {
   }
 
   private draw(): void {
-    if (!this.oceanProgram || !this.landProgram || !this.borderProgram || !this.globeGeometryProgram) return;
+    if (
+      !this.oceanProgram ||
+      !this.landProgram ||
+      !this.borderProgram ||
+      !this.globeGeometryProgram
+    )
+      return;
     const isGlobe = this.mode === 'globe';
     const gl = this.gl;
     gl.clearColor(...(isGlobe ? BACKGROUND_COLOR : OCEAN_COLOR));
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    const centerLongitude = this.centerLongitude * Math.PI / 180;
-    const centerLatitude = this.centerLatitude * Math.PI / 180;
+    const centerLongitude = (this.centerLongitude * Math.PI) / 180;
+    const centerLatitude = (this.centerLatitude * Math.PI) / 180;
     const globeScaleX = (2 * this.globeRadiusPixels) / this.width;
     const globeScaleY = (2 * this.globeRadiusPixels) / this.height;
     const mapScaleX = (2 * this.mapScalePixels) / this.width;
@@ -529,7 +417,8 @@ export class MapRenderer {
 
   private visibleMercatorWrapOffsets(centerLongitude: number): number[] {
     const visibleHalfWidth = this.width / (2 * this.mapScalePixels);
-    const firstWrap = Math.floor((centerLongitude - visibleHalfWidth - Math.PI) / (2 * Math.PI)) + 1;
+    const firstWrap =
+      Math.floor((centerLongitude - visibleHalfWidth - Math.PI) / (2 * Math.PI)) + 1;
     const lastWrap = Math.ceil((centerLongitude + visibleHalfWidth + Math.PI) / (2 * Math.PI)) - 1;
     const offsets: number[] = [];
 
@@ -592,7 +481,11 @@ export class MapRenderer {
     this.setUniform2f(this.globeGeometryProgram, 'u_globeScale', globeScaleX, globeScaleY);
     this.setUniform4f(this.globeGeometryProgram, 'u_color', BORDER_COLOR);
     gl.lineWidth(1);
-    this.drawLines(this.globeGeometryProgram, this.meshes!.countryBorderGeoLines, 'a_spherePosition');
+    this.drawLines(
+      this.globeGeometryProgram,
+      this.meshes!.countryBorderGeoLines,
+      'a_spherePosition',
+    );
   }
 
   private drawMeshRange(
@@ -638,12 +531,13 @@ export class MapRenderer {
     const location = this.getAttributeLocation(program, attribute);
     const current = this.meshBinding;
     if (
-      current?.buffer === buffer
-      && current.location === location
-      && current.size === size
-      && current.type === type
-      && current.normalized === normalized
-    ) return;
+      current?.buffer === buffer &&
+      current.location === location &&
+      current.size === size &&
+      current.type === type &&
+      current.normalized === normalized
+    )
+      return;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
     this.gl.enableVertexAttribArray(location);
     this.gl.vertexAttribPointer(location, size, type, normalized, 0, 0);
@@ -660,7 +554,11 @@ export class MapRenderer {
     this.gl.uniform2f(location, x, y);
   }
 
-  private setUniform4f(program: WebGLProgram, name: string, value: [number, number, number, number]): void {
+  private setUniform4f(
+    program: WebGLProgram,
+    name: string,
+    value: [number, number, number, number],
+  ): void {
     const location = this.getUniformLocation(program, name);
     this.gl.uniform4f(location, value[0], value[1], value[2], value[3]);
   }
@@ -691,56 +589,6 @@ export class MapRenderer {
   }
 }
 
-async function loadShaderSource(fileName: string): Promise<string> {
-  const url = new URL(`shaders/${fileName}`, document.baseURI).toString();
-  const response = await fetch(url, { cache: 'no-cache' });
-  if (!response.ok) {
-    throw new Error(
-      `Could not load the local shader source "${fileName}" from ${response.url || url} (HTTP ${response.status}).`,
-    );
-  }
-  const source = (await response.text()).replace(/^\uFEFF/, '');
-  if (!source.trimStart().startsWith('#version 300 es')) {
-    const preview = source.trimStart().slice(0, 80).replace(/\s+/g, ' ');
-    throw new Error(
-      `The local shader source "${fileName}" from ${response.url || url} is not GLSL. ` +
-        `The server may have returned the app's HTML fallback: "${preview}".`,
-    );
-  }
-  return source;
-}
-
-function createProgram(gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: string): WebGLProgram {
-  const vertexShader = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
-  const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
-  const program = gl.createProgram();
-  if (!program) throw new Error('Could not create a WebGL2 shader program.');
-  gl.attachShader(program, vertexShader);
-  gl.attachShader(program, fragmentShader);
-  gl.linkProgram(program);
-  gl.deleteShader(vertexShader);
-  gl.deleteShader(fragmentShader);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const message = gl.getProgramInfoLog(program) ?? 'Unknown shader link error.';
-    gl.deleteProgram(program);
-    throw new Error(`Could not link the WebGL2 shader program: ${message}`);
-  }
-  return program;
-}
-
-function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error('Could not create a WebGL2 shader.');
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const message = gl.getShaderInfoLog(shader) ?? 'Unknown shader compile error.';
-    gl.deleteShader(shader);
-    throw new Error(`Could not compile a WebGL2 shader: ${message}`);
-  }
-  return shader;
-}
-
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -764,7 +612,11 @@ function rotateGlobePoint(point: GlobePoint, longitude: number, latitude: number
   };
 }
 
-function inverseRotateGlobePoint(point: GlobePoint, longitude: number, latitude: number): GlobePoint {
+function inverseRotateGlobePoint(
+  point: GlobePoint,
+  longitude: number,
+  latitude: number,
+): GlobePoint {
   const sinLongitude = Math.sin(longitude);
   const cosLongitude = Math.cos(longitude);
   const sinLatitude = Math.sin(latitude);
@@ -792,7 +644,7 @@ function findGlobeOrientationForPoint(
 
   const longitudeOffset = Math.acos(clamp(longitudeRatio, -1, 1));
   const pointLongitude = Math.atan2(surfacePoint.z, surfacePoint.x);
-  const latitudeLimit = 85 * Math.PI / 180;
+  const latitudeLimit = (85 * Math.PI) / 180;
   let best: { longitude: number; latitude: number; error: number; movement: number } | undefined;
 
   for (const candidate of [longitudeOffset - pointLongitude, -longitudeOffset - pointLongitude]) {
@@ -817,7 +669,11 @@ function findGlobeOrientationForPoint(
       normalizeRadians(latitude - currentLatitude),
     );
 
-    if (!best || error < best.error - 1e-9 || (Math.abs(error - best.error) <= 1e-9 && movement < best.movement)) {
+    if (
+      !best ||
+      error < best.error - 1e-9 ||
+      (Math.abs(error - best.error) <= 1e-9 && movement < best.movement)
+    ) {
       best = { longitude, latitude, error, movement };
     }
   }
