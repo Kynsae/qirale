@@ -15,9 +15,10 @@ const BORDER_COLOR: [number, number, number, number] = [0.3, 0.3, 0.3, 1];
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 2;
 const MERCATOR_LIMIT = Math.PI;
-const MIN_ZOOM = 0.8;
-const MAX_GLOBE_ZOOM = 8;
-const MAX_MAP_ZOOM = 20;
+const MIN_GLOBE_ZOOM = 0.8;
+const MIN_MAP_ZOOM = 1;
+const MAX_GLOBE_ZOOM = 10;
+const MAX_MAP_ZOOM = 10;
 
 interface MeshBuffer {
   buffer: WebGLBuffer | null;
@@ -46,8 +47,7 @@ export class MapRenderer {
   private mode: MapViewMode = 'globe';
   private centerLongitude = 0;
   private centerLatitude = 0;
-  private globeZoom = 1;
-  private mapZoom = 1;
+  private zoom = 1;
   private width = 0;
   private height = 0;
   private mapScalePixels = 0;
@@ -178,6 +178,13 @@ export class MapRenderer {
   setMode(mode: MapViewMode): void {
     if (this.mode === mode) return;
     this.mode = mode;
+    this.zoom = clamp(
+      this.zoom,
+      mode === 'globe' ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM,
+      mode === 'globe' ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM,
+    );
+    this.updateScales();
+    if (mode === 'mercator') this.constrainMercatorCenter();
     this.invalidate();
   }
 
@@ -228,19 +235,31 @@ export class MapRenderer {
 
     this.width = width;
     this.height = height;
+    this.zoom = clamp(
+      this.zoom,
+      this.mode === 'globe' ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM,
+      this.mode === 'globe' ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM,
+    );
     this.updateScales();
+    if (this.mode === 'mercator') this.constrainMercatorCenter();
     this.gl.viewport(0, 0, width, height);
     this.invalidate();
   };
 
   private pan(deltaX: number, deltaY: number): void {
+    const bounds = this.canvas.getBoundingClientRect();
+    const pixelRatioX = this.width / Math.max(bounds.width, 1);
+    const pixelRatioY = this.height / Math.max(bounds.height, 1);
+    const pixelDeltaX = deltaX * pixelRatioX;
+    const pixelDeltaY = deltaY * pixelRatioY;
+
     if (this.mode === 'globe') {
-      this.centerLongitude = wrapLongitude(this.centerLongitude - (deltaX * 90) / this.globeRadiusPixels);
-      this.centerLatitude = clamp(this.centerLatitude + (deltaY * 90) / this.globeRadiusPixels, -85, 85);
+      this.centerLongitude = wrapLongitude(this.centerLongitude - (pixelDeltaX * 90) / this.globeRadiusPixels);
+      this.centerLatitude = clamp(this.centerLatitude + (pixelDeltaY * 90) / this.globeRadiusPixels, -85, 85);
     } else {
-      const longitudeDelta = (deltaX / this.mapScalePixels) * (180 / Math.PI);
-      const mercatorDelta = deltaY / this.mapScalePixels;
-      const centerY = clamp(mercatorY(this.centerLatitude) + mercatorDelta, -MERCATOR_LIMIT, MERCATOR_LIMIT);
+      const longitudeDelta = (pixelDeltaX / this.mapScalePixels) * (180 / Math.PI);
+      const mercatorDelta = pixelDeltaY / this.mapScalePixels;
+      const centerY = this.clampMercatorCenterY(mercatorY(this.centerLatitude) + mercatorDelta);
       this.centerLongitude = wrapLongitude(this.centerLongitude - longitudeDelta);
       this.centerLatitude = latitudeFromMercatorY(centerY);
     }
@@ -248,11 +267,13 @@ export class MapRenderer {
   }
 
   private zoomBy(factor: number, clientX?: number, clientY?: number): void {
-    if (this.mode === 'globe') {
-      const nextZoom = clamp(this.globeZoom * factor, MIN_ZOOM, MAX_GLOBE_ZOOM);
-      if (nextZoom === this.globeZoom) return;
-      this.globeZoom = nextZoom;
-    } else {
+    const minZoom = this.mode === 'globe' ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM;
+    const maxZoom = this.mode === 'globe' ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM;
+    const nextZoom = clamp(this.zoom * factor, minZoom, maxZoom);
+    if (nextZoom === this.zoom) return;
+    this.zoom = nextZoom;
+
+    if (this.mode === 'mercator') {
       const bounds = this.canvas.getBoundingClientRect();
       const pixelRatioX = this.width / Math.max(bounds.width, 1);
       const pixelRatioY = this.height / Math.max(bounds.height, 1);
@@ -261,12 +282,9 @@ export class MapRenderer {
       const oldScale = this.mapScalePixels;
       const focusLongitude = this.centerLongitude * Math.PI / 180 + focusX / oldScale;
       const focusMercatorY = mercatorY(this.centerLatitude) + focusY / oldScale;
-      const nextZoom = clamp(this.mapZoom * factor, MIN_ZOOM, MAX_MAP_ZOOM);
-      if (nextZoom === this.mapZoom) return;
-      this.mapZoom = nextZoom;
       this.updateScales();
       this.centerLongitude = wrapLongitude((focusLongitude - focusX / this.mapScalePixels) * 180 / Math.PI);
-      const centerY = clamp(focusMercatorY - focusY / this.mapScalePixels, -MERCATOR_LIMIT, MERCATOR_LIMIT);
+      const centerY = this.clampMercatorCenterY(focusMercatorY - focusY / this.mapScalePixels);
       this.centerLatitude = latitudeFromMercatorY(centerY);
     }
 
@@ -276,8 +294,20 @@ export class MapRenderer {
 
   private updateScales(): void {
     const size = Math.min(this.width, this.height);
-    this.mapScalePixels = ((size * 0.46) / Math.PI) * this.mapZoom;
-    this.globeRadiusPixels = size * 0.43 * this.globeZoom;
+    this.mapScalePixels = (this.width / (2 * Math.PI)) * this.zoom;
+    this.globeRadiusPixels = size * 0.43 * this.zoom;
+  }
+
+  private constrainMercatorCenter(): void {
+    this.centerLatitude = latitudeFromMercatorY(
+      this.clampMercatorCenterY(mercatorY(this.centerLatitude)),
+    );
+  }
+
+  private clampMercatorCenterY(centerY: number): number {
+    const visibleHalfHeight = this.height / (2 * this.mapScalePixels);
+    const maxCenterY = Math.max(0, MERCATOR_LIMIT - visibleHalfHeight);
+    return clamp(centerY, -maxCenterY, maxCenterY);
   }
 
   private createOceanBuffer(): WebGLBuffer {
