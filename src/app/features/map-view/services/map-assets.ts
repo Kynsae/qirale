@@ -12,8 +12,6 @@ export class MapAssetsService {
     ).toString();
     const [
       response,
-      oceanVertex,
-      oceanFragment,
       landVertex,
       landFragment,
       borderVertex,
@@ -24,8 +22,6 @@ export class MapAssetsService {
       atmosphereFragment,
     ] = await Promise.all([
       fetch(dataUrl),
-      loadShaderSource('ocean.vert.glsl'),
-      loadShaderSource('ocean.frag.glsl'),
       loadShaderSource('mercator-land.vert.glsl'),
       loadShaderSource('mercator-land.frag.glsl'),
       loadShaderSource('mercator-borders.vert.glsl'),
@@ -44,8 +40,6 @@ export class MapAssetsService {
     return {
       landMeshes: buildLandMeshes(polygons),
       shaders: {
-        oceanVertex,
-        oceanFragment,
         landVertex,
         landFragment,
         borderVertex,

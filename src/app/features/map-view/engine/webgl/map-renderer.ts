@@ -7,8 +7,6 @@ import { createShaderProgram } from './shader-program';
 
 export type { MapViewMode } from '../../models/map-view-mode';
 
-// Ocean fill color as normalized red, green, blue, and alpha channels.
-const OCEAN_COLOR: [number, number, number, number] = [0.08, 0.08, 0.08, 1];
 // Land fill color as normalized red, green, blue, and alpha channels.
 const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
 // Country border color as normalized red, green, blue, and alpha channels.
@@ -47,12 +45,11 @@ interface MeshCollection {
 /** Native WebGL2 renderer for the local Natural Earth land polygons. */
 export class MapRenderer {
   private readonly gl: WebGL2RenderingContext;
-  private oceanProgram!: WebGLProgram;
   private landProgram!: WebGLProgram;
   private borderProgram!: WebGLProgram;
   private globeGeometryProgram!: WebGLProgram;
   private atmosphereProgram!: WebGLProgram;
-  private readonly oceanBuffer: WebGLBuffer;
+  private readonly screenQuadBuffer: WebGLBuffer;
   private readonly resizeObserver?: ResizeObserver;
   private readonly inputController: MapInputController;
   private readonly uniformLocations = new WeakMap<
@@ -101,7 +98,7 @@ export class MapRenderer {
     this.gl.clearColor(...BACKGROUND_COLOR);
     this.gl.disable(this.gl.DEPTH_TEST);
 
-    this.oceanBuffer = this.createOceanBuffer();
+    this.screenQuadBuffer = this.createScreenQuadBuffer();
     this.inputController = new MapInputController(
       this.canvas,
       (deltaX, deltaY) => this.pan(deltaX, deltaY),
@@ -121,7 +118,6 @@ export class MapRenderer {
 
   loadAssets({ landMeshes, shaders }: MapAssets): void {
     if (this.isDestroyed) return;
-    this.oceanProgram = createShaderProgram(this.gl, shaders.oceanVertex, shaders.oceanFragment);
     this.landProgram = createShaderProgram(this.gl, shaders.landVertex, shaders.landFragment);
     this.borderProgram = createShaderProgram(this.gl, shaders.borderVertex, shaders.borderFragment);
     this.globeGeometryProgram = createShaderProgram(
@@ -178,8 +174,7 @@ export class MapRenderer {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
 
     const gl = this.gl;
-    gl.deleteBuffer(this.oceanBuffer);
-    if (this.oceanProgram) gl.deleteProgram(this.oceanProgram);
+    gl.deleteBuffer(this.screenQuadBuffer);
     if (this.landProgram) gl.deleteProgram(this.landProgram);
     if (this.borderProgram) gl.deleteProgram(this.borderProgram);
     if (this.globeGeometryProgram) gl.deleteProgram(this.globeGeometryProgram);
@@ -327,9 +322,9 @@ export class MapRenderer {
     return clamp(centerY, -maxCenterY, maxCenterY);
   }
 
-  private createOceanBuffer(): WebGLBuffer {
+  private createScreenQuadBuffer(): WebGLBuffer {
     const buffer = this.gl.createBuffer();
-    if (!buffer) throw new Error('Could not allocate the WebGL2 ocean buffer.');
+    if (!buffer) throw new Error('Could not allocate the WebGL2 screen quad buffer.');
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
     this.gl.bufferData(
       this.gl.ARRAY_BUFFER,
@@ -367,7 +362,6 @@ export class MapRenderer {
 
   private draw(): void {
     if (
-      !this.oceanProgram ||
       !this.landProgram ||
       !this.borderProgram ||
       !this.globeGeometryProgram ||
@@ -376,7 +370,7 @@ export class MapRenderer {
       return;
     const isGlobe = this.mode === 'globe';
     const gl = this.gl;
-    gl.clearColor(...(isGlobe ? BACKGROUND_COLOR : OCEAN_COLOR));
+    gl.clearColor(...BACKGROUND_COLOR);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     const centerLongitude = (this.centerLongitude * Math.PI) / 180;
@@ -386,14 +380,6 @@ export class MapRenderer {
     const mapScaleX = (2 * this.mapScalePixels) / this.width;
     const mapScaleY = (2 * this.mapScalePixels) / this.height;
     const mercatorWrapOffsets = this.visibleMercatorWrapOffsets(centerLongitude);
-
-    if (isGlobe) {
-      gl.useProgram(this.oceanProgram);
-      this.setUniform2f(this.oceanProgram, 'u_globeScale', globeScaleX, globeScaleY);
-      this.setUniform4f(this.oceanProgram, 'u_oceanColor', OCEAN_COLOR);
-      this.bindMesh(this.oceanProgram, this.oceanBuffer, 'a_position', 2);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-    }
 
     if (!this.meshes) return;
     if (isGlobe) {
@@ -444,7 +430,8 @@ export class MapRenderer {
     this.setUniformMatrix3fv(program, 'u_rotation', rotation);
     this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
     for (const command of this.meshes!.globeFillCommands) {
-      this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
+      if (command.water) continue;
+      this.setUniform4f(program, 'u_color', LAND_COLOR);
       this.drawMeshRange(
         program,
         this.meshes!.globeSurface,
@@ -471,7 +458,8 @@ export class MapRenderer {
     for (const offset of wrapOffsets) {
       this.setUniform1f(program, 'u_wrapOffset', offset);
       for (const command of this.meshes!.mercatorFillCommands) {
-        this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
+        if (command.water) continue;
+        this.setUniform4f(program, 'u_color', LAND_COLOR);
         this.drawMeshRange(
           program,
           this.meshes!.mercatorSurface,
@@ -511,7 +499,7 @@ export class MapRenderer {
     this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
     this.setUniform1f(program, 'u_edgeExtent', 1 + strokeWidth);
     this.setUniform1f(program, 'u_strokeWidth', strokeWidth);
-    this.bindMesh(program, this.oceanBuffer, 'a_position', 2);
+    this.bindMesh(program, this.screenQuadBuffer, 'a_position', 2);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
