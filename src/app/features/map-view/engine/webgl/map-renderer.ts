@@ -8,7 +8,7 @@ import { createShaderProgram } from './shader-program';
 export type { MapViewMode } from '../../models/map-view-mode';
 
 // Ocean fill color as normalized red, green, blue, and alpha channels.
-const OCEAN_COLOR: [number, number, number, number] = [0.1, 0.1, 0.1, 1];
+const OCEAN_COLOR: [number, number, number, number] = [0.08, 0.08, 0.08, 1];
 // Land fill color as normalized red, green, blue, and alpha channels.
 const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
 // Country border color as normalized red, green, blue, and alpha channels.
