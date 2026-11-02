@@ -29,6 +29,12 @@ const MIN_MAP_ZOOM = 1;
 const MAX_GLOBE_ZOOM = 10;
 // Highest allowed map scale multiplier relative to the width-fit scale.
 const MAX_MAP_ZOOM = 10;
+// Time in milliseconds for pointer velocity to decay by roughly two-thirds.
+const INERTIA_DECAY_TIME_MS = 300;
+// Stop the inertial pan once movement falls below 15 CSS pixels per second.
+const MIN_INERTIA_SPEED = 0.015;
+// Limit large pointer spikes from producing an excessive inertial fling.
+const MAX_INERTIA_SPEED = 2.5;
 
 interface MeshBuffer {
   buffer: WebGLBuffer | null;
@@ -77,14 +83,25 @@ export class MapRenderer {
   private dragPointerId: number | null = null;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private lastPointerTime = 0;
+  private pointerVelocityX = 0;
+  private pointerVelocityY = 0;
+  private inertiaVelocityX = 0;
+  private inertiaVelocityY = 0;
+  private inertiaLastTime = 0;
+  private inertiaFrame = 0;
   private animationFrame = 0;
   private isDestroyed = false;
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.dragPointerId !== null) return;
+    this.stopInertia();
     this.dragPointerId = event.pointerId;
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
+    this.lastPointerTime = event.timeStamp;
+    this.pointerVelocityX = 0;
+    this.pointerVelocityY = 0;
     this.canvas.setPointerCapture(event.pointerId);
     this.canvas.classList.add('is-dragging');
     event.preventDefault();
@@ -92,22 +109,40 @@ export class MapRenderer {
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (event.pointerId !== this.dragPointerId) return;
+    
     const deltaX = event.clientX - this.lastPointerX;
     const deltaY = event.clientY - this.lastPointerY;
+
+    const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
+    
+    this.pointerVelocityX += (deltaX / elapsed - this.pointerVelocityX);
+    this.pointerVelocityY += (deltaY / elapsed - this.pointerVelocityY);
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
+    this.lastPointerTime = event.timeStamp;
+    
     this.pan(deltaX, deltaY);
-    event.preventDefault();
   };
 
   private readonly onPointerEnd = (event: PointerEvent): void => {
-    if (event.pointerId !== this.dragPointerId) return;
     this.dragPointerId = null;
     this.canvas.classList.remove('is-dragging');
+
+    // Abort if the last recorded pointerMovement is older than 200ms.
+    if (event.timeStamp - this.lastPointerTime > 200) return;
+    
+    // Start inertia only if mouse velocity is more than 0.1
+    if (
+      Math.abs(this.pointerVelocityX) > 0.1 || 
+      Math.abs(this.pointerVelocityY) > 0.1
+    ) {
+      this.startInertia(this.pointerVelocityX, this.pointerVelocityY);
+    }
   };
 
   private readonly onWheel = (event: WheelEvent): void => {
     if (event.deltaY === 0) return;
+    this.stopInertia();
     event.preventDefault();
     this.zoomBy(clamp(Math.exp(-event.deltaY * 0.001), 0.5, 2), event.clientX, event.clientY);
   };
@@ -200,6 +235,7 @@ export class MapRenderer {
 
   setMode(mode: MapViewMode): void {
     if (this.mode === mode) return;
+    this.stopInertia();
     this.mode = mode;
     this.zoom = clamp(
       this.zoom,
@@ -212,16 +248,19 @@ export class MapRenderer {
   }
 
   zoomIn(): void {
+    this.stopInertia();
     this.zoomBy(1.25);
   }
 
   zoomOut(): void {
+    this.stopInertia();
     this.zoomBy(1 / 1.25);
   }
 
   destroy(): void {
     this.isDestroyed = true;
     cancelAnimationFrame(this.animationFrame);
+    this.stopInertia();
     this.resizeObserver?.disconnect();
     if (!this.resizeObserver) window.removeEventListener('resize', this.resize);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
@@ -287,6 +326,44 @@ export class MapRenderer {
       this.centerLatitude = latitudeFromMercatorY(centerY);
     }
     this.invalidate();
+  }
+
+  private startInertia(velocityX: number, velocityY: number): void {
+    const speed = Math.hypot(velocityX, velocityY);
+    if (speed < MIN_INERTIA_SPEED) return;
+    const speedScale = Math.min(1, MAX_INERTIA_SPEED / speed);
+    this.inertiaVelocityX = velocityX * speedScale;
+    this.inertiaVelocityY = velocityY * speedScale;
+    this.inertiaLastTime = performance.now();
+    this.inertiaFrame = requestAnimationFrame(this.stepInertia);
+  }
+
+  private readonly stepInertia = (time: number): void => {
+    this.inertiaFrame = 0;
+    if (this.isDestroyed || this.dragPointerId !== null) return;
+
+    const elapsed = time - this.inertiaLastTime;
+    this.inertiaLastTime = time;
+    if (elapsed > 100) {
+      this.stopInertia();
+      return;
+    }
+
+    const deltaTime = clamp(elapsed, 0, 32);
+    this.pan(this.inertiaVelocityX * deltaTime, this.inertiaVelocityY * deltaTime);
+    const decay = Math.exp(-deltaTime / INERTIA_DECAY_TIME_MS);
+    this.inertiaVelocityX *= decay;
+    this.inertiaVelocityY *= decay;
+
+    if (Math.hypot(this.inertiaVelocityX, this.inertiaVelocityY) < MIN_INERTIA_SPEED) return;
+    this.inertiaFrame = requestAnimationFrame(this.stepInertia);
+  };
+
+  private stopInertia(): void {
+    if (this.inertiaFrame !== 0) cancelAnimationFrame(this.inertiaFrame);
+    this.inertiaFrame = 0;
+    this.inertiaVelocityX = 0;
+    this.inertiaVelocityY = 0;
   }
 
   private zoomBy(factor: number, clientX?: number, clientY?: number): void {
