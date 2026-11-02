@@ -51,6 +51,7 @@ export class MapRenderer {
   private landProgram!: WebGLProgram;
   private borderProgram!: WebGLProgram;
   private globeGeometryProgram!: WebGLProgram;
+  private atmosphereProgram!: WebGLProgram;
   private readonly oceanBuffer: WebGLBuffer;
   private readonly resizeObserver?: ResizeObserver;
   private readonly inputController: MapInputController;
@@ -128,6 +129,11 @@ export class MapRenderer {
       shaders.globeVertex,
       shaders.globeFragment,
     );
+    this.atmosphereProgram = createShaderProgram(
+      this.gl,
+      shaders.atmosphereVertex,
+      shaders.atmosphereFragment,
+    );
     this.meshes = {
       globeSurface: this.createMesh(landMeshes.globeSurface, 3, true),
       globeFillCommands: landMeshes.globeFillCommands,
@@ -177,6 +183,7 @@ export class MapRenderer {
     if (this.landProgram) gl.deleteProgram(this.landProgram);
     if (this.borderProgram) gl.deleteProgram(this.borderProgram);
     if (this.globeGeometryProgram) gl.deleteProgram(this.globeGeometryProgram);
+    if (this.atmosphereProgram) gl.deleteProgram(this.atmosphereProgram);
     if (this.meshes) {
       Object.values(this.meshes).forEach(({ buffer }) => {
         if (buffer) gl.deleteBuffer(buffer);
@@ -363,7 +370,8 @@ export class MapRenderer {
       !this.oceanProgram ||
       !this.landProgram ||
       !this.borderProgram ||
-      !this.globeGeometryProgram
+      !this.globeGeometryProgram ||
+      !this.atmosphereProgram
     )
       return;
     const isGlobe = this.mode === 'globe';
@@ -392,6 +400,7 @@ export class MapRenderer {
       const rotation = createGlobeRotation(centerLongitude, centerLatitude);
       this.drawGlobeLand(rotation, globeScaleX, globeScaleY);
       this.drawGlobeBorders(rotation, globeScaleX, globeScaleY);
+      this.drawAtmosphere(globeScaleX, globeScaleY);
       return;
     }
 
@@ -486,6 +495,27 @@ export class MapRenderer {
       this.meshes!.countryBorderGeoLines,
       'a_spherePosition',
     );
+  }
+
+  private drawAtmosphere(globeScaleX: number, globeScaleY: number): void {
+    const gl = this.gl;
+    const program = this.atmosphereProgram;
+    const bounds = this.canvas.getBoundingClientRect();
+    const pixelsPerCssPixel = Math.max(
+      this.width / Math.max(bounds.width, 1),
+      this.height / Math.max(bounds.height, 1),
+    );
+    const strokeWidth = pixelsPerCssPixel / this.globeRadiusPixels;
+
+    gl.useProgram(program);
+    this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
+    this.setUniform1f(program, 'u_edgeExtent', 1 + strokeWidth);
+    this.setUniform1f(program, 'u_strokeWidth', strokeWidth);
+    this.bindMesh(program, this.oceanBuffer, 'a_position', 2);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disable(gl.BLEND);
   }
 
   private drawMeshRange(

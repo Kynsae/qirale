@@ -20,6 +20,8 @@ export class MapAssetsService {
       borderFragment,
       globeVertex,
       globeFragment,
+      atmosphereVertex,
+      atmosphereFragment,
     ] = await Promise.all([
       fetch(dataUrl),
       loadShaderSource('ocean.vert.glsl'),
@@ -30,6 +32,8 @@ export class MapAssetsService {
       loadShaderSource('mercator-borders.frag.glsl'),
       loadShaderSource('globe-geometry.vert.glsl'),
       loadShaderSource('globe-geometry.frag.glsl'),
+      loadShaderSource('atmosphere.vert.glsl'),
+      loadShaderSource('atmosphere.frag.glsl'),
     ]);
 
     if (!response.ok) {
@@ -48,6 +52,8 @@ export class MapAssetsService {
         borderFragment,
         globeVertex,
         globeFragment,
+        atmosphereVertex,
+        atmosphereFragment,
       },
     };
   }
