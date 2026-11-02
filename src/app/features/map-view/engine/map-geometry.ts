@@ -15,12 +15,12 @@ export interface FillDrawCommand {
 }
 
 export interface LandMeshes {
-  globeSurface: Float32Array;
+  globeSurface: Int16Array;
   globeFillCommands: FillDrawCommand[];
   mercatorSurface: Float32Array;
   mercatorFillCommands: FillDrawCommand[];
   countryBorderLines: Float32Array;
-  countryBorderGeoLines: Float32Array;
+  countryBorderGeoLines: Int16Array;
 }
 
 // Latitude clamp in degrees; this value projects to Mercator Y = ±π.
@@ -34,8 +34,10 @@ const POLYGON_SHAPE_TYPE = 5;
 const EAR_EPSILON = 1e-10;
 // Maximum point-to-segment deviation in projected Mercator units before simplification keeps a vertex.
 const MESH_SIMPLIFICATION_TOLERANCE = 0.0001;
-// Subdivisions per triangle edge on the globe; each source triangle becomes this value squared triangles.
-const GLOBE_TESSELLATION_DIVISIONS = 4;
+// Maximum subdivisions per triangle edge on the globe; smaller polygons use one division.
+const GLOBE_TESSELLATION_DIVISIONS = 3;
+// Polygon angular diagonal above which globe triangles and borders are subdivided.
+const GLOBE_TESSELLATION_THRESHOLD_RADIANS = 20 * Math.PI / 180;
 
 type GeoProjector = (point: GeoPoint) => GeoPoint;
 
@@ -223,6 +225,7 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
     const mercatorCoastline = southPolarCap
       ? prepareRingForTriangulation(outer, projectMercatorCoordinates, projectMercatorCoordinates)
       : coastline;
+    const globeDivisions = globeTessellationDivisions(coastline);
     const outerTriangles = southPolarCap
       ? triangulatePreparedRing(coastline, projectSouthPolar)
       : triangulatePreparedRing(coastline);
@@ -232,6 +235,7 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
       globeSurface,
       southPolarCap ? projectSouthPolar : projectIdentity,
       southPolarCap ? unprojectSouthPolar : projectIdentity,
+      globeDivisions,
     );
     appendFillCommand(globeFillCommands, globeLandStart, globeSurface.length / 2, false);
 
@@ -247,34 +251,50 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
       southPolarCap ? projectSouthPolar : projectIdentity,
       southPolarCap ? unprojectSouthPolar : projectIdentity,
       southPolarCap,
+      globeDivisions,
     );
 
     for (const sourceHole of polygon.holes) {
       const hole = alignLongitudes(sourceHole, outer);
       const triangulationRing = prepareRingForTriangulation(hole);
+      const holeGlobeDivisions = globeTessellationDivisions(triangulationRing);
       const holeTriangles = triangulatePreparedRing(triangulationRing);
       const mercatorHoleTriangles = triangulatePreparedRing(
         triangulationRing,
         projectMercatorCoordinates,
       );
       const globeWaterStart = globeSurface.length / 2;
-      appendGlobeTriangles(holeTriangles, globeSurface);
+      appendGlobeTriangles(
+        holeTriangles,
+        globeSurface,
+        projectIdentity,
+        projectIdentity,
+        holeGlobeDivisions,
+      );
       appendFillCommand(globeFillCommands, globeWaterStart, globeSurface.length / 2, true);
 
       const mercatorWaterStart = mercatorSurface.length / 2;
       appendMercatorTriangles(mercatorHoleTriangles, mercatorSurface);
       appendFillCommand(mercatorFillCommands, mercatorWaterStart, mercatorSurface.length / 2, true);
-      appendCountryBorder(triangulationRing, countryBorderLines, countryBorderGeoLines);
+      appendCountryBorder(
+        triangulationRing,
+        countryBorderLines,
+        countryBorderGeoLines,
+        projectIdentity,
+        projectIdentity,
+        false,
+        holeGlobeDivisions,
+      );
     }
   }
 
   return {
-    globeSurface: new Float32Array(globeSurface),
+    globeSurface: packSpherePositions(globeSurface),
     globeFillCommands,
     mercatorSurface: new Float32Array(mercatorSurface),
     mercatorFillCommands,
     countryBorderLines: new Float32Array(countryBorderLines),
-    countryBorderGeoLines: new Float32Array(countryBorderGeoLines),
+    countryBorderGeoLines: packSpherePositions(countryBorderGeoLines),
   };
 }
 
@@ -301,9 +321,8 @@ function appendGlobeTriangles(
   output: number[],
   project: GeoProjector = projectIdentity,
   unproject: GeoProjector = projectIdentity,
+  divisions = GLOBE_TESSELLATION_DIVISIONS,
 ): void {
-  const divisions = GLOBE_TESSELLATION_DIVISIONS;
-
   for (let triangleOffset = 0; triangleOffset < triangles.length; triangleOffset += 6) {
     const a = project({ longitude: triangles[triangleOffset], latitude: triangles[triangleOffset + 1] });
     const b = project({ longitude: triangles[triangleOffset + 2], latitude: triangles[triangleOffset + 3] });
@@ -357,6 +376,7 @@ function appendCountryBorder(
   project: GeoProjector = projectIdentity,
   unproject: GeoProjector = projectIdentity,
   subdivideMercatorPath = false,
+  globeDivisions = GLOBE_TESSELLATION_DIVISIONS,
 ): void {
   if (ring.length < 2) return;
 
@@ -380,9 +400,9 @@ function appendCountryBorder(
     const globeEnd = project({ longitude: longitudeB, latitude: sourceB.latitude });
     if (!subdivideMercatorPath) mercatorLines.push(ax, ay, bx, by);
 
-    for (let step = 0; step < GLOBE_TESSELLATION_DIVISIONS; step += 1) {
-      const start = step / GLOBE_TESSELLATION_DIVISIONS;
-      const end = (step + 1) / GLOBE_TESSELLATION_DIVISIONS;
+    for (let step = 0; step < globeDivisions; step += 1) {
+      const start = step / globeDivisions;
+      const end = (step + 1) / globeDivisions;
       const geoStart = unproject(interpolatePoint(globeStart, globeEnd, start));
       const geoEnd = unproject(interpolatePoint(globeStart, globeEnd, end));
       geoLines.push(
@@ -423,6 +443,29 @@ function isSouthPolarCap(ring: GeoPoint[]): boolean {
   return Math.min(...latitudes) < -89.9
     && Math.max(...latitudes) < -60
     && Math.max(...longitudes) - Math.min(...longitudes) > 300;
+}
+
+function globeTessellationDivisions(ring: GeoPoint[]): number {
+  if (ring.length < 3) return 1;
+
+  let minLongitude = Number.POSITIVE_INFINITY;
+  let maxLongitude = Number.NEGATIVE_INFINITY;
+  let minLatitude = Number.POSITIVE_INFINITY;
+  let maxLatitude = Number.NEGATIVE_INFINITY;
+
+  for (const point of ring) {
+    minLongitude = Math.min(minLongitude, point.longitude);
+    maxLongitude = Math.max(maxLongitude, point.longitude);
+    minLatitude = Math.min(minLatitude, point.latitude);
+    maxLatitude = Math.max(maxLatitude, point.latitude);
+  }
+
+  const centerLatitude = (minLatitude + maxLatitude) * 0.5 * Math.PI / 180;
+  const longitudeExtent = (maxLongitude - minLongitude) * Math.PI / 180 * Math.abs(Math.cos(centerLatitude));
+  const latitudeExtent = (maxLatitude - minLatitude) * Math.PI / 180;
+  return Math.hypot(longitudeExtent, latitudeExtent) > GLOBE_TESSELLATION_THRESHOLD_RADIANS
+    ? GLOBE_TESSELLATION_DIVISIONS
+    : 1;
 }
 
 export function mercatorY(latitude: number): number {
@@ -475,18 +518,18 @@ function appendMercatorTriangles(
 
       const offset = strip * 360;
       const anchor = {
-        longitude: clipped[0].longitude - offset,
-        latitude: latitudeFromMercatorY(clipped[0].latitude),
+        longitude: (clipped[0].longitude - offset) * Math.PI / 180,
+        latitude: clipped[0].latitude,
       };
       for (let point = 1; point < clipped.length - 1; point += 1) {
         appendPoint(output, anchor);
         appendPoint(output, {
-          longitude: clipped[point].longitude - offset,
-          latitude: latitudeFromMercatorY(clipped[point].latitude),
+          longitude: (clipped[point].longitude - offset) * Math.PI / 180,
+          latitude: clipped[point].latitude,
         });
         appendPoint(output, {
-          longitude: clipped[point + 1].longitude - offset,
-          latitude: latitudeFromMercatorY(clipped[point + 1].latitude),
+          longitude: (clipped[point + 1].longitude - offset) * Math.PI / 180,
+          latitude: clipped[point + 1].latitude,
         });
       }
     }
@@ -802,4 +845,22 @@ function samePoint(a: GeoPoint, b: GeoPoint): boolean {
 
 function appendPoint(output: number[], point: GeoPoint): void {
   output.push(point.longitude, point.latitude);
+}
+
+/** Pack unit-sphere positions into normalized signed 16-bit vertex attributes. */
+function packSpherePositions(geographicCoordinates: number[]): Int16Array {
+  const packed = new Int16Array((geographicCoordinates.length / 2) * 3);
+  let outputIndex = 0;
+
+  for (let inputIndex = 0; inputIndex < geographicCoordinates.length; inputIndex += 2) {
+    const longitude = geographicCoordinates[inputIndex] * Math.PI / 180;
+    const latitude = geographicCoordinates[inputIndex + 1] * Math.PI / 180;
+    const cosLatitude = Math.cos(latitude);
+    packed[outputIndex] = Math.round(cosLatitude * Math.sin(longitude) * 32767);
+    packed[outputIndex + 1] = Math.round(Math.sin(latitude) * 32767);
+    packed[outputIndex + 2] = Math.round(cosLatitude * Math.cos(longitude) * 32767);
+    outputIndex += 3;
+  }
+
+  return packed;
 }

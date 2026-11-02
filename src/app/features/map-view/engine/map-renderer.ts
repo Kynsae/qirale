@@ -33,6 +33,9 @@ const MAX_MAP_ZOOM = 10;
 interface MeshBuffer {
   buffer: WebGLBuffer | null;
   vertexCount: number;
+  componentCount: number;
+  componentType: number;
+  normalized: boolean;
 }
 
 interface MeshCollection {
@@ -55,7 +58,13 @@ export class MapRenderer {
   private readonly resizeObserver?: ResizeObserver;
   private readonly uniformLocations = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   private readonly attributeLocations = new WeakMap<WebGLProgram, Map<string, number>>();
-  private meshBinding?: { buffer: WebGLBuffer; location: number; size: number };
+  private meshBinding?: {
+    buffer: WebGLBuffer;
+    location: number;
+    size: number;
+    type: number;
+    normalized: boolean;
+  };
   private meshes?: MeshCollection;
   private mode: MapViewMode = 'globe';
   private centerLongitude = 0;
@@ -179,12 +188,12 @@ export class MapRenderer {
     this.borderProgram = createProgram(this.gl, borderVertex, borderFragment);
     this.globeGeometryProgram = createProgram(this.gl, globeVertex, globeFragment);
     this.meshes = {
-      globeSurface: this.createMesh(data.globeSurface),
+      globeSurface: this.createMesh(data.globeSurface, 3, true),
       globeFillCommands: data.globeFillCommands,
       mercatorSurface: this.createMesh(data.mercatorSurface),
       mercatorFillCommands: data.mercatorFillCommands,
       countryBorderLines: this.createMesh(data.countryBorderLines),
-      countryBorderGeoLines: this.createMesh(data.countryBorderGeoLines),
+      countryBorderGeoLines: this.createMesh(data.countryBorderGeoLines, 3, true),
     };
     this.invalidate();
   }
@@ -335,12 +344,18 @@ export class MapRenderer {
     return buffer;
   }
 
-  private createMesh(data: Float32Array): MeshBuffer {
+  private createMesh(data: Float32Array | Int16Array, componentCount = 2, normalized = false): MeshBuffer {
     const buffer = this.gl.createBuffer();
     if (!buffer) throw new Error('Could not allocate the WebGL2 land mesh.');
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
     this.gl.bufferData(this.gl.ARRAY_BUFFER, data, this.gl.STATIC_DRAW);
-    return { buffer, vertexCount: data.length / 2 };
+    return {
+      buffer,
+      vertexCount: data.length / componentCount,
+      componentCount,
+      componentType: data instanceof Int16Array ? this.gl.SHORT : this.gl.FLOAT,
+      normalized,
+    };
   }
 
   private invalidate(): void {
@@ -353,32 +368,42 @@ export class MapRenderer {
 
   private draw(): void {
     if (!this.oceanProgram || !this.landProgram || !this.borderProgram || !this.globeGeometryProgram) return;
+    const isGlobe = this.mode === 'globe';
     const gl = this.gl;
+    gl.clearColor(...(isGlobe ? BACKGROUND_COLOR : OCEAN_COLOR));
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    const isGlobe = this.mode === 'globe';
     const centerLongitude = this.centerLongitude * Math.PI / 180;
     const centerLatitude = this.centerLatitude * Math.PI / 180;
     const globeScaleX = (2 * this.globeRadiusPixels) / this.width;
     const globeScaleY = (2 * this.globeRadiusPixels) / this.height;
     const mapScaleX = (2 * this.mapScalePixels) / this.width;
     const mapScaleY = (2 * this.mapScalePixels) / this.height;
+    const mercatorWrapOffsets = this.visibleMercatorWrapOffsets(centerLongitude);
 
-    gl.useProgram(this.oceanProgram);
-    this.setUniform1i(this.oceanProgram, 'u_mode', isGlobe ? 0 : 1);
-    this.setUniform2f(this.oceanProgram, 'u_globeScale', globeScaleX, globeScaleY);
-    this.setUniform4f(this.oceanProgram, 'u_oceanColor', OCEAN_COLOR);
-    this.bindMesh(this.oceanProgram, this.oceanBuffer, 'a_position', 2);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    if (isGlobe) {
+      gl.useProgram(this.oceanProgram);
+      this.setUniform2f(this.oceanProgram, 'u_globeScale', globeScaleX, globeScaleY);
+      this.setUniform4f(this.oceanProgram, 'u_oceanColor', OCEAN_COLOR);
+      this.bindMesh(this.oceanProgram, this.oceanBuffer, 'a_position', 2);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
 
     if (!this.meshes) return;
     if (isGlobe) {
-      this.drawGlobeLand(centerLongitude, centerLatitude, globeScaleX, globeScaleY);
-      this.drawGlobeBorders(centerLongitude, centerLatitude, globeScaleX, globeScaleY);
+      const rotation = createGlobeRotation(centerLongitude, centerLatitude);
+      this.drawGlobeLand(rotation, globeScaleX, globeScaleY);
+      this.drawGlobeBorders(rotation, globeScaleX, globeScaleY);
       return;
     }
 
-    this.drawMercatorLand(centerLongitude, centerLatitude, mapScaleX, mapScaleY);
+    this.drawMercatorLand(
+      centerLongitude,
+      centerLatitude,
+      mapScaleX,
+      mapScaleY,
+      mercatorWrapOffsets,
+    );
 
     gl.useProgram(this.borderProgram);
     this.setUniform2f(this.borderProgram, 'u_center', centerLongitude, centerLatitude);
@@ -386,16 +411,29 @@ export class MapRenderer {
     this.setUniform1f(this.borderProgram, 'u_centerMercatorY', mercatorY(this.centerLatitude));
     this.setUniform4f(this.borderProgram, 'u_color', BORDER_COLOR);
     gl.lineWidth(1);
-    for (const offset of [-2 * Math.PI, 0, 2 * Math.PI]) {
+    for (const offset of mercatorWrapOffsets) {
       this.setUniform1f(this.borderProgram, 'u_wrapOffset', offset);
       this.drawLines(this.borderProgram, this.meshes.countryBorderLines, 'a_mapPosition');
     }
   }
 
-  private drawGlobeLand(centerLongitude: number, centerLatitude: number, globeScaleX: number, globeScaleY: number): void {
+  private visibleMercatorWrapOffsets(centerLongitude: number): number[] {
+    const visibleHalfWidth = this.width / (2 * this.mapScalePixels);
+    const firstWrap = Math.floor((centerLongitude - visibleHalfWidth - Math.PI) / (2 * Math.PI)) + 1;
+    const lastWrap = Math.ceil((centerLongitude + visibleHalfWidth + Math.PI) / (2 * Math.PI)) - 1;
+    const offsets: number[] = [];
+
+    for (let wrap = firstWrap; wrap <= lastWrap; wrap += 1) {
+      offsets.push(wrap * 2 * Math.PI);
+    }
+
+    return offsets;
+  }
+
+  private drawGlobeLand(rotation: Float32Array, globeScaleX: number, globeScaleY: number): void {
     const program = this.globeGeometryProgram;
     this.gl.useProgram(program);
-    this.setUniform2f(program, 'u_center', centerLongitude, centerLatitude);
+    this.setUniformMatrix3fv(program, 'u_rotation', rotation);
     this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
     for (const command of this.meshes!.globeFillCommands) {
       this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
@@ -404,34 +442,47 @@ export class MapRenderer {
         this.meshes!.globeSurface,
         command.firstVertex,
         command.vertexCount,
+        'a_spherePosition',
       );
     }
   }
 
-  private drawMercatorLand(centerLongitude: number, centerLatitude: number, mapScaleX: number, mapScaleY: number): void {
+  private drawMercatorLand(
+    centerLongitude: number,
+    centerLatitude: number,
+    mapScaleX: number,
+    mapScaleY: number,
+    wrapOffsets: number[],
+  ): void {
     const program = this.landProgram;
     this.gl.useProgram(program);
     this.setUniform2f(program, 'u_center', centerLongitude, centerLatitude);
     this.setUniform2f(program, 'u_mapScale', mapScaleX, mapScaleY);
     this.setUniform1f(program, 'u_centerMercatorY', mercatorY(this.centerLatitude));
 
-    for (const offset of [-360, 0, 360]) {
+    for (const offset of wrapOffsets) {
       this.setUniform1f(program, 'u_wrapOffset', offset);
       for (const command of this.meshes!.mercatorFillCommands) {
         this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
-        this.drawMeshRange(program, this.meshes!.mercatorSurface, command.firstVertex, command.vertexCount);
+        this.drawMeshRange(
+          program,
+          this.meshes!.mercatorSurface,
+          command.firstVertex,
+          command.vertexCount,
+          'a_mapPosition',
+        );
       }
     }
   }
 
-  private drawGlobeBorders(centerLongitude: number, centerLatitude: number, globeScaleX: number, globeScaleY: number): void {
+  private drawGlobeBorders(rotation: Float32Array, globeScaleX: number, globeScaleY: number): void {
     const gl = this.gl;
     gl.useProgram(this.globeGeometryProgram);
-    this.setUniform2f(this.globeGeometryProgram, 'u_center', centerLongitude, centerLatitude);
+    this.setUniformMatrix3fv(this.globeGeometryProgram, 'u_rotation', rotation);
     this.setUniform2f(this.globeGeometryProgram, 'u_globeScale', globeScaleX, globeScaleY);
     this.setUniform4f(this.globeGeometryProgram, 'u_color', BORDER_COLOR);
     gl.lineWidth(1);
-    this.drawLines(this.globeGeometryProgram, this.meshes!.countryBorderGeoLines, 'a_geo');
+    this.drawLines(this.globeGeometryProgram, this.meshes!.countryBorderGeoLines, 'a_spherePosition');
   }
 
   private drawMeshRange(
@@ -442,29 +493,51 @@ export class MapRenderer {
     attribute = 'a_geo',
   ): void {
     if (!mesh.buffer || vertexCount === 0) return;
-    this.bindMesh(program, mesh.buffer, attribute, 2);
+    this.bindMesh(
+      program,
+      mesh.buffer,
+      attribute,
+      mesh.componentCount,
+      mesh.componentType,
+      mesh.normalized,
+    );
     this.gl.drawArrays(this.gl.TRIANGLES, firstVertex, vertexCount);
   }
 
   private drawLines(program: WebGLProgram, mesh: MeshBuffer, attribute: string): void {
     if (!mesh.buffer || mesh.vertexCount === 0) return;
-    this.bindMesh(program, mesh.buffer, attribute, 2);
+    this.bindMesh(
+      program,
+      mesh.buffer,
+      attribute,
+      mesh.componentCount,
+      mesh.componentType,
+      mesh.normalized,
+    );
     this.gl.drawArrays(this.gl.LINES, 0, mesh.vertexCount);
   }
 
-  private bindMesh(program: WebGLProgram, buffer: WebGLBuffer, attribute: string, size: number): void {
+  private bindMesh(
+    program: WebGLProgram,
+    buffer: WebGLBuffer,
+    attribute: string,
+    size: number,
+    type: number = this.gl.FLOAT,
+    normalized = false,
+  ): void {
     const location = this.getAttributeLocation(program, attribute);
     const current = this.meshBinding;
-    if (current?.buffer === buffer && current.location === location && current.size === size) return;
+    if (
+      current?.buffer === buffer
+      && current.location === location
+      && current.size === size
+      && current.type === type
+      && current.normalized === normalized
+    ) return;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
     this.gl.enableVertexAttribArray(location);
-    this.gl.vertexAttribPointer(location, size, this.gl.FLOAT, false, 0, 0);
-    this.meshBinding = { buffer, location, size };
-  }
-
-  private setUniform1i(program: WebGLProgram, name: string, value: number): void {
-    const location = this.getUniformLocation(program, name);
-    this.gl.uniform1i(location, value);
+    this.gl.vertexAttribPointer(location, size, type, normalized, 0, 0);
+    this.meshBinding = { buffer, location, size, type, normalized };
   }
 
   private setUniform1f(program: WebGLProgram, name: string, value: number): void {
@@ -480,6 +553,11 @@ export class MapRenderer {
   private setUniform4f(program: WebGLProgram, name: string, value: [number, number, number, number]): void {
     const location = this.getUniformLocation(program, name);
     this.gl.uniform4f(location, value[0], value[1], value[2], value[3]);
+  }
+
+  private setUniformMatrix3fv(program: WebGLProgram, name: string, value: Float32Array): void {
+    const location = this.getUniformLocation(program, name);
+    this.gl.uniformMatrix3fv(location, false, value);
   }
 
   private getUniformLocation(program: WebGLProgram, name: string): WebGLUniformLocation | null {
@@ -555,4 +633,23 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+function createGlobeRotation(longitude: number, latitude: number): Float32Array {
+  const sinLongitude = Math.sin(longitude);
+  const cosLongitude = Math.cos(longitude);
+  const sinLatitude = Math.sin(latitude);
+  const cosLatitude = Math.cos(latitude);
+
+  return new Float32Array([
+    cosLongitude,
+    -sinLatitude * sinLongitude,
+    cosLatitude * sinLongitude,
+    0,
+    cosLatitude,
+    sinLatitude,
+    -sinLongitude,
+    -sinLatitude * cosLongitude,
+    cosLatitude * cosLongitude,
+  ]);
 }
