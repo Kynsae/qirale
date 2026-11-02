@@ -15,6 +15,18 @@
     {{ mode() === 'globe' ? '3D Globe' : '2D Mercator' }}
   </button>
 
+  @if (mode() === 'globe') {
+    <button
+      class="viewer__day-night-toggle"
+      type="button"
+      [attr.aria-pressed]="dayNightEnabled()"
+      [attr.aria-label]="dayNightEnabled() ? 'Disable day and night lighting' : 'Enable day and night lighting'"
+      (click)="toggleDayNight()"
+    >
+      Day/night: {{ dayNightEnabled() ? 'On' : 'Off' }}
+    </button>
+  }
+
   <div class="viewer__zoom-controls" role="group" aria-label="Zoom controls">
     <button class="viewer__zoom-button" type="button" aria-label="Zoom in" (click)="zoomIn()">+</button>
     <button class="viewer__zoom-button" type="button" aria-label="Zoom out" (click)="zoomOut()">−</button>

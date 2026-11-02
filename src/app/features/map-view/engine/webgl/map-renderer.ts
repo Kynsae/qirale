@@ -66,6 +66,7 @@ export class MapRenderer {
   };
   private meshes?: MeshCollection;
   private mode: MapViewMode = 'globe';
+  private dayNightEnabled = false;
   private centerLongitude = 0;
   private centerLatitude = 0;
   private zoom = 1;
@@ -74,6 +75,7 @@ export class MapRenderer {
   private mapScalePixels = 0;
   private globeRadiusPixels = 0;
   private animationFrame = 0;
+  private readonly sunRefreshTimer: number;
   private isDestroyed = false;
 
   private readonly onContextLost = (event: Event): void => {
@@ -114,6 +116,9 @@ export class MapRenderer {
     }
 
     this.resize();
+    this.sunRefreshTimer = window.setInterval(() => {
+      if (this.mode === 'globe' && this.dayNightEnabled) this.invalidate();
+    }, 1000);
   }
 
   loadAssets({ landMeshes, shaders }: MapAssets): void {
@@ -155,6 +160,12 @@ export class MapRenderer {
     this.invalidate();
   }
 
+  setDayNightEnabled(enabled: boolean): void {
+    if (this.dayNightEnabled === enabled) return;
+    this.dayNightEnabled = enabled;
+    this.invalidate();
+  }
+
   zoomIn(): void {
     this.inputController.stopInertia();
     this.zoomBy(1.25);
@@ -168,6 +179,7 @@ export class MapRenderer {
   destroy(): void {
     this.isDestroyed = true;
     cancelAnimationFrame(this.animationFrame);
+    window.clearInterval(this.sunRefreshTimer);
     this.inputController.destroy();
     this.resizeObserver?.disconnect();
     if (!this.resizeObserver) window.removeEventListener('resize', this.resize);
@@ -384,9 +396,15 @@ export class MapRenderer {
     if (!this.meshes) return;
     if (isGlobe) {
       const rotation = createGlobeRotation(centerLongitude, centerLatitude);
-      this.drawGlobeLand(rotation, globeScaleX, globeScaleY);
-      this.drawGlobeBorders(rotation, globeScaleX, globeScaleY);
-      this.drawAtmosphere(globeScaleX, globeScaleY);
+      const sunDirection = calculateSunDirection(new Date());
+      const viewSunDirection = rotateGlobePoint(
+        { x: sunDirection[0], y: sunDirection[1], z: sunDirection[2] },
+        centerLongitude,
+        centerLatitude,
+      );
+      this.drawGlobeLand(rotation, globeScaleX, globeScaleY, sunDirection);
+      this.drawGlobeBorders(rotation, globeScaleX, globeScaleY, sunDirection);
+      this.drawAtmosphere(globeScaleX, globeScaleY, viewSunDirection);
       return;
     }
 
@@ -424,11 +442,24 @@ export class MapRenderer {
     return offsets;
   }
 
-  private drawGlobeLand(rotation: Float32Array, globeScaleX: number, globeScaleY: number): void {
+  private drawGlobeLand(
+    rotation: Float32Array,
+    globeScaleX: number,
+    globeScaleY: number,
+    sunDirection: Float32Array,
+  ): void {
     const program = this.globeGeometryProgram;
     this.gl.useProgram(program);
     this.setUniformMatrix3fv(program, 'u_rotation', rotation);
     this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
+    this.setUniform1f(program, 'u_dayNightEnabled', this.dayNightEnabled ? 1 : 0);
+    this.setUniform3f(
+      program,
+      'u_sunDirection',
+      sunDirection[0],
+      sunDirection[1],
+      sunDirection[2],
+    );
     for (const command of this.meshes!.globeFillCommands) {
       if (command.water) continue;
       this.setUniform4f(program, 'u_color', LAND_COLOR);
@@ -471,11 +502,28 @@ export class MapRenderer {
     }
   }
 
-  private drawGlobeBorders(rotation: Float32Array, globeScaleX: number, globeScaleY: number): void {
+  private drawGlobeBorders(
+    rotation: Float32Array,
+    globeScaleX: number,
+    globeScaleY: number,
+    sunDirection: Float32Array,
+  ): void {
     const gl = this.gl;
     gl.useProgram(this.globeGeometryProgram);
     this.setUniformMatrix3fv(this.globeGeometryProgram, 'u_rotation', rotation);
     this.setUniform2f(this.globeGeometryProgram, 'u_globeScale', globeScaleX, globeScaleY);
+    this.setUniform1f(
+      this.globeGeometryProgram,
+      'u_dayNightEnabled',
+      this.dayNightEnabled ? 1 : 0,
+    );
+    this.setUniform3f(
+      this.globeGeometryProgram,
+      'u_sunDirection',
+      sunDirection[0],
+      sunDirection[1],
+      sunDirection[2],
+    );
     this.setUniform4f(this.globeGeometryProgram, 'u_color', BORDER_COLOR);
     gl.lineWidth(1);
     this.drawLines(
@@ -485,7 +533,11 @@ export class MapRenderer {
     );
   }
 
-  private drawAtmosphere(globeScaleX: number, globeScaleY: number): void {
+  private drawAtmosphere(
+    globeScaleX: number,
+    globeScaleY: number,
+    viewSunDirection: GlobePoint,
+  ): void {
     const gl = this.gl;
     const program = this.atmosphereProgram;
     const bounds = this.canvas.getBoundingClientRect();
@@ -499,6 +551,14 @@ export class MapRenderer {
     this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
     this.setUniform1f(program, 'u_edgeExtent', 1 + strokeWidth * 5);
     this.setUniform1f(program, 'u_strokeWidth', strokeWidth);
+    this.setUniform1f(program, 'u_dayNightEnabled', this.dayNightEnabled ? 1 : 0);
+    this.setUniform3f(
+      program,
+      'u_sunDirection',
+      viewSunDirection.x,
+      viewSunDirection.y,
+      viewSunDirection.z,
+    );
     this.bindMesh(program, this.screenQuadBuffer, 'a_position', 2);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -570,6 +630,11 @@ export class MapRenderer {
   private setUniform2f(program: WebGLProgram, name: string, x: number, y: number): void {
     const location = this.getUniformLocation(program, name);
     this.gl.uniform2f(location, x, y);
+  }
+
+  private setUniform3f(program: WebGLProgram, name: string, x: number, y: number, z: number): void {
+    const location = this.getUniformLocation(program, name);
+    this.gl.uniform3f(location, x, y, z);
   }
 
   private setUniform4f(
@@ -705,6 +770,63 @@ function nearestEquivalentAngle(angle: number, reference: number): number {
 
 function normalizeRadians(angle: number): number {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+
+/** Return the Sun's Earth-fixed unit vector for the supplied UTC instant. */
+function calculateSunDirection(date: Date): Float32Array {
+  const julianDate = date.getTime() / 86_400_000 + 2_440_587.5;
+  const centuries = (julianDate - 2_451_545) / 36_525;
+  const meanLongitude = normalizeDegrees(
+    280.46646 + centuries * (36_000.76983 + centuries * 0.0003032),
+  );
+  const meanAnomaly = normalizeDegrees(
+    357.52911 + centuries * (35_999.05029 - centuries * 0.0001537),
+  );
+  const anomalyRadians = (meanAnomaly * Math.PI) / 180;
+  const equationOfCenter =
+    Math.sin(anomalyRadians) * (1.914602 - centuries * (0.004817 + 0.000014 * centuries)) +
+    Math.sin(2 * anomalyRadians) * (0.019993 - 0.000101 * centuries) +
+    Math.sin(3 * anomalyRadians) * 0.000289;
+  const omega = ((125.04 - 1934.136 * centuries) * Math.PI) / 180;
+  const apparentLongitude =
+    meanLongitude + equationOfCenter - 0.00569 - 0.00478 * Math.sin(omega);
+  const meanObliquity =
+    23 +
+    (26 +
+      (21.448 -
+        centuries * (46.815 + centuries * (0.00059 - centuries * 0.001813))) /
+        60) /
+      60;
+  const obliquity = meanObliquity + 0.00256 * Math.cos(omega);
+  const apparentLongitudeRadians = (apparentLongitude * Math.PI) / 180;
+  const obliquityRadians = (obliquity * Math.PI) / 180;
+  const rightAscension = Math.atan2(
+    Math.cos(obliquityRadians) * Math.sin(apparentLongitudeRadians),
+    Math.cos(apparentLongitudeRadians),
+  );
+  const declination = Math.asin(
+    Math.sin(obliquityRadians) * Math.sin(apparentLongitudeRadians),
+  );
+
+  // Greenwich apparent sidereal time rotates the equatorial Sun position into Earth-fixed longitude.
+  const siderealDegrees =
+    280.46061837 +
+    360.98564736629 * (julianDate - 2_451_545) +
+    0.000387933 * centuries ** 2 -
+    centuries ** 3 / 38_710_000 -
+    0.00478 * Math.sin(omega) * Math.cos(obliquityRadians);
+  const subsolarLongitude = rightAscension - (normalizeDegrees(siderealDegrees) * Math.PI) / 180;
+  const cosDeclination = Math.cos(declination);
+
+  return new Float32Array([
+    cosDeclination * Math.sin(subsolarLongitude),
+    Math.sin(declination),
+    cosDeclination * Math.cos(subsolarLongitude),
+  ]);
+}
+
+function normalizeDegrees(angle: number): number {
+  return ((angle % 360) + 360) % 360;
 }
 
 function createGlobeRotation(longitude: number, latitude: number): Float32Array {

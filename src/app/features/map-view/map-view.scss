@@ -27,9 +27,9 @@
   cursor: grabbing;
 }
 
-.viewer__mode-switch {
+.viewer__mode-switch,
+.viewer__day-night-toggle {
   position: absolute;
-  top: 1.25rem;
   right: 1.25rem;
   min-width: 8.8rem;
   min-height: 2.8rem;
@@ -48,23 +48,34 @@
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
-.viewer__mode-switch:hover {
+.viewer__mode-switch {
+  top: 1.25rem;
+}
+
+.viewer__day-night-toggle {
+  top: 4.5rem;
+}
+
+.viewer__mode-switch:hover,
+.viewer__day-night-toggle:hover {
   border-color: rgb(226 238 232 / 42%);
   background: rgb(16 39 44 / 94%);
 }
 
-.viewer__mode-switch:active {
+.viewer__mode-switch:active,
+.viewer__day-night-toggle:active {
   transform: scale(0.98);
 }
 
-.viewer__mode-switch:focus-visible {
+.viewer__mode-switch:focus-visible,
+.viewer__day-night-toggle:focus-visible {
   outline: 2px solid #dce9d7;
   outline-offset: 3px;
 }
 
 .viewer__zoom-controls {
   position: absolute;
-  top: 5rem;
+  top: 8.25rem;
   right: 1.25rem;
   display: grid;
   gap: 0.5rem;
@@ -125,8 +136,13 @@
     right: 0.9rem;
   }
 
+  .viewer__day-night-toggle {
+    top: 4.1rem;
+    right: 0.9rem;
+  }
+
   .viewer__zoom-controls {
-    top: 4.2rem;
+    top: 7.5rem;
     right: 0.9rem;
   }
 }

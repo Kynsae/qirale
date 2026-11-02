@@ -19,6 +19,7 @@ import type { MapViewMode } from './models/map-view-mode';
 export class MapView implements AfterViewInit, OnDestroy {
   private readonly mapAssets = inject(MapAssetsService);
   protected readonly mode = signal<MapViewMode>('globe');
+  protected readonly dayNightEnabled = signal(false);
   protected readonly status = signal('Loading map data…');
 
   private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('mapCanvas');
@@ -53,6 +54,12 @@ export class MapView implements AfterViewInit, OnDestroy {
     const nextMode = this.mode() === 'globe' ? 'mercator' : 'globe';
     this.mode.set(nextMode);
     this.renderer?.setMode(nextMode);
+  }
+
+  protected toggleDayNight(): void {
+    const enabled = !this.dayNightEnabled();
+    this.dayNightEnabled.set(enabled);
+    this.renderer?.setDayNightEnabled(enabled);
   }
 
   protected zoomIn(): void {
