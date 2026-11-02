@@ -19,19 +19,23 @@ export interface LandMeshes {
   globeFillCommands: FillDrawCommand[];
   mercatorSurface: Float32Array;
   mercatorFillCommands: FillDrawCommand[];
-  mercatorLand: Float32Array;
-  mercatorWater: Float32Array;
   countryBorderLines: Float32Array;
   countryBorderGeoLines: Float32Array;
 }
 
+// Latitude clamp in degrees; this value projects to Mercator Y = ±π.
 export const MERCATOR_MAX_LATITUDE = 85.0511287798066;
 
+// Fixed byte size of the ESRI shapefile header before record data begins.
 const SHAPEFILE_HEADER_BYTES = 100;
+// ESRI shapefile type code for polygon records.
 const POLYGON_SHAPE_TYPE = 5;
+// Numerical epsilon for treating near-zero geometry calculations as zero.
 const EAR_EPSILON = 1e-10;
+// Maximum point-to-segment deviation in projected Mercator units before simplification keeps a vertex.
 const MESH_SIMPLIFICATION_TOLERANCE = 0.0001;
-const GLOBE_TESSELLATION_DIVISIONS = 6;
+// Subdivisions per triangle edge on the globe; each source triangle becomes this value squared triangles.
+const GLOBE_TESSELLATION_DIVISIONS = 4;
 
 type GeoProjector = (point: GeoPoint) => GeoPoint;
 
@@ -200,8 +204,6 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
   const globeFillCommands: FillDrawCommand[] = [];
   const mercatorSurface: number[] = [];
   const mercatorFillCommands: FillDrawCommand[] = [];
-  const mercatorLand: number[] = [];
-  const mercatorWater: number[] = [];
   const countryBorderLines: number[] = [];
   const countryBorderGeoLines: number[] = [];
 
@@ -238,7 +240,6 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
     const mercatorTriangles = triangulatePreparedRing(mercatorCoastline, projectMercatorCoordinates);
     appendMercatorTriangles(mercatorTriangles, mercatorSurface);
     appendFillCommand(mercatorFillCommands, mercatorLandStart, mercatorSurface.length / 2, false);
-    appendMercatorTriangles(mercatorTriangles, mercatorLand);
     appendCountryBorder(
       coastline,
       countryBorderLines,
@@ -263,7 +264,6 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
       const mercatorWaterStart = mercatorSurface.length / 2;
       appendMercatorTriangles(mercatorHoleTriangles, mercatorSurface);
       appendFillCommand(mercatorFillCommands, mercatorWaterStart, mercatorSurface.length / 2, true);
-      appendMercatorTriangles(mercatorHoleTriangles, mercatorWater);
       appendCountryBorder(triangulationRing, countryBorderLines, countryBorderGeoLines);
     }
   }
@@ -273,8 +273,6 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
     globeFillCommands,
     mercatorSurface: new Float32Array(mercatorSurface),
     mercatorFillCommands,
-    mercatorLand: new Float32Array(mercatorLand),
-    mercatorWater: new Float32Array(mercatorWater),
     countryBorderLines: new Float32Array(countryBorderLines),
     countryBorderGeoLines: new Float32Array(countryBorderGeoLines),
   };

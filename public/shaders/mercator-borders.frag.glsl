@@ -6,6 +6,7 @@ in float v_relativeLongitude;
 uniform vec4 u_color;
 out vec4 outColor;
 
+// π radians; bounds border fragments to one visible 360-degree world copy.
 const float PI = 3.1415926535897932384626433832795;
 
 void main() {

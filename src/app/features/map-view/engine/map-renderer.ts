@@ -9,15 +9,25 @@ import {
 
 export type MapViewMode = 'globe' | 'mercator';
 
+// Ocean fill color as normalized red, green, blue, and alpha channels.
 const OCEAN_COLOR: [number, number, number, number] = [0.1, 0.1, 0.1, 1];
+// Land fill color as normalized red, green, blue, and alpha channels.
 const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
+// Country border color as normalized red, green, blue, and alpha channels.
 const BORDER_COLOR: [number, number, number, number] = [0.3, 0.3, 0.3, 1];
+// Canvas clear color as normalized red, green, blue, and alpha channels.
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
+// Maximum backing-store pixels per CSS pixel on either canvas axis.
 const MAX_DEVICE_PIXEL_RATIO = 2;
+// Mercator map extent in projected coordinates; its vertical bounds are −π through π.
 const MERCATOR_LIMIT = Math.PI;
+// Lowest allowed globe scale multiplier relative to the globe's base radius.
 const MIN_GLOBE_ZOOM = 0.8;
+// Lowest allowed map scale multiplier; 1 keeps the projected world at screen width.
 const MIN_MAP_ZOOM = 1;
+// Highest allowed globe scale multiplier relative to the globe's base radius.
 const MAX_GLOBE_ZOOM = 10;
+// Highest allowed map scale multiplier relative to the width-fit scale.
 const MAX_MAP_ZOOM = 10;
 
 interface MeshBuffer {
@@ -43,6 +53,9 @@ export class MapRenderer {
   private globeGeometryProgram!: WebGLProgram;
   private readonly oceanBuffer: WebGLBuffer;
   private readonly resizeObserver?: ResizeObserver;
+  private readonly uniformLocations = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  private readonly attributeLocations = new WeakMap<WebGLProgram, Map<string, number>>();
+  private meshBinding?: { buffer: WebGLBuffer; location: number; size: number };
   private meshes?: MeshCollection;
   private mode: MapViewMode = 'globe';
   private centerLongitude = 0;
@@ -103,13 +116,14 @@ export class MapRenderer {
       alpha: false,
       antialias: true,
       depth: false,
-      preserveDrawingBuffer: true,
       stencil: false,
     });
     if (!context) {
       throw new Error('WebGL2 is unavailable in this browser.');
     }
     this.gl = context;
+    this.gl.clearColor(...BACKGROUND_COLOR);
+    this.gl.disable(this.gl.DEPTH_TEST);
 
     this.oceanBuffer = this.createOceanBuffer();
 
@@ -340,40 +354,35 @@ export class MapRenderer {
   private draw(): void {
     if (!this.oceanProgram || !this.landProgram || !this.borderProgram || !this.globeGeometryProgram) return;
     const gl = this.gl;
-    gl.clearColor(...BACKGROUND_COLOR);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     const isGlobe = this.mode === 'globe';
-    const center = [this.centerLongitude * Math.PI / 180, this.centerLatitude * Math.PI / 180];
-    const globeScale = [
-      (2 * this.globeRadiusPixels) / this.width,
-      (2 * this.globeRadiusPixels) / this.height,
-    ];
-    const mapScale = [
-      (2 * this.mapScalePixels) / this.width,
-      (2 * this.mapScalePixels) / this.height,
-    ];
+    const centerLongitude = this.centerLongitude * Math.PI / 180;
+    const centerLatitude = this.centerLatitude * Math.PI / 180;
+    const globeScaleX = (2 * this.globeRadiusPixels) / this.width;
+    const globeScaleY = (2 * this.globeRadiusPixels) / this.height;
+    const mapScaleX = (2 * this.mapScalePixels) / this.width;
+    const mapScaleY = (2 * this.mapScalePixels) / this.height;
 
-    gl.disable(gl.DEPTH_TEST);
     gl.useProgram(this.oceanProgram);
     this.setUniform1i(this.oceanProgram, 'u_mode', isGlobe ? 0 : 1);
-    this.setUniform2f(this.oceanProgram, 'u_globeScale', globeScale[0], globeScale[1]);
+    this.setUniform2f(this.oceanProgram, 'u_globeScale', globeScaleX, globeScaleY);
     this.setUniform4f(this.oceanProgram, 'u_oceanColor', OCEAN_COLOR);
-    this.bindMesh(this.oceanProgram, this.oceanBuffer, 6, 'a_position', 2);
+    this.bindMesh(this.oceanProgram, this.oceanBuffer, 'a_position', 2);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
     if (!this.meshes) return;
     if (isGlobe) {
-      this.drawGlobeLand(center, globeScale);
-      this.drawGlobeBorders(center, globeScale);
+      this.drawGlobeLand(centerLongitude, centerLatitude, globeScaleX, globeScaleY);
+      this.drawGlobeBorders(centerLongitude, centerLatitude, globeScaleX, globeScaleY);
       return;
     }
 
-    this.drawMercatorLand(center, mapScale);
+    this.drawMercatorLand(centerLongitude, centerLatitude, mapScaleX, mapScaleY);
 
     gl.useProgram(this.borderProgram);
-    this.setUniform2f(this.borderProgram, 'u_center', center[0], center[1]);
-    this.setUniform2f(this.borderProgram, 'u_mapScale', mapScale[0], mapScale[1]);
+    this.setUniform2f(this.borderProgram, 'u_center', centerLongitude, centerLatitude);
+    this.setUniform2f(this.borderProgram, 'u_mapScale', mapScaleX, mapScaleY);
     this.setUniform1f(this.borderProgram, 'u_centerMercatorY', mercatorY(this.centerLatitude));
     this.setUniform4f(this.borderProgram, 'u_color', BORDER_COLOR);
     gl.lineWidth(1);
@@ -383,11 +392,11 @@ export class MapRenderer {
     }
   }
 
-  private drawGlobeLand(center: number[], globeScale: number[]): void {
+  private drawGlobeLand(centerLongitude: number, centerLatitude: number, globeScaleX: number, globeScaleY: number): void {
     const program = this.globeGeometryProgram;
     this.gl.useProgram(program);
-    this.setUniform2f(program, 'u_center', center[0], center[1]);
-    this.setUniform2f(program, 'u_globeScale', globeScale[0], globeScale[1]);
+    this.setUniform2f(program, 'u_center', centerLongitude, centerLatitude);
+    this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
     for (const command of this.meshes!.globeFillCommands) {
       this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
       this.drawMeshRange(
@@ -399,38 +408,30 @@ export class MapRenderer {
     }
   }
 
-  private drawMercatorLand(center: number[], mapScale: number[]): void {
+  private drawMercatorLand(centerLongitude: number, centerLatitude: number, mapScaleX: number, mapScaleY: number): void {
     const program = this.landProgram;
     this.gl.useProgram(program);
-    this.setUniform2f(program, 'u_center', center[0], center[1]);
-    this.setUniform2f(program, 'u_mapScale', mapScale[0], mapScale[1]);
+    this.setUniform2f(program, 'u_center', centerLongitude, centerLatitude);
+    this.setUniform2f(program, 'u_mapScale', mapScaleX, mapScaleY);
     this.setUniform1f(program, 'u_centerMercatorY', mercatorY(this.centerLatitude));
 
-    for (const command of this.meshes!.mercatorFillCommands) {
-      this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
-      this.drawMapCopies(
-        this.meshes!.mercatorSurface,
-        command.firstVertex,
-        command.vertexCount,
-      );
+    for (const offset of [-360, 0, 360]) {
+      this.setUniform1f(program, 'u_wrapOffset', offset);
+      for (const command of this.meshes!.mercatorFillCommands) {
+        this.setUniform4f(program, 'u_color', command.water ? OCEAN_COLOR : LAND_COLOR);
+        this.drawMeshRange(program, this.meshes!.mercatorSurface, command.firstVertex, command.vertexCount);
+      }
     }
   }
 
-  private drawGlobeBorders(center: number[], globeScale: number[]): void {
+  private drawGlobeBorders(centerLongitude: number, centerLatitude: number, globeScaleX: number, globeScaleY: number): void {
     const gl = this.gl;
     gl.useProgram(this.globeGeometryProgram);
-    this.setUniform2f(this.globeGeometryProgram, 'u_center', center[0], center[1]);
-    this.setUniform2f(this.globeGeometryProgram, 'u_globeScale', globeScale[0], globeScale[1]);
+    this.setUniform2f(this.globeGeometryProgram, 'u_center', centerLongitude, centerLatitude);
+    this.setUniform2f(this.globeGeometryProgram, 'u_globeScale', globeScaleX, globeScaleY);
     this.setUniform4f(this.globeGeometryProgram, 'u_color', BORDER_COLOR);
     gl.lineWidth(1);
     this.drawLines(this.globeGeometryProgram, this.meshes!.countryBorderGeoLines, 'a_geo');
-  }
-
-  private drawMapCopies(mesh: MeshBuffer, firstVertex: number, vertexCount: number): void {
-    for (const offset of [-360, 0, 360]) {
-      this.setUniform1f(this.landProgram, 'u_wrapOffset', offset);
-      this.drawMeshRange(this.landProgram, mesh, firstVertex, vertexCount);
-    }
   }
 
   private drawMeshRange(
@@ -441,41 +442,64 @@ export class MapRenderer {
     attribute = 'a_geo',
   ): void {
     if (!mesh.buffer || vertexCount === 0) return;
-    this.bindMesh(program, mesh.buffer, mesh.vertexCount, attribute, 2);
+    this.bindMesh(program, mesh.buffer, attribute, 2);
     this.gl.drawArrays(this.gl.TRIANGLES, firstVertex, vertexCount);
   }
 
   private drawLines(program: WebGLProgram, mesh: MeshBuffer, attribute: string): void {
     if (!mesh.buffer || mesh.vertexCount === 0) return;
-    this.bindMesh(program, mesh.buffer, mesh.vertexCount, attribute, 2);
+    this.bindMesh(program, mesh.buffer, attribute, 2);
     this.gl.drawArrays(this.gl.LINES, 0, mesh.vertexCount);
   }
 
-  private bindMesh(program: WebGLProgram, buffer: WebGLBuffer, count: number, attribute: string, size: number): void {
-    const location = this.gl.getAttribLocation(program, attribute);
+  private bindMesh(program: WebGLProgram, buffer: WebGLBuffer, attribute: string, size: number): void {
+    const location = this.getAttributeLocation(program, attribute);
+    const current = this.meshBinding;
+    if (current?.buffer === buffer && current.location === location && current.size === size) return;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
     this.gl.enableVertexAttribArray(location);
     this.gl.vertexAttribPointer(location, size, this.gl.FLOAT, false, 0, 0);
+    this.meshBinding = { buffer, location, size };
   }
 
   private setUniform1i(program: WebGLProgram, name: string, value: number): void {
-    const location = this.gl.getUniformLocation(program, name);
+    const location = this.getUniformLocation(program, name);
     this.gl.uniform1i(location, value);
   }
 
   private setUniform1f(program: WebGLProgram, name: string, value: number): void {
-    const location = this.gl.getUniformLocation(program, name);
+    const location = this.getUniformLocation(program, name);
     this.gl.uniform1f(location, value);
   }
 
   private setUniform2f(program: WebGLProgram, name: string, x: number, y: number): void {
-    const location = this.gl.getUniformLocation(program, name);
+    const location = this.getUniformLocation(program, name);
     this.gl.uniform2f(location, x, y);
   }
 
   private setUniform4f(program: WebGLProgram, name: string, value: [number, number, number, number]): void {
-    const location = this.gl.getUniformLocation(program, name);
+    const location = this.getUniformLocation(program, name);
     this.gl.uniform4f(location, value[0], value[1], value[2], value[3]);
+  }
+
+  private getUniformLocation(program: WebGLProgram, name: string): WebGLUniformLocation | null {
+    let locations = this.uniformLocations.get(program);
+    if (!locations) {
+      locations = new Map<string, WebGLUniformLocation | null>();
+      this.uniformLocations.set(program, locations);
+    }
+    if (!locations.has(name)) locations.set(name, this.gl.getUniformLocation(program, name));
+    return locations.get(name) ?? null;
+  }
+
+  private getAttributeLocation(program: WebGLProgram, name: string): number {
+    let locations = this.attributeLocations.get(program);
+    if (!locations) {
+      locations = new Map<string, number>();
+      this.attributeLocations.set(program, locations);
+    }
+    if (!locations.has(name)) locations.set(name, this.gl.getAttribLocation(program, name));
+    return locations.get(name) ?? -1;
   }
 }
 

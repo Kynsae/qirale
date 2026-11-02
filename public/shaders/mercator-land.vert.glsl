@@ -9,7 +9,9 @@ uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
 out float v_relativeLongitude;
 
+// π radians; used to convert geographic latitude to projected Mercator Y.
 const float PI = 3.1415926535897932384626433832795;
+// Latitude limit in degrees; prevents Mercator Y from reaching infinity at the poles.
 const float MERCATOR_LIMIT_LAT = 85.0511287798066;
 
 void main() {
