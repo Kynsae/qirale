@@ -1,0 +1,28 @@
+import { Component, model } from "@angular/core";
+
+@Component({
+	selector: "app-checkbox",
+	styleUrl: "./checkbox.scss",
+	templateUrl: "./checkbox.html"
+})
+export class Checkbox {
+	/** MODELS */
+	public readonly checked = model.required<boolean>();
+
+	/**
+	 * Switch the checked status.
+	 */
+	protected onClick(): void {
+		this.checked.set(!this.checked());
+	}
+
+	/**
+	 * Toggle the checkbox with the keyboard.
+	 */
+	protected onKeydown(event: KeyboardEvent): void {
+		if (event.code !== "Space") return;
+
+		event.preventDefault();
+		if (!event.repeat) this.onClick();
+	}
+}

@@ -1,0 +1,9 @@
+<div class="container" (click)="onClick()" (keyup)="onKeydown($event)">
+	<div class="checkbox" [class.checkbox--active]="checked()" tabindex="0">
+		<div class="checkbox__bar"></div>
+	</div>
+
+	<div class="label">
+		<ng-content></ng-content>
+	</div>
+</div>

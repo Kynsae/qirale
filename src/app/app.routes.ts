@@ -1,10 +1,11 @@
 import { Routes } from '@angular/router';
+import { Dashboard } from './features/dashboard/dashboard';
 
 // Application route table: load the map at the root path and redirect unknown paths there.
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./features/map-view/map-view').then(({ MapView }) => MapView),
+    component: Dashboard
   },
   { path: '**', redirectTo: '' },
 ];

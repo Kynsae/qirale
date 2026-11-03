@@ -1,0 +1,27 @@
+@use "sass:list";
+
+@function -internal($timing, $ease-method, $properties...) {
+	$transitions: ();
+
+	@each $property in $properties {
+		$transitions: list.append(
+			$transitions,
+			#{$property} $timing $ease-method,
+			$separator: comma
+		);
+	}
+
+	@return $transitions;
+}
+
+@function main($properties...) {
+	@return -internal(0.15s, ease-in-out, $properties...);
+}
+
+@function modal($properties...) {
+	@return -internal(0.3s, cubic-bezier(0.63, 0.01, 0.27, 0.98), $properties...);
+}
+
+@function slow($properties...) {
+	@return -internal(0.4s, ease-in-out, $properties...);
+}
