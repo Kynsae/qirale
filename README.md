@@ -15,3 +15,9 @@ A small Angular map viewer using a native WebGL2 renderer.
 Run `npm start` to start the Angular development server, then open `http://localhost:4200/`.
 
 Run `npm run build` to create a production build in `dist/`.
+
+## Data 
+
+https://www.space-track.org/basicspacedata/query/class/satcat/format/csv
+
+https://www.space-track.org/basicspacedata/query/class/gp/format/csv

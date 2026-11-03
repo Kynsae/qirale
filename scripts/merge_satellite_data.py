@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Merge Space-Track GP and SATCAT CSV files into an Earth-orbit output."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import logging
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Sequence
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = PROJECT_ROOT / "public" / "map-view" / "data"
+LOGGER = logging.getLogger(__name__)
+OBJECT_TYPE_CODES = {
+    "PAYLOAD": "0",
+    "ROCKET BODY": "1",
+    "DEBRIS": "2",
+    "UNKNOWN": "3",
+    "OTHER": "4",
+}
+
+# Duplicate tags in the requested list are included once, preserving their
+# first occurrence and order.
+OUTPUT_FIELDS = (
+    "OBJECT_ID",
+    "OBJECT_TYPE",
+    "SATNAME",
+    "COUNTRY_CODE",
+    "LAUNCH_DATE",
+    "LAUNCH_SITE",
+    "PERIOD",
+    "INCLINATION",
+    "APOGEE",
+    "PERIGEE",
+    "EPOCH",
+    "MEAN_MOTION",
+    "ECCENTRICITY",
+    "RA_OF_ASC_NODE",
+    "ARG_OF_PERICENTER",
+    "MEAN_ANOMALY",
+    "REV_AT_EPOCH",
+    "BSTAR",
+    "MEAN_MOTION_DOT",
+    "MEAN_MOTION_DDOT",
+    "SEMIMAJOR_AXIS",
+    "APOAPSIS",
+    "PERIAPSIS",
+)
+
+
+def normalize_catalog_id(value: str | None) -> str:
+    """Normalize numeric catalog IDs so values like 00042 and 42 join."""
+    value = (value or "").strip()
+    if value.isdigit():
+        return str(int(value))
+    return value
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open("r", encoding="utf-8-sig", newline="") as csv_file:
+        reader = csv.DictReader(csv_file)
+        if reader.fieldnames is None:
+            raise ValueError(f"{path} is empty or has no CSV header")
+        return [dict(row) for row in reader]
+
+
+def first_value(*values: str | None) -> str:
+    for value in values:
+        if value is not None and value.strip():
+            return value.strip()
+    return ""
+
+
+def object_type_code(*values: str | None) -> str:
+    object_type = first_value(*values).upper()
+    return OBJECT_TYPE_CODES.get(object_type, OBJECT_TYPE_CODES["UNKNOWN"])
+
+
+def epoch_timestamp(value: str | None) -> str:
+    """Convert an ISO-8601 GP epoch to Unix seconds, rounded to milliseconds."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+
+    epoch = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if epoch.tzinfo is None:
+        epoch = epoch.replace(tzinfo=timezone.utc)
+    else:
+        epoch = epoch.astimezone(timezone.utc)
+
+    unix_epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    delta = epoch - unix_epoch
+    total_microseconds = (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
+    rounded_milliseconds = (abs(total_microseconds) + 500) // 1_000
+    if total_microseconds < 0:
+        rounded_milliseconds = -rounded_milliseconds
+
+    sign = "-" if rounded_milliseconds < 0 else ""
+    seconds, milliseconds = divmod(abs(rounded_milliseconds), 1_000)
+    fraction = f".{milliseconds:03d}".rstrip("0") if milliseconds else ""
+    return f"{sign}{seconds}{fraction}"
+
+
+def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
+    """Map differing GP/SATCAT column names into the requested output schema."""
+    return {
+        "OBJECT_ID": first_value(gp.get("OBJECT_ID"), satcat.get("OBJECT_ID"), satcat.get("INTLDES")),
+        "OBJECT_TYPE": object_type_code(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
+        "SATNAME": first_value(satcat.get("SATNAME"), gp.get("OBJECT_NAME")),
+        "COUNTRY_CODE": first_value(gp.get("COUNTRY_CODE"), satcat.get("COUNTRY")),
+        "LAUNCH_DATE": first_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH")),
+        "LAUNCH_SITE": first_value(gp.get("SITE"), satcat.get("SITE")),
+        "PERIOD": first_value(gp.get("PERIOD"), satcat.get("PERIOD")),
+        "INCLINATION": first_value(gp.get("INCLINATION"), satcat.get("INCLINATION")),
+        "APOGEE": first_value(satcat.get("APOGEE"), gp.get("APOAPSIS")),
+        "PERIGEE": first_value(satcat.get("PERIGEE"), gp.get("PERIAPSIS")),
+        "EPOCH": epoch_timestamp(gp.get("EPOCH")),
+        "MEAN_MOTION": first_value(gp.get("MEAN_MOTION")),
+        "ECCENTRICITY": first_value(gp.get("ECCENTRICITY")),
+        "RA_OF_ASC_NODE": first_value(gp.get("RA_OF_ASC_NODE")),
+        "ARG_OF_PERICENTER": first_value(gp.get("ARG_OF_PERICENTER")),
+        "MEAN_ANOMALY": first_value(gp.get("MEAN_ANOMALY")),
+        "REV_AT_EPOCH": first_value(gp.get("REV_AT_EPOCH")),
+        "BSTAR": first_value(gp.get("BSTAR")),
+        "MEAN_MOTION_DOT": first_value(gp.get("MEAN_MOTION_DOT")),
+        "MEAN_MOTION_DDOT": first_value(gp.get("MEAN_MOTION_DDOT")),
+        "SEMIMAJOR_AXIS": first_value(gp.get("SEMIMAJOR_AXIS")),
+        "APOAPSIS": first_value(gp.get("APOAPSIS")),
+        "PERIAPSIS": first_value(gp.get("PERIAPSIS")),
+    }
+
+
+def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[int, int]:
+    gp_rows = read_csv(gp_path)
+    satcat_rows = read_csv(satcat_path)
+    LOGGER.info("Loaded %d GP records and %d SATCAT records.", len(gp_rows), len(satcat_rows))
+
+    required_gp_fields = {"NORAD_CAT_ID", "CENTER_NAME"}
+    required_satcat_fields = {"NORAD_CAT_ID"}
+    if gp_rows and not required_gp_fields.issubset(gp_rows[0]):
+        raise ValueError(f"{gp_path} must contain NORAD_CAT_ID and CENTER_NAME columns")
+    if satcat_rows and not required_satcat_fields.issubset(satcat_rows[0]):
+        raise ValueError(f"{satcat_path} must contain a NORAD_CAT_ID column")
+
+    satcat_by_id: dict[str, dict[str, str]] = {}
+    for row in satcat_rows:
+        catalog_id = normalize_catalog_id(row.get("NORAD_CAT_ID"))
+        if catalog_id:
+            satcat_by_id[catalog_id] = row
+
+    # GP is the base set: entries without orbital elements cannot be propagated.
+    output_rows: list[dict[str, str]] = []
+    matched_rows = 0
+    non_earth_rows = 0
+    decayed_rows = 0
+    missing_launch_date_rows = 0
+    for gp in gp_rows:
+        if (gp.get("CENTER_NAME") or "").strip().upper() != "EARTH":
+            non_earth_rows += 1
+            continue
+
+        catalog_id = normalize_catalog_id(gp.get("NORAD_CAT_ID"))
+        satcat = satcat_by_id.get(catalog_id, {})
+        if first_value(gp.get("DECAY_DATE"), satcat.get("DECAY")):
+            decayed_rows += 1
+            continue
+        if not first_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH")):
+            missing_launch_date_rows += 1
+            continue
+        if satcat:
+            matched_rows += 1
+        output_rows.append(merge_row(gp, satcat))
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=OUTPUT_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(output_rows)
+
+    LOGGER.info("Filtered out %d non-Earth-centered GP records.", non_earth_rows)
+    LOGGER.info("Filtered out %d records with a decay date.", decayed_rows)
+    LOGGER.info("Filtered out %d records without a launch date.", missing_launch_date_rows)
+    LOGGER.info(
+        "Matched %d of %d output records to SATCAT (%d unmatched).",
+        matched_rows,
+        len(output_rows),
+        len(output_rows) - matched_rows,
+    )
+    LOGGER.info("Conversion complete: %d entries written to %s.", len(output_rows), output_path)
+    return len(output_rows), matched_rows
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Merge GP orbital elements with SATCAT metadata, keeping Earth-centered rows."
+    )
+    parser.add_argument("--gp", type=Path, default=DATA_DIR / "gp.csv", help="Input GP CSV")
+    parser.add_argument("--satcat", type=Path, default=DATA_DIR / "satcat.csv", help="Input SATCAT CSV")
+    parser.add_argument("--output", type=Path, default=DATA_DIR / "output.csv", help="Output CSV")
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    args = parse_args(argv)
+    try:
+        build_output(args.gp, args.satcat, args.output)
+    except (OSError, ValueError, csv.Error) as error:
+        LOGGER.error("%s", error)
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
