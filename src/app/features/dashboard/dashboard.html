@@ -39,7 +39,7 @@
                         <div class="box__content box__content--child">
                             @for (item of filter.childs; track $index) {
                                 <div class="box__child">
-                                    <p class="box__label">└ {{ item.label }}</p>
+                                    <p [class.box__label-checked]="item.checked" class="box__label">└ {{ item.label }}</p>
     
                                     <app-checkbox
                                         [checked]="item.checked"

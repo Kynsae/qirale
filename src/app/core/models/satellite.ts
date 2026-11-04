@@ -1,5 +1,8 @@
+import type { OrbitalRegime } from '../constants/orbital-regimes.data';
+
 export interface Satellite {
   objectId: string;
+  orbitalRegime: OrbitalRegime;
   objectType: number;
   satName: string;
   countryCode: string;

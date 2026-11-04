@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { Satellite } from '../models/satellite';
+import { classifyOrbitalRegime } from '../utils/orbital-regime';
 
 const SATELLITE_COLUMNS = [
   'OBJECT_ID',
@@ -67,7 +68,7 @@ export class CSVConverter {
         throw new Error(`Satellite CSV row ${csvRowNumber} has no object type.`);
       }
 
-      return {
+      const satellite = {
         objectId: get('OBJECT_ID'),
         objectType,
         satName: get('SATNAME'),
@@ -91,6 +92,11 @@ export class CSVConverter {
         semimajorAxis: number('SEMIMAJOR_AXIS'),
         apoapsis: number('APOAPSIS'),
         periapsis: number('PERIAPSIS'),
+      };
+
+      return {
+        ...satellite,
+        orbitalRegime: classifyOrbitalRegime(satellite),
       };
     });
   }

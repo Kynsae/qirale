@@ -3,6 +3,8 @@ import { MapView } from '../map-view/map-view';
 import { SVGViewer } from '../../shared/components/svg-viewer/svg-viewer';
 import { Checkbox } from '../../shared/components/checkbox/checkbox';
 import { SatellitesManager } from '../../core/services/satellites-manager';
+import { ORBITAL_REGIMES } from '../../core/constants/orbital-regimes.data';
+import { SATELLITE_NETWORKS } from '../../core/constants/satellite-networks.data';
 
 type FilterPreference = {
   label: string;
@@ -41,16 +43,10 @@ export class Dashboard {
     {
       label: "network",
       checked: false,
-      childs: [
-        {
-          label: "gps",
-          checked: false
-        },
-        {
-          label: "starlink",
-          checked: false
-        },
-      ]
+      childs: Object.values(SATELLITE_NETWORKS).map((network) => ({
+        label: network,
+        checked: false,
+      })),
     },
     {
       label: "object type",
@@ -71,10 +67,18 @@ export class Dashboard {
       ]
     },
     {
-      label: "altitude",
+      label: "orbital regimes",
+      checked: false,
+      childs: Object.values(ORBITAL_REGIMES).map((regime) => ({
+        label: regime,
+        checked: false,
+      })),
+    },
+    {
+      label: "launch date",
       checked: false,
       childs: []
-    },
+    }
   ]
 
   public onGroupCheckedChange(group: FilterGroupPreference, checked: boolean): void {

@@ -75,7 +75,7 @@
         }
 
         &:hover {
-            color: var(--surface-900) !important;
+            color: var(--surface-800) !important;
         }
     }
 
@@ -94,6 +94,11 @@
     &__label {
         text-transform: uppercase;
         margin-right: auto;
+        transition: main(color);
+    }
+
+    &__label-checked {
+        color: var(--surface-800);
     }
 
     &__child {
