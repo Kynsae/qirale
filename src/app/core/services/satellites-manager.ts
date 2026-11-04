@@ -11,7 +11,6 @@ export class SatellitesManager {
   /** SIGNALS */
   private readonly _satellites = signal<readonly Satellite[]>([]);
   public readonly satellites = this._satellites.asReadonly();
-  public readonly selectedSatellites = signal<Satellite[]>([]);
 
   constructor() {
     void this.loadSatellites();
