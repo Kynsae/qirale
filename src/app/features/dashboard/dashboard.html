@@ -69,7 +69,16 @@
 
         <div class="satellites">
             <div class="satellites__header">
-                <p>RESULTS (12,345)</p>
+                <p>RESULTS ({{ satellitesManager.satellites().length }})</p>
+            </div>
+
+            <div class="satellites__list">
+                @for (satellite of satellitesManager.satellites(); track $index) {
+                    <div class="satellites__item">
+                        <p>{{ satellite.satName }}</p>
+                        <p class="satellites__type">{{ objectTypeLabel(satellite.objectType) }}</p>
+                    </div>
+                }
             </div>
         </div>
     </div>

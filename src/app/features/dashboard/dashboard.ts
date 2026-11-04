@@ -26,6 +26,17 @@ type FilterGroupPreference = FilterPreference & {
 export class Dashboard {
   protected readonly satellitesManager = inject(SatellitesManager);
 
+  public objectTypeLabel(objectType: number): string {
+    switch (objectType) {
+      case 0: return 'PAYLOAD';
+      case 1: return 'ROCKET BODY';
+      case 2: return 'DEBRIS';
+      case 3: return 'UNKNOWN';
+      case 4: return 'OTHER';
+      default: return 'UNKNOWN';
+    }
+  }
+
   public readonly FILTERS: FilterGroupPreference[] = [
     {
       label: "network",

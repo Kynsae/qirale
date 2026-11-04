@@ -84,6 +84,7 @@
         flex-direction: column;
         gap: 5px;
         padding: var(--space-sm);
+        padding-top: 0;
 
         &--child {
             padding: var(--space-xs);
@@ -117,9 +118,39 @@
 }
 
 .satellites {
-    padding: var(--space-sm);
-
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    
     &__header {
+        color: var(--surface-500);
+        padding: var(--space-sm);
+    }
+
+    &__list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        overflow: auto;
+    }
+
+    &__item {
+        margin: var(--space-sm);
+        margin-block: 0;
+        padding: var(--space-sm);
+        background-color: var(--surface-100);
+        border: 1px solid var(--surface-200);
+        cursor: pointer;
+
+        transition: main(backdrop-color);
+
+        &:hover {
+            background-color: var(--surface-200);
+        }
+    }
+
+    &__type {
         color: var(--surface-500);
     }
 }
