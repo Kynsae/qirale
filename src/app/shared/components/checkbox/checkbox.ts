@@ -1,4 +1,4 @@
-import { Component, model } from "@angular/core";
+import { Component, input, model } from "@angular/core";
 
 @Component({
 	selector: "app-checkbox",
@@ -8,11 +8,13 @@ import { Component, model } from "@angular/core";
 export class Checkbox {
 	/** MODELS */
 	public readonly checked = model.required<boolean>();
+	public readonly partial = input(false);
 
 	/**
 	 * Switch the checked status.
 	 */
-	protected onClick(): void {
+	protected onClick(event: any): void {
+		event.preventDefault();
 		this.checked.set(!this.checked());
 	}
 
@@ -23,6 +25,6 @@ export class Checkbox {
 		if (event.code !== "Space") return;
 
 		event.preventDefault();
-		if (!event.repeat) this.onClick();
+		if (!event.repeat) this.onClick(event);
 	}
 }

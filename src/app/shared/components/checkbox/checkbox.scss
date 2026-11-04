@@ -14,6 +14,7 @@
 
 .checkbox {
 	flex: 0 0 15px;
+	position: relative;
 
 	border: 1px solid var(--surface-300);
 	border-radius: calc(var(--border-radius-xs) - 4px);
@@ -34,18 +35,37 @@
 		height: 100%;
 		background-color: var(--surface-700);
 		border-radius: calc(var(--border-radius-xs) - 9px);
-		transform: scale(0);
 		opacity: 0;
 
 		transition: main(transform, opacity);
-		will-change: transform;
+	}
+
+	&__partial-bar {
+		position: absolute;
+		left: 4px;
+		right: 4px;
+		top: 50%;
+		height: 2px;
+		background-color: var(--surface-700);
+		border-radius: calc(var(--border-radius-xs) - 9px);
+		opacity: 0;
+		transform: translateY(-50%);
+
+		transition: main(opacity);
 	}
 
 	&--active {
-		border-color: var(--surface-900) !important;
+		border-color: var(--surface-800) !important;
 
 		.checkbox__bar {
-			transform: scale(1);
+			opacity: 1;
+		}
+	}
+
+	&--partial {
+		border-color: var(--surface-800) !important;
+
+		.checkbox__partial-bar {
 			opacity: 1;
 		}
 	}

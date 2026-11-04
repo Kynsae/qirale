@@ -9,13 +9,6 @@
 
         <div class="h-separator"></div>
 
-        <div class="element element--search">
-            <input class="element--search" type="text" placeholder="SEARCH">
-            <app-svg-viewer class="icon-xs" icon="search"/>
-        </div>
-
-        <div class="h-separator"></div>
-
         <details class="box">
             <summary class="box__header">
                 <app-svg-viewer class="icon-xs" icon="filter"/>
@@ -26,22 +19,32 @@
             </summary>
 
             <div class="box__content">
-                @for (el of FILTERS; track $index) {
+                @for (filter of FILTERS; track $index) {
                     <details class="box">
-                        <summary class="box__header box__header--solid">
+                        <summary 
+                            [class.box__header--active]="isGroupChecked(filter)" 
+                            class="box__header box__header--solid"
+                        >
                             <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom"/>
                             
-                            <p class="box__label">{{ el.label }}</p>
+                            <p class="box__label">{{ filter.label }}</p>
 
-                            <app-checkbox [checked]="false"/>
+                            <app-checkbox
+                                [checked]="isGroupChecked(filter)"
+                                [partial]="isGroupPartial(filter)"
+                                (checkedChange)="onGroupCheckedChange(filter, $event)"
+                            />
                         </summary>
 
                         <div class="box__content box__content--child">
-                            @for (item of el.childs; track $index) {
+                            @for (item of filter.childs; track $index) {
                                 <div class="box__child">
                                     <p class="box__label">└ {{ item.label }}</p>
     
-                                    <app-checkbox [checked]="false"/>
+                                    <app-checkbox
+                                        [checked]="item.checked"
+                                        (checkedChange)="onChildCheckedChange(filter, item, $event)"
+                                    />
                                 </div>
                             }
                         </div>
@@ -63,6 +66,11 @@
         </details>
 
         <div class="h-separator"></div>
-        
+
+        <div class="satellites">
+            <div class="satellites__header">
+                <p>RESULTS (12,345)</p>
+            </div>
+        </div>
     </div>
 </div>

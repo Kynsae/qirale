@@ -1,7 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MapView } from '../map-view/map-view';
 import { SVGViewer } from '../../shared/components/svg-viewer/svg-viewer';
 import { Checkbox } from '../../shared/components/checkbox/checkbox';
+import { SatellitesManager } from '../../core/services/satellites-manager';
+
+type FilterPreference = {
+  label: string;
+  checked: boolean;
+};
+
+type FilterGroupPreference = FilterPreference & {
+  childs: FilterPreference[];
+};
 
 @Component({
   imports: [
@@ -14,10 +24,12 @@ import { Checkbox } from '../../shared/components/checkbox/checkbox';
   templateUrl: './dashboard.html',
 })
 export class Dashboard {
-  public FILTERS = [
+  protected readonly satellitesManager = inject(SatellitesManager);
+
+  public readonly FILTERS: FilterGroupPreference[] = [
     {
       label: "network",
-      checked: 0,
+      checked: false,
       childs: [
         {
           label: "gps",
@@ -31,7 +43,7 @@ export class Dashboard {
     },
     {
       label: "object type",
-      checked: 0,
+      checked: false,
       childs: [
         {
           label: "payload",
@@ -49,8 +61,32 @@ export class Dashboard {
     },
     {
       label: "altitude",
-      checked: 0,
+      checked: false,
       childs: []
     },
   ]
+
+  public onGroupCheckedChange(group: FilterGroupPreference, checked: boolean): void {
+    group.checked = checked;
+    group.childs.forEach((child) => child.checked = checked);
+  }
+
+  public onChildCheckedChange(
+    group: FilterGroupPreference,
+    child: FilterPreference,
+    checked: boolean,
+  ): void {
+    child.checked = checked;
+    group.checked = this.isGroupChecked(group);
+  }
+
+  public isGroupChecked(group: FilterGroupPreference): boolean {
+    if (group.childs.length === 0) return group.checked;
+    return group.childs.every((child) => child.checked);
+  }
+
+  public isGroupPartial(group: FilterGroupPreference): boolean {
+    const checkedCount = group.childs.filter((child) => child.checked).length;
+    return checkedCount > 0 && checkedCount < group.childs.length;
+  }
 }
