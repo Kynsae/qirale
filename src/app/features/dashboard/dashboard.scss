@@ -150,7 +150,14 @@
         }
     }
 
-    &__type {
+    &__name {
+        margin-bottom: 5px;
+    }
+
+    &__property {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
         color: var(--surface-500);
     }
 }

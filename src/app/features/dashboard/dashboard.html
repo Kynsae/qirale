@@ -75,8 +75,22 @@
             <div class="satellites__list">
                 @for (satellite of satellitesManager.satellites(); track $index) {
                     <div class="satellites__item">
-                        <p>{{ satellite.satName }}</p>
-                        <p class="satellites__type">{{ objectTypeLabel(satellite.objectType) }}</p>
+                        <p class="satellites__name">{{ satellite.satName }}</p>
+                        
+                        <div class="satellites__property">
+                            <p>ID</p>
+                            <p>{{ satellite.objectId }}</p>
+                        </div>
+
+                        <div class="satellites__property">
+                            <p>NETWORK</p>
+                            <p>{{ 'GPS' }}</p>
+                        </div>
+
+                        <div class="satellites__property">
+                            <p>TYPE</p>
+                            <p>{{ objectTypeLabel(satellite.objectType) }}</p>
+                        </div>
                     </div>
                 }
             </div>

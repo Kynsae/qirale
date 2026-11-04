@@ -174,6 +174,8 @@ def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[i
             matched_rows += 1
         output_rows.append(merge_row(gp, satcat))
 
+    output_rows.reverse()
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="") as csv_file:
         writer = csv.DictWriter(csv_file, fieldnames=OUTPUT_FIELDS, extrasaction="ignore")
