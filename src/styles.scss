@@ -39,6 +39,25 @@ body {
 	-webkit-user-drag: none;
 	touch-action: manipulation;
 	margin: 0;
+	overflow: hidden;
+}
+
+html,
+body {
+	overscroll-behavior: none;
+}
+
+html.native-scroll body {
+	height: auto;
+	min-height: 100%;
+	overflow-x: hidden !important;
+	overflow-y: visible;
+	-webkit-overflow-scrolling: touch;
+}
+
+html.native-scroll {
+	height: auto;
+	min-height: 100%;
 }
 
 p {
