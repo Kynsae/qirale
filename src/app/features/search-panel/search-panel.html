@@ -12,6 +12,10 @@
 
             <p class="box__label">FILTER</p>
 
+            @if (activeFilterCount > 0) {
+                <p>{{ activeFilterCount }}</p>
+            }
+
             <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
         </summary>
 
@@ -79,10 +83,10 @@
                         [attr.aria-setsize]="satellitesManager.satellites().length">
                         <p class="satellites__name">{{ satellite.satName }}</p>
 
-                        <div class="satellites__property">
+                        <!-- <div class="satellites__property">
                             <p class="satellites__property-label">ID</p>
                             <p class="satellites__property-value">{{ satellite.objectId }}</p>
-                        </div>
+                        </div> -->
 
                         <div class="satellites__property">
                             <p class="satellites__property-label">NETWORK</p>

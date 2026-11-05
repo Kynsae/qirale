@@ -10,7 +10,7 @@
 
     box-sizing: border-box;
     height: 100%;
-    width: 250px;
+    width: 260px;
     min-height: 0;
     border-radius: var(--border-radius-md);
     background-color: var(--surface-050);
@@ -130,7 +130,7 @@
 
     &__list {
         --satellites-row-gap: 5px;
-        --satellites-row-pitch: 99px;
+        --satellites-row-pitch: 85px;
 
         flex: 1;
         min-height: 0;
@@ -149,10 +149,10 @@
     &__item {
         box-sizing: border-box;
         height: calc(var(--satellites-row-pitch) - var(--satellites-row-gap));
-        margin: 0 var(--space-sm) var(--satellites-row-gap);
+        // margin: 0 var(--space-sm) var(--satellites-row-gap);
         padding: var(--space-sm);
-        background-color: var(--surface-100);
-        border: 1px solid var(--surface-200);
+        // background-color: var(--surface-100);
+        border-bottom: 1px solid var(--surface-200);
         cursor: pointer;
         overflow: hidden;
 
@@ -164,10 +164,12 @@
     }
 
     &__name {
+        font-size: 14px;
         margin-bottom: 5px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        font-family: "JetBrains-Bold";
     }
 
     &__property {

@@ -95,6 +95,16 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
   private destroyNestedScroller?: () => void;
 
   /** COMPUTED */
+
+  /** Number of selected filters, including checked groups that have no child options. */
+  protected get activeFilterCount(): number {
+    return this.FILTERS.reduce(
+      (count, filter) => count + (filter.childs.length > 0
+        ? filter.childs.filter((child) => child.checked).length
+        : Number(filter.checked)),
+      0,
+    );
+  }
   
   // Returns the visible satellite slice and spacer sizes for the virtual list.
   protected readonly virtualRange = computed(() => {
