@@ -25,6 +25,10 @@ const MIN_MAP_ZOOM = 1;
 const MAX_GLOBE_ZOOM = 10;
 // Highest allowed map scale multiplier relative to the width-fit scale.
 const MAX_MAP_ZOOM = 10;
+// Exponential easing time constant for wheel and button zoom transitions.
+const ZOOM_SMOOTHING_TIME_MS = 140;
+// Stop animating once the remaining zoom difference is visually negligible.
+const ZOOM_SETTLE_THRESHOLD = 0.001;
 interface MeshBuffer {
   buffer: WebGLBuffer | null;
   vertexCount: number;
@@ -70,6 +74,11 @@ export class MapRenderer {
   private centerLongitude = 0;
   private centerLatitude = 0;
   private zoom = 1;
+  private targetZoom: number | null = null;
+  private zoomAnchorX?: number;
+  private zoomAnchorY?: number;
+  private zoomLastTime = 0;
+  private readonly reducedMotionQuery: MediaQueryList;
   private width = 0;
   private height = 0;
   private mapScalePixels = 0;
@@ -97,6 +106,7 @@ export class MapRenderer {
       throw new Error('WebGL2 is unavailable in this browser.');
     }
     this.gl = context;
+    this.reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.gl.clearColor(...BACKGROUND_COLOR);
     this.gl.disable(this.gl.DEPTH_TEST);
 
@@ -149,6 +159,8 @@ export class MapRenderer {
   setMode(mode: MapViewMode): void {
     if (this.mode === mode) return;
     this.inputController.stopInertia();
+    this.targetZoom = null;
+    this.zoomLastTime = 0;
     this.mode = mode;
     this.zoom = clamp(
       this.zoom,
@@ -179,6 +191,7 @@ export class MapRenderer {
   destroy(): void {
     this.isDestroyed = true;
     cancelAnimationFrame(this.animationFrame);
+    this.targetZoom = null;
     window.clearInterval(this.sunRefreshTimer);
     this.inputController.destroy();
     this.resizeObserver?.disconnect();
@@ -216,6 +229,13 @@ export class MapRenderer {
       this.mode === 'globe' ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM,
       this.mode === 'globe' ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM,
     );
+    if (this.targetZoom !== null) {
+      this.targetZoom = clamp(
+        this.targetZoom,
+        this.mode === 'globe' ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM,
+        this.mode === 'globe' ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM,
+      );
+    }
     this.updateScales();
     if (this.mode === 'mercator') this.constrainMercatorCenter();
     this.gl.viewport(0, 0, width, height);
@@ -251,7 +271,49 @@ export class MapRenderer {
   private zoomBy(factor: number, clientX?: number, clientY?: number): void {
     const minZoom = this.mode === 'globe' ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM;
     const maxZoom = this.mode === 'globe' ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM;
-    const nextZoom = clamp(this.zoom * factor, minZoom, maxZoom);
+    const currentTarget = this.targetZoom ?? this.zoom;
+    const nextZoom = clamp(currentTarget * factor, minZoom, maxZoom);
+    if (nextZoom === currentTarget) return;
+
+    this.zoomAnchorX = clientX;
+    this.zoomAnchorY = clientY;
+    if (this.reducedMotionQuery.matches) {
+      this.targetZoom = null;
+      this.zoomLastTime = 0;
+      this.applyZoom(nextZoom, clientX, clientY);
+      this.invalidate();
+      return;
+    }
+
+    this.targetZoom = nextZoom;
+    this.zoomLastTime = 0;
+    this.invalidate();
+  }
+
+  private advanceZoom(time: number): void {
+    const targetZoom = this.targetZoom;
+    if (targetZoom === null) return;
+
+    const elapsed = this.zoomLastTime === 0
+      ? 16.67
+      : Math.max(0, Math.min(64, time - this.zoomLastTime));
+    this.zoomLastTime = time;
+    const progress = 1 - Math.exp(-elapsed / ZOOM_SMOOTHING_TIME_MS);
+    const currentLogZoom = Math.log(this.zoom);
+    const targetLogZoom = Math.log(targetZoom);
+    const nextZoom = Math.exp(currentLogZoom + (targetLogZoom - currentLogZoom) * progress);
+
+    if (Math.abs(targetLogZoom - Math.log(nextZoom)) <= ZOOM_SETTLE_THRESHOLD) {
+      this.targetZoom = null;
+      this.zoomLastTime = 0;
+      this.applyZoom(targetZoom, this.zoomAnchorX, this.zoomAnchorY);
+      return;
+    }
+
+    this.applyZoom(nextZoom, this.zoomAnchorX, this.zoomAnchorY);
+  }
+
+  private applyZoom(nextZoom: number, clientX?: number, clientY?: number): void {
     if (nextZoom === this.zoom) return;
     const oldMapScale = this.mapScalePixels;
     const oldGlobeRadius = this.globeRadiusPixels;
@@ -311,9 +373,6 @@ export class MapRenderer {
         }
       }
     }
-
-    this.updateScales();
-    this.invalidate();
   }
 
   private updateScales(): void {
@@ -366,11 +425,17 @@ export class MapRenderer {
 
   private invalidate(): void {
     if (this.isDestroyed || this.animationFrame !== 0) return;
-    this.animationFrame = requestAnimationFrame(() => {
-      this.animationFrame = 0;
-      this.draw();
-    });
+    this.animationFrame = requestAnimationFrame(this.renderFrame);
   }
+
+  private readonly renderFrame = (time: number): void => {
+    this.animationFrame = 0;
+    if (this.isDestroyed) return;
+
+    this.advanceZoom(time);
+    this.draw();
+    if (this.targetZoom !== null) this.invalidate();
+  };
 
   private draw(): void {
     if (

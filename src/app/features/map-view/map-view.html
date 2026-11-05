@@ -2,6 +2,7 @@
   <canvas
     #mapCanvas
     class="viewer__canvas"
+    data-lenis-prevent
     [attr.aria-label]="mode() === 'globe' ? 'World map. Drag to rotate and scroll to zoom the globe.' : 'World map. Drag to pan and scroll to zoom the Mercator map.'"
   ></canvas>
 
