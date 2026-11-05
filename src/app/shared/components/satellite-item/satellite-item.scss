@@ -1,0 +1,46 @@
+:host {
+    display: block;
+}
+
+.container {
+    box-sizing: border-box;
+    padding: var(--space-sm);
+    border-bottom: 1px solid var(--surface-200);
+    cursor: pointer;
+    overflow: hidden;
+
+    transition: main(backdrop-color);
+
+    &:hover {
+        background-color: var(--surface-200);
+    }
+
+    &__name {
+        font-size: 14px;
+        margin-bottom: 5px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: "JetBrains-Bold";
+    }
+
+    &__property {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-xs);
+        color: var(--surface-500);
+    }
+
+    &__property-label {
+        flex: 0 0 auto;
+    }
+
+    &__property-value {
+        min-width: 0;
+        overflow: hidden;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

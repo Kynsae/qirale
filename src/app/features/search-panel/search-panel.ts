@@ -14,6 +14,7 @@ import { SatellitesManager } from '../../core/services/satellites-manager';
 import { ScrollManager } from '../../core/services/scroll-manager';
 import { ORBITAL_REGIMES } from '../../core/constants/orbital-regimes.data';
 import { SATELLITE_NETWORKS } from '../../core/constants/satellite-networks.data';
+import { SatelliteItem } from '../../shared/components/satellite-item/satellite-item';
 
 type FilterPreference = {
   label: string;
@@ -27,7 +28,8 @@ type FilterGroupPreference = FilterPreference & {
 @Component({
   imports: [
     SVGViewer,
-    Checkbox
+    Checkbox,
+    SatelliteItem
   ],
   selector: 'app-search-panel',
   styleUrl: './search-panel.scss',
@@ -41,6 +43,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
   /** ELEMENT_REFS */
   private readonly satellitesViewport = viewChild.required<ElementRef<HTMLDivElement>>('satellitesViewport');
   private readonly satellitesContent = viewChild.required<ElementRef<HTMLDivElement>>('satellitesContent');
+  private readonly satelliteRow = viewChild<string, ElementRef<HTMLElement>>('satelliteRow', {
+    read: ElementRef,
+  });
   
   /** CONSTANTS */
   protected readonly FILTERS: FilterGroupPreference[] = [
@@ -146,20 +151,25 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
     const content = this.satellitesContent().nativeElement;
     this.destroyNestedScroller = this.scrollManager.attachNestedScroller(viewport, content);
 
-    /** Refreshes the viewport height and the row pitch defined by the list's CSS. */
+    /** Refreshes the viewport height and measures the rendered row pitch. */
     const updateLayoutMetrics = (): void => {
       this.viewportHeight.set(viewport.clientHeight);
-      const pitch = Number.parseFloat(
-        getComputedStyle(viewport).getPropertyValue('--satellites-row-pitch'),
-      );
-      if (Number.isFinite(pitch) && pitch > 0) {
-        this.rowPitch.set(pitch);
+      const row = this.satelliteRow()?.nativeElement;
+
+      if (row) {
+        const bounds = row.getBoundingClientRect();
+        const pitch = bounds.bottom - bounds.top;
+
+        if (Number.isFinite(pitch) && pitch > 0) {
+          this.rowPitch.set(pitch);
+        }
       }
     };
 
     updateLayoutMetrics();
     this.resizeObserver = new ResizeObserver(updateLayoutMetrics);
     this.resizeObserver.observe(viewport);
+    this.resizeObserver.observe(content);
   }
 
   /** Disconnects the viewport observer when the panel is destroyed. */
@@ -178,22 +188,6 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
 
     if (rowPitch > 0) {
       this.firstVisibleRow.set(Math.floor(Math.max(0, viewport.scrollTop) / rowPitch));
-    }
-  }
-
-  /** 
-   * Maps a catalog object type code to the label shown in a result card.
-   * @param objectType Numeric object type from the satellite catalog.
-   * @returns The display label for the object type.
-   */
-  protected objectTypeLabel(objectType: number): string {
-    switch (objectType) {
-      case 0: return 'PAYLOAD';
-      case 1: return 'ROCKET BODY';
-      case 2: return 'DEBRIS';
-      case 3: return 'UNKNOWN';
-      case 4: return 'OTHER';
-      default: return 'UNKNOWN';
     }
   }
 

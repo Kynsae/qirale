@@ -129,9 +129,6 @@
     }
 
     &__list {
-        --satellites-row-gap: 5px;
-        --satellites-row-pitch: 85px;
-
         flex: 1;
         min-height: 0;
         overflow: auto;
@@ -144,51 +141,5 @@
     &__spacer {
         width: 100%;
         pointer-events: none;
-    }
-
-    &__item {
-        box-sizing: border-box;
-        height: calc(var(--satellites-row-pitch) - var(--satellites-row-gap));
-        // margin: 0 var(--space-sm) var(--satellites-row-gap);
-        padding: var(--space-sm);
-        // background-color: var(--surface-100);
-        border-bottom: 1px solid var(--surface-200);
-        cursor: pointer;
-        overflow: hidden;
-
-        transition: main(backdrop-color);
-
-        &:hover {
-            background-color: var(--surface-200);
-        }
-    }
-
-    &__name {
-        font-size: 14px;
-        margin-bottom: 5px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-family: "JetBrains-Bold";
-    }
-
-    &__property {
-        width: 100%;
-        display: flex;
-        justify-content: space-between;
-        gap: var(--space-xs);
-        color: var(--surface-500);
-    }
-
-    &__property-label {
-        flex: 0 0 auto;
-    }
-
-    &__property-value {
-        min-width: 0;
-        overflow: hidden;
-        text-align: right;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 }

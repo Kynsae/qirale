@@ -69,38 +69,18 @@
             #satellitesViewport 
             class="satellites__list" 
             role="list" 
-            aria-label="Satellite results"
-            tabindex="0"
             (scroll)="onSatellitesScroll($event)"
         >
             <div #satellitesContent class="satellites__content">
                 @let range = virtualRange();
 
-                <div class="satellites__spacer" aria-hidden="true" [style.height.px]="range.topOffset"></div>
+                <div class="satellites__spacer" [style.height.px]="range.topOffset"></div>
 
-                @for (satellite of range.items; track satellite.objectId; let index = $index) {
-                    <div class="satellites__item" role="listitem" [attr.aria-posinset]="range.start + index + 1"
-                        [attr.aria-setsize]="satellitesManager.satellites().length">
-                        <p class="satellites__name">{{ satellite.satName }}</p>
-
-                        <!-- <div class="satellites__property">
-                            <p class="satellites__property-label">ID</p>
-                            <p class="satellites__property-value">{{ satellite.objectId }}</p>
-                        </div> -->
-
-                        <div class="satellites__property">
-                            <p class="satellites__property-label">NETWORK</p>
-                            <p class="satellites__property-value">{{ 'GPS' }}</p>
-                        </div>
-
-                        <div class="satellites__property">
-                            <p class="satellites__property-label">TYPE</p>
-                            <p class="satellites__property-value">{{ objectTypeLabel(satellite.objectType) }}</p>
-                        </div>
-                    </div>
+                @for (satellite of range.items; track satellite.objectId) {
+                    <app-satellite-item #satelliteRow [satellite]="satellite" />
                 }
 
-                <div class="satellites__spacer" aria-hidden="true" [style.height.px]="range.bottomOffset"></div>
+                <div class="satellites__spacer" [style.height.px]="range.bottomOffset"></div>
             </div>
         </div>
     </div>

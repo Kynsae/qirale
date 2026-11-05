@@ -1,0 +1,13 @@
+<div class="container">
+    <p class="container__name">{{ satellite().satName }}</p>
+
+    <div class="container__property">
+        <p class="container__property-label">NETWORK</p>
+        <p class="container__property-value">{{ 'GPS' }}</p>
+    </div>
+
+    <div class="container__property">
+        <p class="container__property-label">TYPE</p>
+        <p class="container__property-value">{{ objectTypeLabel(satellite().objectType) }}</p>
+    </div>
+</div>
