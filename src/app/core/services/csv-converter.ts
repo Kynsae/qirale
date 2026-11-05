@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { Satellite } from '../models/satellite';
-import { classifyOrbitalRegime } from '../utils/orbital-regime';
+import { classifyOrbitalRegime } from '../orbit/orbital-regime';
 
 const SATELLITE_COLUMNS = [
   'OBJECT_ID',
