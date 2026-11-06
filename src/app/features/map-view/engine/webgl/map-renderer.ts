@@ -34,8 +34,13 @@ const MAX_MAP_ZOOM = 10;
 const ZOOM_SMOOTHING_TIME_MS = 140;
 // Stop animating once the remaining zoom difference is visually negligible.
 const ZOOM_SETTLE_THRESHOLD = 0.001;
-const SATELLITE_POINT_SIZE_CSS_PIXELS = 3;
+const SATELLITE_POINT_SIZE_CSS_PIXELS = 2;
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
+const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
+const GLOBE_ZOOM_POLE_STABILITY = 0.1;
+const GLOBE_ORIENTATION_ERROR_TOLERANCE = 1e-6;
+const GLOBE_POLE_SETTLE_THRESHOLD = (0.25 * Math.PI) / 180;
+
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 a_position;
@@ -113,6 +118,7 @@ export class MapRenderer {
   private targetZoom: number | null = null;
   private zoomAnchorX?: number;
   private zoomAnchorY?: number;
+  private zoomUsesGlobeAnchor = false;
   private zoomLastTime = 0;
   private readonly reducedMotionQuery: MediaQueryList;
   private width = 0;
@@ -377,6 +383,12 @@ export class MapRenderer {
 
     this.zoomAnchorX = clientX;
     this.zoomAnchorY = clientY;
+    this.zoomUsesGlobeAnchor =
+      this.mode === 'globe' &&
+      clientX !== undefined &&
+      clientY !== undefined &&
+      this.isPointerOverGlobe(clientX, clientY);
+
     if (this.reducedMotionQuery.matches) {
       this.targetZoom = null;
       this.zoomLastTime = 0;
@@ -436,7 +448,7 @@ export class MapRenderer {
       );
       const centerY = this.clampMercatorCenterY(focusMercatorY - focusY / this.mapScalePixels);
       this.centerLatitude = latitudeFromMercatorY(centerY);
-    } else {
+    } else if (this.zoomUsesGlobeAnchor) {
       const oldFocusX = focusX / oldGlobeRadius;
       const oldFocusY = focusY / oldGlobeRadius;
       const surfacePoint = inverseRotateGlobePoint(
@@ -456,23 +468,35 @@ export class MapRenderer {
         currentLongitude,
         currentLatitude,
       );
-      if (orientation) {
-        const movementSensitivity = globeMovementSensitivity(this.zoom);
-        this.centerLongitude = wrapLongitude(
-          ((currentLongitude +
-            normalizeRadians(orientation.longitude - currentLongitude) * movementSensitivity) *
-            180) /
-            Math.PI,
-        );
-        this.centerLatitude = clamp(
-          ((currentLatitude + (orientation.latitude - currentLatitude) * movementSensitivity) *
-            180) /
-            Math.PI,
-          -85,
-          85,
-        );
-      }
+      const movementSensitivity =
+        globeMovementSensitivity(this.zoom) * GLOBE_ZOOM_ROTATION_SENSITIVITY;
+      this.centerLongitude = wrapLongitude(
+        ((currentLongitude +
+          normalizeRadians(orientation.longitude - currentLongitude) * movementSensitivity) *
+          180) /
+          Math.PI,
+      );
+      const nextLatitude =
+        currentLatitude + (orientation.latitude - currentLatitude) * movementSensitivity;
+      const latitudeLimit = (85 * Math.PI) / 180;
+      const orientationIsAtPole =
+        Math.abs(Math.abs(orientation.latitude) - latitudeLimit) <= 1e-8;
+      const settledLatitude =
+        orientationIsAtPole &&
+        Math.abs(orientation.latitude - nextLatitude) < GLOBE_POLE_SETTLE_THRESHOLD
+          ? orientation.latitude
+          : nextLatitude;
+      this.centerLatitude = clamp((settledLatitude * 180) / Math.PI, -85, 85);
     }
+  }
+
+  private isPointerOverGlobe(clientX: number, clientY: number): boolean {
+    const bounds = this.canvas.getBoundingClientRect();
+    const pixelRatioX = this.width / Math.max(bounds.width, 1);
+    const pixelRatioY = this.height / Math.max(bounds.height, 1);
+    const offsetX = (clientX - (bounds.left + bounds.width / 2)) * pixelRatioX;
+    const offsetY = (bounds.top + bounds.height / 2 - clientY) * pixelRatioY;
+    return offsetX ** 2 + offsetY ** 2 <= this.globeRadiusPixels ** 2;
   }
 
   private updateScales(): void {
@@ -1076,20 +1100,22 @@ function findGlobeOrientationForPoint(
   targetPoint: GlobePoint,
   currentLongitude: number,
   currentLatitude: number,
-): { longitude: number; latitude: number } | null {
+): { longitude: number; latitude: number } {
   const horizontalLength = Math.hypot(surfacePoint.x, surfacePoint.z);
-  if (horizontalLength < 1e-8) return null;
-
-  const longitudeRatio = targetPoint.x / horizontalLength;
-  if (Math.abs(longitudeRatio) > 1 + 1e-8) return null;
+  const longitudeRatio =
+    horizontalLength < 1e-8 ? 0 : clamp(targetPoint.x / horizontalLength, -1, 1);
 
   const longitudeOffset = Math.acos(clamp(longitudeRatio, -1, 1));
   const pointLongitude = Math.atan2(surfacePoint.z, surfacePoint.x);
+  const longitudeStability = smoothstep(horizontalLength / GLOBE_ZOOM_POLE_STABILITY);
   const latitudeLimit = (85 * Math.PI) / 180;
   let best: { longitude: number; latitude: number; error: number; movement: number } | undefined;
 
   for (const candidate of [longitudeOffset - pointLongitude, -longitudeOffset - pointLongitude]) {
-    const longitude = nearestEquivalentAngle(candidate, currentLongitude);
+    const solvedLongitude = nearestEquivalentAngle(candidate, currentLongitude);
+    const longitude =
+      currentLongitude +
+      normalizeRadians(solvedLongitude - currentLongitude) * longitudeStability;
     const rotatedZ = Math.sin(longitude) * surfacePoint.x + Math.cos(longitude) * surfacePoint.z;
     const latitude = clamp(
       nearestEquivalentAngle(
@@ -1112,14 +1138,21 @@ function findGlobeOrientationForPoint(
 
     if (
       !best ||
-      error < best.error - 1e-9 ||
-      (Math.abs(error - best.error) <= 1e-9 && movement < best.movement)
+      error < best.error - GLOBE_ORIENTATION_ERROR_TOLERANCE ||
+      (Math.abs(error - best.error) <= GLOBE_ORIENTATION_ERROR_TOLERANCE &&
+        movement < best.movement)
     ) {
       best = { longitude, latitude, error, movement };
     }
   }
 
-  return best ? { longitude: best.longitude, latitude: best.latitude } : null;
+  const result = best ?? { longitude: currentLongitude, latitude: currentLatitude };
+  return { longitude: result.longitude, latitude: result.latitude };
+}
+
+function smoothstep(value: number): number {
+  const clampedValue = clamp(value, 0, 1);
+  return clampedValue * clampedValue * (3 - 2 * clampedValue);
 }
 
 function nearestEquivalentAngle(angle: number, reference: number): number {
