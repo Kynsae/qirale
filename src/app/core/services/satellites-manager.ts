@@ -64,7 +64,6 @@ export class SatellitesManager {
       return compareLaunchDates(left.launchDate, right.launchDate, direction);
     });
   });
-  public readonly selectedSatellitesIds = [];
 
   constructor() {
     void this.loadSatellites();

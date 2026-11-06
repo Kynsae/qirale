@@ -1,7 +1,10 @@
 import { Service } from '@angular/core';
-import { buildLandMeshes } from '../engine/geometry/land-mesh-builder';
-import { parsePolygonShapefile } from '../engine/data/shapefile-parser';
 import type { MapAssets } from '../models/map-assets';
+import type { LandMeshes } from '../models/map-geometry';
+
+type MapWorkerResponse =
+  | { kind: 'success'; landMeshes: LandMeshes }
+  | { kind: 'error'; message: string };
 
 @Service()
 export class MapAssetsService {
@@ -11,7 +14,7 @@ export class MapAssetsService {
       document.baseURI,
     ).toString();
     const [
-      response,
+      landMeshes,
       landVertex,
       landFragment,
       borderVertex,
@@ -21,7 +24,7 @@ export class MapAssetsService {
       atmosphereVertex,
       atmosphereFragment,
     ] = await Promise.all([
-      fetch(dataUrl),
+      this.buildLandMeshesInWorker(dataUrl),
       loadShaderSource('mercator-land.vert.glsl'),
       loadShaderSource('mercator-land.frag.glsl'),
       loadShaderSource('mercator-borders.vert.glsl'),
@@ -32,13 +35,8 @@ export class MapAssetsService {
       loadShaderSource('atmosphere.frag.glsl'),
     ]);
 
-    if (!response.ok) {
-      throw new Error(`Could not load the local map data (HTTP ${response.status}).`);
-    }
-
-    const polygons = parsePolygonShapefile(await response.arrayBuffer());
     return {
-      landMeshes: buildLandMeshes(polygons),
+      landMeshes,
       shaders: {
         landVertex,
         landFragment,
@@ -50,6 +48,44 @@ export class MapAssetsService {
         atmosphereFragment,
       },
     };
+  }
+
+  private buildLandMeshesInWorker(dataUrl: string): Promise<LandMeshes> {
+    if (typeof Worker === 'undefined') {
+      return Promise.reject(new Error('Web Workers are unavailable in this browser.'));
+    }
+
+    const worker = new Worker(new URL('../engine/geometry/map-assets.worker', import.meta.url), {
+      type: 'module',
+    });
+
+    return new Promise((resolve, reject) => {
+      const cleanup = (): void => {
+        worker.terminate();
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.onmessageerror = null;
+      };
+
+      worker.onmessage = (event: MessageEvent<MapWorkerResponse>): void => {
+        cleanup();
+        if (event.data.kind === 'success') {
+          resolve(event.data.landMeshes);
+        } else {
+          reject(new Error(event.data.message));
+        }
+      };
+      worker.onerror = (event: ErrorEvent): void => {
+        cleanup();
+        reject(new Error(event.message || 'The map geometry worker failed.'));
+      };
+      worker.onmessageerror = (): void => {
+        cleanup();
+        reject(new Error('Could not read the map geometry worker response.'));
+      };
+
+      worker.postMessage(dataUrl);
+    });
   }
 }
 
