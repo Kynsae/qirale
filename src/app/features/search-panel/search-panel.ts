@@ -1,20 +1,16 @@
 import {
-  AfterViewInit,
   Component,
-  ElementRef,
-  OnDestroy,
-  computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
 import { SVGViewer } from '../../shared/components/svg-viewer/svg-viewer';
 import { Checkbox } from '../../shared/components/checkbox/checkbox';
 import { SatellitesManager } from '../../core/services/satellites-manager';
-import { ScrollManager } from '../../core/services/scroll-manager';
 import { ORBITAL_REGIMES } from '../../core/constants/orbital-regimes.data';
 import { SATELLITE_NETWORKS } from '../../core/constants/satellite-networks.data';
 import { SatelliteItem } from '../../shared/components/satellite-item/satellite-item';
+import { VirtualScroll } from '../../shared/components/virtual-scroll/virtual-scroll';
+import type { Satellite } from '../../core/models/satellite';
 
 type FilterPreference = {
   label: string;
@@ -29,23 +25,16 @@ type FilterGroupPreference = FilterPreference & {
   imports: [
     SVGViewer,
     Checkbox,
-    SatelliteItem
+    SatelliteItem,
+    VirtualScroll,
   ],
   selector: 'app-search-panel',
   styleUrl: './search-panel.scss',
   templateUrl: './search-panel.html',
 })
-export class SearchPanel implements AfterViewInit, OnDestroy {
+export class SearchPanel {
   /** SERVICES */
   protected readonly satellitesManager = inject(SatellitesManager);
-  private readonly scrollManager = inject(ScrollManager);
-
-  /** ELEMENT_REFS */
-  private readonly satellitesViewport = viewChild.required<ElementRef<HTMLDivElement>>('satellitesViewport');
-  private readonly satellitesContent = viewChild.required<ElementRef<HTMLDivElement>>('satellitesContent');
-  private readonly satelliteRow = viewChild<string, ElementRef<HTMLElement>>('satelliteRow', {
-    read: ElementRef,
-  });
   
   /** CONSTANTS */
   protected readonly FILTERS: FilterGroupPreference[] = [
@@ -91,15 +80,7 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
   ];
 
   /** SIGNALS */
-  private readonly firstVisibleRow = signal<number>(0);
-  private readonly viewportHeight = signal<number>(0);
-  private readonly rowPitch = signal<number>(0);
-
-  /** VARIABLES */
-  private resizeObserver?: ResizeObserver;
-  private destroyNestedScroller?: () => void;
-
-  /** COMPUTED */
+  protected readonly isOpen = signal<boolean>(false);
 
   /** Number of selected filters, including checked groups that have no child options. */
   protected get activeFilterCount(): number {
@@ -110,85 +91,17 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
       0,
     );
   }
+
+  protected openPanel(): void {
+    this.isOpen.set(true);
+  }
+
+  protected closePanel(): void {
+    this.isOpen.set(false);
+  }
   
-  // Returns the visible satellite slice and spacer sizes for the virtual list.
-  protected readonly virtualRange = computed(() => {
-    const satellites = this.satellitesManager.satellites();
-    const rowPitch = this.rowPitch();
-
-    if (rowPitch <= 0) {
-      return {
-        bottomOffset: 0,
-        items: satellites.slice(0, 1),
-        start: 0,
-        topOffset: 0,
-      };
-    }
-
-    const viewportHeight = this.viewportHeight();
-    const firstVisible = this.firstVisibleRow();
-    
-    // Include a partial row at either edge, then overscan by one viewport.
-    const viewportRows = Math.max(1, Math.ceil(viewportHeight / rowPitch) + 1);
-    const start = Math.max(0, firstVisible - viewportRows);
-    const end = Math.min(
-      satellites.length,
-      firstVisible + viewportRows * 2,
-    );
-
-    return {
-      bottomOffset: (satellites.length - end) * rowPitch,
-      items: satellites.slice(start, end),
-      start,
-      topOffset: start * rowPitch,
-    };
-  });
-
-
-  /** Observes viewport size changes used by virtualization. */
-  public ngAfterViewInit(): void {
-    const viewport = this.satellitesViewport().nativeElement;
-    const content = this.satellitesContent().nativeElement;
-    this.destroyNestedScroller = this.scrollManager.attachNestedScroller(viewport, content);
-
-    /** Refreshes the viewport height and measures the rendered row pitch. */
-    const updateLayoutMetrics = (): void => {
-      this.viewportHeight.set(viewport.clientHeight);
-      const row = this.satelliteRow()?.nativeElement;
-
-      if (row) {
-        const bounds = row.getBoundingClientRect();
-        const pitch = bounds.bottom - bounds.top;
-
-        if (Number.isFinite(pitch) && pitch > 0) {
-          this.rowPitch.set(pitch);
-        }
-      }
-    };
-
-    updateLayoutMetrics();
-    this.resizeObserver = new ResizeObserver(updateLayoutMetrics);
-    this.resizeObserver.observe(viewport);
-    this.resizeObserver.observe(content);
-  }
-
-  /** Disconnects the viewport observer when the panel is destroyed. */
-  public ngOnDestroy(): void {
-    this.destroyNestedScroller?.();
-    this.resizeObserver?.disconnect();
-  }
-
-  /** 
-   * Updates the first visible row after the results viewport scrolls.
-   * @param event Scroll event emitted by the results viewport.
-   */
-  protected onSatellitesScroll(event: Event): void {
-    const viewport = event.currentTarget as HTMLDivElement;
-    const rowPitch = this.rowPitch();
-
-    if (rowPitch > 0) {
-      this.firstVisibleRow.set(Math.floor(Math.max(0, viewport.scrollTop) / rowPitch));
-    }
+  protected trackSatellite(satellite: Satellite): string {
+    return satellite.objectId;
   }
 
   /** 

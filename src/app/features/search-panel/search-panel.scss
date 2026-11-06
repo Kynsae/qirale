@@ -1,22 +1,99 @@
+@use "transitions" as *;
 
-:host {
-    display: block;
-    height: 100%;
+.container {
+    position: fixed;
+    
+    width: 260px;
+    height: calc(100% - var(--space-md) * 2);
+    
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+
+    pointer-events: all;
+
+    transition: modal(width);
+
+    &--inline {
+        display: flex;
+        gap: var(--space-xs);
+    }
+
+    &--close {
+        width: 180px;
+
+        .search__input {
+            cursor: pointer;
+        }
+
+        .panel--bottom, .search__icon-close {
+            transition-delay: 0s;
+            transform: translateX(-50%);
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
 }
 
 .panel {
-    display: flex;
-    flex-direction: column;
-
-    box-sizing: border-box;
-    height: 100%;
-    width: 260px;
-    min-height: 0;
-    border-radius: var(--border-radius-md);
+    border-radius: var(--border-radius);
     background-color: var(--surface-050);
     border: 1px solid var(--surface-300);
     backdrop-filter: blur(10px);
-    pointer-events: all;
+
+    &--top {
+        display: flex;
+        align-items: center;
+        width: 100%;
+    }
+
+    &--bottom {
+        height: 100%;
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+        
+        transition: modal(transform, opacity);
+        transition-delay: 0.1s;
+    }
+}
+
+.search {
+    &__icon {
+        position: absolute;
+        top: 50%;
+        left: var(--space-sm);
+        transform: translateY(-50%);
+        pointer-events: none;
+    }
+
+    &__icon-close {
+        padding: var(--space-sm);
+        border-radius: var(--border-radius);
+        background-color: var(--surface-050);
+        border: 1px solid var(--surface-300);
+
+        transition: modal(transform, opacity);
+
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--surface-200);
+        }
+    }
+
+    &__input {
+        all: unset;
+
+        width: 100%;
+
+        padding: var(--space-sm);
+        padding-left: var(--space-lg);
+        box-sizing: border-box;
+        
+        cursor: text;
+    }
 }
 
 .element {
@@ -124,22 +201,19 @@
     min-height: 0;
     
     &__header {
+        display: flex;
+        gap: var(--space-xs);
+        
         color: var(--surface-500);
         padding: var(--space-sm);
+    }
+
+    &__count-label {
+        margin-left: auto;
     }
 
     &__list {
         flex: 1;
         min-height: 0;
-        overflow: auto;
-    }
-
-    &__content {
-        display: flow-root;
-    }
-
-    &__spacer {
-        width: 100%;
-        pointer-events: none;
     }
 }

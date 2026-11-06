@@ -1,0 +1,22 @@
+<div
+    #viewport
+    class="virtual-scroll__viewport"
+    (scroll)="onScroll($event)"
+>
+    <div #content class="virtual-scroll__content">
+        @let range = virtualRange();
+
+        <div class="virtual-scroll__spacer" [style.height.px]="range.topOffset"></div>
+
+        @for (item of range.items; track trackItem(item); let index = $index) {
+            <div #virtualRow class="virtual-scroll__item">
+                <ng-container
+                    [ngTemplateOutlet]="itemTemplate()"
+                    [ngTemplateOutletContext]="{ $implicit: item, index: range.start + index }"
+                />
+            </div>
+        }
+
+        <div class="virtual-scroll__spacer" [style.height.px]="range.bottomOffset"></div>
+    </div>
+</div>

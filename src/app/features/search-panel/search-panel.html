@@ -1,87 +1,87 @@
-<div class="panel">
-    <div class="element">
-        <app-svg-viewer class="icon-sm" icon="satellite" />
-        SATELLITES
+<div class="container" [class.container--close]="!isOpen()">
+    <!-- SEARCH BOX -->
+    <div class="container--inline">
+        <div (click)="openPanel()" class="panel panel--top search">
+            <app-svg-viewer icon="search" class="icon-xs search__icon"></app-svg-viewer>
+
+            <input (focus)="openPanel()" class="search__input" type="text" placeholder="SEARCH">
+        </div>
+
+        <app-svg-viewer (click)="closePanel()" icon="panel" class="icon-xs search__icon-close"></app-svg-viewer>
     </div>
 
-    <div class="h-separator"></div>
+    <!-- CONTENT -->
+    <div class="panel panel--bottom">
+        <details class="box">
+            <summary class="box__header">
+                <app-svg-viewer class="icon-xs" icon="filter" />
 
-    <details class="box">
-        <summary class="box__header">
-            <app-svg-viewer class="icon-xs" icon="filter" />
+                <p class="box__label">FILTER</p>
 
-            <p class="box__label">FILTER</p>
-
-            @if (activeFilterCount > 0) {
-                <p>{{ activeFilterCount }}</p>
-            }
-
-            <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
-        </summary>
-
-        <div class="box__content">
-            @for (filter of FILTERS; track $index) {
-            <details class="box">
-                <summary [class.box__header--active]="isGroupChecked(filter)" class="box__header box__header--solid">
-                    <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
-
-                    <p class="box__label">{{ filter.label }}</p>
-
-                    <app-checkbox [checked]="isGroupChecked(filter)" [partial]="isGroupPartial(filter)"
-                        (checkedChange)="onGroupCheckedChange(filter, $event)" />
-                </summary>
-
-                <div class="box__content box__content--child">
-                    @for (item of filter.childs; track $index) {
-                    <div class="box__child">
-                        <p [class.box__label-checked]="item.checked" class="box__label">└ {{ item.label }}</p>
-
-                        <app-checkbox [checked]="item.checked"
-                            (checkedChange)="onChildCheckedChange(filter, item, $event)" />
-                    </div>
-                    }
-                </div>
-            </details>
-            }
-        </div>
-    </details>
-
-    <div class="h-separator"></div>
-
-    <details class="box">
-        <summary class="box__header">
-            <app-svg-viewer class="icon-xs" icon="sort" />
-
-            <p class="box__label">SORT</p>
-
-            <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
-        </summary>
-    </details>
-
-    <div class="h-separator"></div>
-
-    <div class="satellites">
-        <div class="satellites__header">
-            <p>RESULTS ({{ satellitesManager.satellites().length }})</p>
-        </div>
-
-        <div 
-            #satellitesViewport 
-            class="satellites__list" 
-            role="list" 
-            (scroll)="onSatellitesScroll($event)"
-        >
-            <div #satellitesContent class="satellites__content">
-                @let range = virtualRange();
-
-                <div class="satellites__spacer" [style.height.px]="range.topOffset"></div>
-
-                @for (satellite of range.items; track satellite.objectId) {
-                    <app-satellite-item #satelliteRow [satellite]="satellite" />
+                @if (activeFilterCount > 0) {
+                    <p>{{ activeFilterCount }}</p>
                 }
 
-                <div class="satellites__spacer" [style.height.px]="range.bottomOffset"></div>
+                <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
+            </summary>
+
+            <div class="box__content">
+                @for (filter of FILTERS; track $index) {
+                <details class="box">
+                    <summary [class.box__header--active]="isGroupChecked(filter)"
+                        class="box__header box__header--solid">
+                        <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
+
+                        <p class="box__label">{{ filter.label }}</p>
+
+                        <app-checkbox [checked]="isGroupChecked(filter)" [partial]="isGroupPartial(filter)"
+                            (checkedChange)="onGroupCheckedChange(filter, $event)" />
+                    </summary>
+
+                    <div class="box__content box__content--child">
+                        @for (item of filter.childs; track $index) {
+                        <div class="box__child">
+                            <p [class.box__label-checked]="item.checked" class="box__label">└ {{ item.label }}</p>
+
+                            <app-checkbox [checked]="item.checked"
+                                (checkedChange)="onChildCheckedChange(filter, item, $event)" />
+                        </div>
+                        }
+                    </div>
+                </details>
+                }
             </div>
+        </details>
+
+        <div class="h-separator"></div>
+
+        <details class="box">
+            <summary class="box__header">
+                <app-svg-viewer class="icon-xs" icon="sort" />
+
+                <p class="box__label">SORT</p>
+
+                <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
+            </summary>
+        </details>
+
+        <div class="h-separator"></div>
+
+        <div class="satellites">
+            <div class="satellites__header">
+                <app-svg-viewer class="icon-xs" icon="satellite" />
+
+                <p>RESULTS</p>
+
+                <p class="satellites__count-label">{{ satellitesManager.satellites().length }}</p>
+            </div>
+
+            <app-virtual-scroll class="satellites__list" [items]="satellitesManager.satellites()"
+                [trackBy]="trackSatellite">
+                <ng-template let-satellite>
+                    <app-satellite-item [satellite]="satellite" />
+                </ng-template>
+            </app-virtual-scroll>
         </div>
     </div>
 </div>

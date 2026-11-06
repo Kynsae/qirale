@@ -17,7 +17,6 @@
 	position: relative;
 
 	border: 1px solid var(--surface-300);
-	border-radius: calc(var(--border-radius-xs) - 4px);
 
 	padding: 3px;
 	box-sizing: border-box;
@@ -34,7 +33,6 @@
 	&__bar {
 		height: 100%;
 		background-color: var(--surface-700);
-		border-radius: calc(var(--border-radius-xs) - 9px);
 		opacity: 0;
 
 		transition: main(transform, opacity);
@@ -47,7 +45,6 @@
 		top: 50%;
 		height: 2px;
 		background-color: var(--surface-700);
-		border-radius: calc(var(--border-radius-xs) - 9px);
 		opacity: 0;
 		transform: translateY(-50%);
 

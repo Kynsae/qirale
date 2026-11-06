@@ -95,14 +95,15 @@ Variables
 
 // OTHER
 :root {
-	--space-md: 24px;
+	--space-md: 25px;
 	--space-sm: calc(var(--space-md) / 2);
 	--space-xs: calc(var(--space-sm) / 2);
 	--space-lg: calc(var(--space-md) * 1.5);
 
-	--border-radius-md: 15px;
-	--border-radius-sm: calc(var(--border-radius-md) - var(--space-sm));
-	--border-radius-xs: calc(var(--border-radius-md) - var(--space-md));
+	--border-radius: 15px;
+	--border-radius-md: calc(var(--border-radius) - var(--space-xs));
+	--border-radius-sm: calc(var(--border-radius) - var(--space-sm));
+	--border-radius-xs: calc(var(--border-radius) - var(--space-md));
 }
 
 /*
