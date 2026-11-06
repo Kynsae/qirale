@@ -35,6 +35,7 @@ const ZOOM_SMOOTHING_TIME_MS = 140;
 // Stop animating once the remaining zoom difference is visually negligible.
 const ZOOM_SETTLE_THRESHOLD = 0.001;
 const SATELLITE_POINT_SIZE_CSS_PIXELS = 2;
+const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 1;
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
 const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
 const GLOBE_ZOOM_POLE_STABILITY = 0.1;
@@ -236,17 +237,38 @@ export class MapRenderer {
       return;
     }
 
+    const snapshotSatelliteCount = snapshot.positions.length / SATELLITE_POSITION_STRIDE;
+    if (
+      snapshot.searchResultMask &&
+      snapshot.searchResultMask.length !== snapshotSatelliteCount
+    ) {
+      console.error('Received an invalid satellite search-result mask.');
+      return;
+    }
+
+    const renderPositions = new Float32Array(snapshotSatelliteCount * SATELLITE_RENDER_STRIDE);
+    for (let satellite = 0; satellite < snapshotSatelliteCount; satellite += 1) {
+      const sourceOffset = satellite * SATELLITE_POSITION_STRIDE;
+      const renderOffset = satellite * SATELLITE_RENDER_STRIDE;
+      renderPositions.set(
+        snapshot.positions.subarray(sourceOffset, sourceOffset + SATELLITE_POSITION_STRIDE),
+        renderOffset,
+      );
+      renderPositions[renderOffset + SATELLITE_POSITION_STRIDE] =
+        snapshot.searchResultMask?.[satellite] ?? 0;
+    }
+
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satellitePositionBuffer);
-    if (snapshot.positions.byteLength > this.satelliteBufferCapacityBytes) {
-      this.satelliteBufferCapacityBytes = snapshot.positions.byteLength;
+    if (renderPositions.byteLength > this.satelliteBufferCapacityBytes) {
+      this.satelliteBufferCapacityBytes = renderPositions.byteLength;
       this.gl.bufferData(
         this.gl.ARRAY_BUFFER,
         this.satelliteBufferCapacityBytes,
         this.gl.DYNAMIC_DRAW,
       );
     }
-    this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, snapshot.positions);
-    this.satelliteCount = snapshot.positions.length / SATELLITE_POSITION_STRIDE;
+    this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, renderPositions);
+    this.satelliteCount = snapshotSatelliteCount;
     this.satelliteSampleTime = snapshot.sampleTime;
     this.satelliteSampleDurationMs = snapshot.sampleDurationMs;
     this.invalidateMarkers();
@@ -732,6 +754,11 @@ export class MapRenderer {
     this.configureSatelliteAttribute(1, 2, 3 * Float32Array.BYTES_PER_ELEMENT);
     this.configureSatelliteAttribute(2, 3, 5 * Float32Array.BYTES_PER_ELEMENT);
     this.configureSatelliteAttribute(3, 2, 8 * Float32Array.BYTES_PER_ELEMENT);
+    this.configureSatelliteAttribute(
+      4,
+      1,
+      SATELLITE_POSITION_STRIDE * Float32Array.BYTES_PER_ELEMENT,
+    );
     gl.bindVertexArray(null);
 
     return { vertexArray, positionBuffer };
@@ -745,7 +772,7 @@ export class MapRenderer {
       size,
       gl.FLOAT,
       false,
-      SATELLITE_POSITION_STRIDE * Float32Array.BYTES_PER_ELEMENT,
+      SATELLITE_RENDER_STRIDE * Float32Array.BYTES_PER_ELEMENT,
       offset,
     );
   }

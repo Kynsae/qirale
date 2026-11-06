@@ -10,6 +10,9 @@ export function packSatellitePositions(
   geodeticPositions: Float64Array,
   errors: Int8Array,
   satelliteCount: number,
+  catalogIndices?: readonly number[],
+  searchResultIndices: ReadonlySet<number> = new Set(),
+  searchResultMask?: Uint8Array,
 ): Float32Array {
   const packed = new Float32Array(satelliteCount * SATELLITE_POSITION_STRIDE);
   let packedLength = 0;
@@ -63,6 +66,11 @@ export function packSatellitePositions(
     packed[packedLength + 7] = globeEndZ;
     packed[packedLength + 8] = secondLongitude;
     packed[packedLength + 9] = mapEndY;
+    if (searchResultMask) {
+      const catalogIndex = catalogIndices?.[satellite] ?? satellite;
+      searchResultMask[packedLength / SATELLITE_POSITION_STRIDE] =
+        searchResultIndices.has(catalogIndex) ? 1 : 0;
+    }
     packedLength += SATELLITE_POSITION_STRIDE;
   }
 

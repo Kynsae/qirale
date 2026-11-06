@@ -14,6 +14,7 @@ import type {
   SatellitePropagationRequest,
   SatellitePropagationResponse,
 } from '../../models/satellite-position';
+import { SATELLITE_POSITION_STRIDE } from '../../models/satellite-position';
 
 const SAMPLE_DURATION_MS = 1000;
 const SELECTION_DEBOUNCE_MS = 80;
@@ -26,8 +27,9 @@ interface SatelliteWorkerScope {
 const workerScope = self as unknown as SatelliteWorkerScope;
 let activeCatalogRevision = -1;
 let satelliteRecords: (SatRec | null)[] = [];
-let selectedIndices: Uint32Array = new Uint32Array(0);
-let selectedRecords: SatRec[] = [];
+let searchResultIndices: ReadonlySet<number> = new Set();
+let catalogRecords: SatRec[] = [];
+let catalogRecordIndices: number[] = [];
 let selectedRevision = 0;
 let catalogReady = false;
 let pendingSelectionTimer: number | undefined;
@@ -47,10 +49,9 @@ workerScope.onmessage = ({ data }): void => {
   }
 
   if (data.catalogRevision !== activeCatalogRevision) return;
-  selectedIndices = data.indices;
+  searchResultIndices = new Set(data.indices);
   selectedRevision = data.revision;
   if (catalogReady) {
-    rebuildSelectedRecords();
     schedulePositionUpdate(SELECTION_DEBOUNCE_MS);
   }
 };
@@ -71,7 +72,7 @@ async function initializeCatalog(
   }
 
   satelliteRecords = records;
-  rebuildSelectedRecords();
+  rebuildCatalogRecords();
 
   const eciCalculator = new EciBaseCalculator();
   const gmstCalculator = new GmstCalculator();
@@ -80,33 +81,41 @@ async function initializeCatalog(
   const propagator = new BulkPropagator({
     runtime,
     calculators: [eciCalculator, gmstCalculator, ecfCalculator, geodeticCalculator] as const,
-    satRecsCount: Math.max(1, records.length),
+    satRecsCount: Math.max(1, catalogRecords.length),
     datesCount: 2,
   });
 
   publishPositions = (): void => {
-    if (selectedRecords.length === 0) {
+    if (catalogRecords.length === 0) {
       postEmptySnapshot();
       return;
     }
 
     const sampleTime = Date.now();
-    propagator.setSatRecs(selectedRecords);
+    propagator.setSatRecs(catalogRecords);
     propagator.setDates([new Date(sampleTime), new Date(sampleTime + SAMPLE_DURATION_MS)]);
     propagator.run({ eci: { communityDecayCheckEnabled: true } });
 
     const raw = propagator.getRawOutput();
+    const searchResultMask = new Uint8Array(catalogRecords.length);
     const positions = packSatellitePositions(
       raw.ecfPosition,
       raw.geodeticPosition,
       raw.eci.error,
-      selectedRecords.length,
+      catalogRecords.length,
+      catalogRecordIndices,
+      searchResultIndices,
+      searchResultMask,
     );
     postSnapshot({
       revision: selectedRevision,
       sampleTime,
       sampleDurationMs: SAMPLE_DURATION_MS,
       positions,
+      searchResultMask: searchResultMask.subarray(
+        0,
+        positions.length / SATELLITE_POSITION_STRIDE,
+      ),
     });
   };
 
@@ -118,7 +127,7 @@ async function initializeCatalog(
   catalogReady = true;
   workerScope.postMessage({ type: 'initialized', catalogRevision });
   periodicTimer = setInterval(() => {
-    if (selectedRecords.length > 0) publishPositions?.();
+    if (catalogRecords.length > 0) publishPositions?.();
   }, SAMPLE_DURATION_MS);
   schedulePositionUpdate(0);
 }
@@ -129,21 +138,29 @@ function postEmptySnapshot(): void {
     sampleTime: Date.now(),
     sampleDurationMs: SAMPLE_DURATION_MS,
     positions: new Float32Array(0),
+    searchResultMask: new Uint8Array(0),
   });
 }
 
-function rebuildSelectedRecords(): void {
-  selectedRecords = [];
-  for (const index of selectedIndices) {
+function rebuildCatalogRecords(): void {
+  catalogRecords = [];
+  catalogRecordIndices = [];
+  for (let index = 0; index < satelliteRecords.length; index += 1) {
     const record = satelliteRecords[index];
-    if (record) selectedRecords.push(record);
+    if (record) {
+      catalogRecords.push(record);
+      catalogRecordIndices.push(index);
+    }
   }
 }
 
 function postSnapshot(snapshot: SatellitePositionSnapshot): void {
-  workerScope.postMessage({ type: 'positions', catalogRevision: activeCatalogRevision, snapshot }, [
-    snapshot.positions.buffer,
-  ]);
+  const transfer: Transferable[] = [snapshot.positions.buffer];
+  if (snapshot.searchResultMask) transfer.push(snapshot.searchResultMask.buffer);
+  workerScope.postMessage(
+    { type: 'positions', catalogRevision: activeCatalogRevision, snapshot },
+    transfer,
+  );
 }
 
 function reportError(catalogRevision: number, message: string): void {
@@ -165,7 +182,9 @@ function stopRuntime(): void {
   periodicTimer = undefined;
   pendingSelectionTimer = undefined;
   satelliteRecords = [];
-  selectedRecords = [];
+  catalogRecords = [];
+  catalogRecordIndices = [];
+  searchResultIndices = new Set();
   disposeRuntime?.();
   disposeRuntime = undefined;
   publishPositions = undefined;

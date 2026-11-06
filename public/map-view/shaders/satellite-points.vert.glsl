@@ -6,6 +6,7 @@ layout(location = 0) in vec3 a_globeStart;
 layout(location = 1) in vec2 a_mapStart;
 layout(location = 2) in vec3 a_globeEnd;
 layout(location = 3) in vec2 a_mapEnd;
+layout(location = 4) in float a_isSearchResult;
 
 uniform int u_isGlobe;
 uniform mat3 u_rotation;
@@ -18,11 +19,14 @@ uniform float u_progress;
 uniform float u_pointSize;
 
 flat out float v_visible;
+flat out float v_isSearchResult;
 out float v_relativeLongitude;
 
 const float PI = 3.1415926535897932384626433832795;
 
 void main() {
+  v_isSearchResult = a_isSearchResult;
+
   if (u_isGlobe == 1) {
     vec3 worldPosition = mix(a_globeStart, a_globeEnd, u_progress);
     vec3 viewPosition = u_rotation * worldPosition;

@@ -4,6 +4,8 @@ export interface SatellitePositionSnapshot {
   sampleDurationMs: number;
   /** Ten floats per satellite: globe xyz + Mercator xy at both sample times. */
   positions: Float32Array;
+  /** Search-result flags aligned with the packed positions after invalid samples are omitted. */
+  searchResultMask?: Uint8Array;
 }
 
 export type SatellitePropagationRequest =

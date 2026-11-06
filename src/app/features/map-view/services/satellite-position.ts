@@ -77,7 +77,6 @@ export class SatellitePositionService implements OnDestroy {
     this.selectionIds.clear();
     satellites.forEach((satellite) => this.selectionIds.add(satellite.id));
     this.selectionRevision += 1;
-    this.positions.set(null);
     this.sendSelection();
   }
 
