@@ -4,7 +4,8 @@
         <div (click)="openPanel()" class="panel panel--top search">
             <app-svg-viewer icon="search" class="icon-xs search__icon"></app-svg-viewer>
 
-            <input (focus)="openPanel()" class="search__input" type="text" placeholder="SEARCH">
+            <input (focus)="openPanel()" (input)="onSearchInput($event)"
+                [value]="satellitesManager.searchQuery()" class="search__input" type="search" placeholder="SEARCH">
         </div>
 
         <app-svg-viewer (click)="closePanel()" icon="panel" class="icon-xs search__icon-close"></app-svg-viewer>
@@ -86,10 +87,10 @@
 
                 <p>RESULTS</p>
 
-                <p class="satellites__count-label">{{ satellitesManager.satellites().length }}</p>
+                <p class="satellites__count-label">{{ satellitesManager.searchResults().length }}</p>
             </div>
 
-            <app-virtual-scroll class="satellites__list" [items]="satellitesManager.satellites()"
+            <app-virtual-scroll class="satellites__list" [items]="satellitesManager.searchResults()"
                 [trackBy]="trackSatellite">
                 <ng-template let-satellite>
                     <app-satellite-item [satellite]="satellite" />

@@ -36,6 +36,7 @@
 }
 
 .panel {
+    width: 260px;
     border-radius: var(--border-radius);
     background-color: var(--surface-050);
     border: 1px solid var(--surface-300);
@@ -134,7 +135,7 @@
         &--solid {
             background-color: transparent;
             border: 1px solid var(--surface-200);
-            padding: var(--space-xs);
+            padding: var(--space-sm);
             color: var(--surface-800);
         }
 
@@ -159,7 +160,7 @@
         padding-top: 0;
 
         &--child {
-            padding: var(--space-xs);
+            padding: var(--space-sm);
         }
     }
 
@@ -179,7 +180,7 @@
         border: 1px solid transparent;
         margin-left: 3px;
         color: var(--surface-500);
-    }
+    }   
 
     &__icon {
         transform: rotate(-90deg);
@@ -235,7 +236,7 @@
 
     &--active {
         color: var(--surface-800);
-        background-color: var(--surface-200);
+        background-color: var(--surface-100);
     }
 
     &__arrow-top,
