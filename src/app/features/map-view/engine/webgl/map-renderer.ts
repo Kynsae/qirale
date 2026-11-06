@@ -37,7 +37,7 @@ const ZOOM_SMOOTHING_TIME_MS = 140;
 // Stop animating once the remaining zoom difference is visually negligible.
 const ZOOM_SETTLE_THRESHOLD = 0.001;
 
-const ACTIVE_SATELLITE_POINT_SIZE_CSS_PIXELS = 8;
+const ACTIVE_SATELLITE_POINT_SIZE_CSS_PIXELS = 9;
 const SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
 const UNSELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2;
 const UNSELECTED_SATELLITE_OPACITY = 0.55;
@@ -51,6 +51,16 @@ const SATELLITE_HOVER_RING_WIDTH_CSS_PIXELS = 2;
 const SATELLITE_HOVER_DELAY_MS = 30;
 
 const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 3;
+const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3;
+const ORBIT_SEGMENT_VERTEX_STRIDE = 12;
+const ORBIT_QUAD_CORNERS: ReadonlyArray<readonly [number, number]> = [
+  [0, -1],
+  [0, 1],
+  [1, -1],
+  [1, -1],
+  [0, 1],
+  [1, 1],
+];
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
 const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
 const GLOBE_ZOOM_POLE_STABILITY = 0.1;
@@ -402,29 +412,30 @@ export class MapRenderer {
       }
 
       const gl = this.gl;
+      const segmentVertices = createOrbitSegmentVertices(orbit.positions);
       gl.bindVertexArray(vertexArray);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, orbit.positions, gl.STATIC_DRAW);
-      const stride = SATELLITE_ORBIT_POSITION_STRIDE * Float32Array.BYTES_PER_ELEMENT;
-      const globePositionLocation = this.getAttributeLocation(program, 'a_globePosition');
-      gl.enableVertexAttribArray(globePositionLocation);
-      gl.vertexAttribPointer(globePositionLocation, 3, gl.FLOAT, false, stride, 0);
-      const mapPositionLocation = this.getAttributeLocation(program, 'a_mapPosition');
-      gl.enableVertexAttribArray(mapPositionLocation);
-      gl.vertexAttribPointer(
-        mapPositionLocation,
-        2,
-        gl.FLOAT,
-        false,
-        stride,
-        3 * Float32Array.BYTES_PER_ELEMENT,
-      );
+      gl.bufferData(gl.ARRAY_BUFFER, segmentVertices, gl.STATIC_DRAW);
+      const stride = ORBIT_SEGMENT_VERTEX_STRIDE * Float32Array.BYTES_PER_ELEMENT;
+      const orbitAttributes: Array<{ name: string; size: number; offset: number }> = [
+        { name: 'a_startGlobe', size: 3, offset: 0 },
+        { name: 'a_startMap', size: 2, offset: 3 * Float32Array.BYTES_PER_ELEMENT },
+        { name: 'a_endGlobe', size: 3, offset: 5 * Float32Array.BYTES_PER_ELEMENT },
+        { name: 'a_endMap', size: 2, offset: 8 * Float32Array.BYTES_PER_ELEMENT },
+        { name: 'a_endpoint', size: 1, offset: 10 * Float32Array.BYTES_PER_ELEMENT },
+        { name: 'a_side', size: 1, offset: 11 * Float32Array.BYTES_PER_ELEMENT },
+      ];
+      for (const { name, size, offset } of orbitAttributes) {
+        const location = this.getAttributeLocation(program, name);
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
+      }
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       this.selectedOrbit = {
         buffer,
         vertexArray,
-        vertexCount: orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE,
+        vertexCount: segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE,
       };
     }
 
@@ -1100,15 +1111,20 @@ export class MapRenderer {
     this.setUniform2f(program, 'u_mapScale', mapScaleX, mapScaleY);
     this.setUniform2f(program, 'u_center', centerLongitude, 0);
     this.setUniform1f(program, 'u_centerMercatorY', mercatorY(this.centerLatitude));
+    this.setUniform2f(program, 'u_viewportSize', this.width, this.height);
+    this.setUniform1f(
+      program,
+      'u_lineWidth',
+      this.pixelRatio * SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS,
+    );
 
     gl.bindVertexArray(orbit.vertexArray);
 
-    gl.lineWidth(1);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     for (const offset of isGlobe ? [0] : wrapOffsets) {
       this.setUniform1f(program, 'u_wrapOffset', offset);
-      gl.drawArrays(gl.LINE_STRIP, 0, orbit.vertexCount);
+      gl.drawArrays(gl.TRIANGLES, 0, orbit.vertexCount);
     }
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
@@ -1543,6 +1559,30 @@ export class MapRenderer {
     if (!locations.has(name)) locations.set(name, this.gl.getAttribLocation(program, name));
     return locations.get(name) ?? -1;
   }
+}
+
+function createOrbitSegmentVertices(positions: Float32Array): Float32Array {
+  const pointCount = positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
+  const vertices = new Float32Array(
+    (pointCount - 1) * ORBIT_QUAD_CORNERS.length * ORBIT_SEGMENT_VERTEX_STRIDE,
+  );
+  let vertexOffset = 0;
+
+  for (let segment = 0; segment < pointCount - 1; segment += 1) {
+    const startOffset = segment * SATELLITE_ORBIT_POSITION_STRIDE;
+    const endOffset = startOffset + SATELLITE_ORBIT_POSITION_STRIDE;
+    for (const [endpoint, side] of ORBIT_QUAD_CORNERS) {
+      for (let component = 0; component < SATELLITE_ORBIT_POSITION_STRIDE; component += 1) {
+        vertices[vertexOffset + component] = positions[startOffset + component];
+        vertices[vertexOffset + 5 + component] = positions[endOffset + component];
+      }
+      vertices[vertexOffset + 10] = endpoint;
+      vertices[vertexOffset + 11] = side;
+      vertexOffset += ORBIT_SEGMENT_VERTEX_STRIDE;
+    }
+  }
+
+  return vertices;
 }
 
 function clamp(value: number, min: number, max: number): number {
