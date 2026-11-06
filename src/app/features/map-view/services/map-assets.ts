@@ -3,8 +3,7 @@ import type { MapAssets } from '../models/map-assets';
 import type { LandMeshes } from '../models/map-geometry';
 
 type MapWorkerResponse =
-  | { kind: 'success'; landMeshes: LandMeshes }
-  | { kind: 'error'; message: string };
+  { kind: 'success'; landMeshes: LandMeshes } | { kind: 'error'; message: string };
 
 @Service()
 export class MapAssetsService {
@@ -23,6 +22,8 @@ export class MapAssetsService {
       globeFragment,
       atmosphereVertex,
       atmosphereFragment,
+      satelliteVertex,
+      satelliteFragment,
     ] = await Promise.all([
       this.buildLandMeshesInWorker(dataUrl),
       loadShaderSource('mercator-land.vert.glsl'),
@@ -33,6 +34,8 @@ export class MapAssetsService {
       loadShaderSource('globe-geometry.frag.glsl'),
       loadShaderSource('atmosphere.vert.glsl'),
       loadShaderSource('atmosphere.frag.glsl'),
+      loadShaderSource('satellite-points.vert.glsl'),
+      loadShaderSource('satellite-points.frag.glsl'),
     ]);
 
     return {
@@ -46,6 +49,8 @@ export class MapAssetsService {
         globeFragment,
         atmosphereVertex,
         atmosphereFragment,
+        satelliteVertex,
+        satelliteFragment,
       },
     };
   }

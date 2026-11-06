@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   OnDestroy,
+  effect,
   inject,
   signal,
   viewChild,
@@ -10,14 +11,19 @@ import {
 import { MapAssetsService } from './services/map-assets';
 import { MapRenderer } from './engine/webgl/map-renderer';
 import type { MapViewMode } from './models/map-view-mode';
+import { SatellitesManager } from '../../core/services/satellites-manager';
+import { SatellitePositionService } from './services/satellite-position';
 
 @Component({
+  providers: [SatellitePositionService],
   selector: 'app-map-view',
   styleUrl: './map-view.scss',
   templateUrl: './map-view.html',
 })
 export class MapView implements AfterViewInit, OnDestroy {
   private readonly mapAssets = inject(MapAssetsService);
+  private readonly satellitesManager = inject(SatellitesManager);
+  private readonly satellitePositions = inject(SatellitePositionService);
   protected readonly mode = signal<MapViewMode>('globe');
   protected readonly dayNightEnabled = signal(false);
   protected readonly status = signal('Loading map data…');
@@ -25,11 +31,21 @@ export class MapView implements AfterViewInit, OnDestroy {
   private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('mapCanvas');
   private renderer?: MapRenderer;
 
+  constructor() {
+    effect(() => this.satellitePositions.setCatalog(this.satellitesManager.satellites()));
+    effect(() => this.satellitePositions.setSelection(this.satellitesManager.searchResults()));
+    effect(() => {
+      const positions = this.satellitePositions.positions();
+      this.renderer?.setSatellitePositions(positions);
+    });
+  }
+
   ngAfterViewInit(): void {
     try {
       this.renderer = new MapRenderer(this.mapCanvas().nativeElement, (message) => {
         this.status.set(message);
       });
+      this.renderer.setSatellitePositions(this.satellitePositions.positions());
       void this.mapAssets
         .load()
         .then((assets) => {

@@ -1,6 +1,10 @@
 import type { FillDrawCommand } from '../../models/map-geometry';
 import type { MapAssets } from '../../models/map-assets';
 import type { MapViewMode } from '../../models/map-view-mode';
+import {
+  SATELLITE_POSITION_STRIDE,
+  type SatellitePositionSnapshot,
+} from '../../models/satellite-position';
 import { MapInputController } from '../input/map-input-controller';
 import { latitudeFromMercatorY, mercatorY, wrapLongitude } from '../geometry/projection';
 import { createShaderProgram } from './shader-program';
@@ -15,10 +19,11 @@ const BORDER_COLOR: [number, number, number, number] = [0.3, 0.3, 0.3, 1];
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 // Maximum backing-store pixels per CSS pixel on either canvas axis.
 const MAX_DEVICE_PIXEL_RATIO = 2;
+const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 // Mercator map extent in projected coordinates; its vertical bounds are −π through π.
 const MERCATOR_LIMIT = Math.PI;
 // Lowest allowed globe scale multiplier relative to the globe's base radius.
-const MIN_GLOBE_ZOOM = 0.8;
+const MIN_GLOBE_ZOOM = 0.05;
 // Lowest allowed map scale multiplier; 1 keeps the projected world at screen width.
 const MIN_MAP_ZOOM = 1;
 // Highest allowed globe scale multiplier relative to the globe's base radius.
@@ -29,6 +34,27 @@ const MAX_MAP_ZOOM = 10;
 const ZOOM_SMOOTHING_TIME_MS = 140;
 // Stop animating once the remaining zoom difference is visually negligible.
 const ZOOM_SETTLE_THRESHOLD = 0.001;
+const SATELLITE_POINT_SIZE_CSS_PIXELS = 3;
+const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
+const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 a_position;
+out vec2 v_textureCoordinate;
+
+void main() {
+  v_textureCoordinate = a_position * 0.5 + 0.5;
+  gl_Position = vec4(a_position, 0.0, 1.0);
+}`;
+const SCENE_BLIT_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+in vec2 v_textureCoordinate;
+uniform sampler2D u_sceneTexture;
+out vec4 outColor;
+
+void main() {
+  outColor = texture(u_sceneTexture, v_textureCoordinate);
+}`;
+
 interface MeshBuffer {
   buffer: WebGLBuffer | null;
   vertexCount: number;
@@ -53,7 +79,13 @@ export class MapRenderer {
   private borderProgram!: WebGLProgram;
   private globeGeometryProgram!: WebGLProgram;
   private atmosphereProgram!: WebGLProgram;
+  private satelliteProgram!: WebGLProgram;
+  private readonly sceneBlitProgram: WebGLProgram;
   private readonly screenQuadBuffer: WebGLBuffer;
+  private readonly satelliteVertexArray: WebGLVertexArrayObject;
+  private readonly satellitePositionBuffer: WebGLBuffer;
+  private readonly sceneFramebuffer: WebGLFramebuffer;
+  private readonly sceneTexture: WebGLTexture;
   private readonly resizeObserver?: ResizeObserver;
   private readonly inputController: MapInputController;
   private readonly uniformLocations = new WeakMap<
@@ -69,8 +101,12 @@ export class MapRenderer {
     normalized: boolean;
   };
   private meshes?: MeshCollection;
+  private sceneWidth = 0;
+  private sceneHeight = 0;
+  private baseSceneDirty = true;
   private mode: MapViewMode = 'globe';
   private dayNightEnabled = false;
+  private sunDirection: Float32Array = DEFAULT_SUN_DIRECTION;
   private centerLongitude = 0;
   private centerLatitude = 0;
   private zoom = 1;
@@ -81,8 +117,13 @@ export class MapRenderer {
   private readonly reducedMotionQuery: MediaQueryList;
   private width = 0;
   private height = 0;
+  private pixelRatio = 1;
   private mapScalePixels = 0;
   private globeRadiusPixels = 0;
+  private satelliteCount = 0;
+  private satelliteBufferCapacityBytes = 0;
+  private satelliteSampleTime = 0;
+  private satelliteSampleDurationMs = 1000;
   private animationFrame = 0;
   private readonly sunRefreshTimer: number;
   private isDestroyed = false;
@@ -111,6 +152,17 @@ export class MapRenderer {
     this.gl.disable(this.gl.DEPTH_TEST);
 
     this.screenQuadBuffer = this.createScreenQuadBuffer();
+    this.sceneBlitProgram = createShaderProgram(
+      this.gl,
+      SCENE_BLIT_VERTEX_SHADER,
+      SCENE_BLIT_FRAGMENT_SHADER,
+    );
+    const sceneResources = this.createSceneFramebuffer();
+    this.sceneFramebuffer = sceneResources.framebuffer;
+    this.sceneTexture = sceneResources.texture;
+    const satelliteResources = this.createSatelliteResources();
+    this.satelliteVertexArray = satelliteResources.vertexArray;
+    this.satellitePositionBuffer = satelliteResources.positionBuffer;
     this.inputController = new MapInputController(
       this.canvas,
       (deltaX, deltaY) => this.pan(deltaX, deltaY),
@@ -127,7 +179,10 @@ export class MapRenderer {
 
     this.resize();
     this.sunRefreshTimer = window.setInterval(() => {
-      if (this.mode === 'globe' && this.dayNightEnabled) this.invalidate();
+      if (this.mode === 'globe' && this.dayNightEnabled) {
+        this.sunDirection = calculateSunDirection(new Date());
+        this.invalidate();
+      }
     }, 1000);
   }
 
@@ -145,6 +200,11 @@ export class MapRenderer {
       shaders.atmosphereVertex,
       shaders.atmosphereFragment,
     );
+    this.satelliteProgram = createShaderProgram(
+      this.gl,
+      shaders.satelliteVertex,
+      shaders.satelliteFragment,
+    );
     this.meshes = {
       globeSurface: this.createMesh(landMeshes.globeSurface, 3, true),
       globeFillCommands: landMeshes.globeFillCommands,
@@ -154,6 +214,36 @@ export class MapRenderer {
       countryBorderGeoLines: this.createMesh(landMeshes.countryBorderGeoLines, 3, true),
     };
     this.invalidate();
+  }
+
+  setSatellitePositions(snapshot: SatellitePositionSnapshot | null): void {
+    if (this.isDestroyed) return;
+
+    if (!snapshot || snapshot.positions.length === 0) {
+      this.satelliteCount = 0;
+      this.invalidateMarkers();
+      return;
+    }
+
+    if (snapshot.positions.length % SATELLITE_POSITION_STRIDE !== 0) {
+      console.error('Received an invalid satellite position buffer.');
+      return;
+    }
+
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satellitePositionBuffer);
+    if (snapshot.positions.byteLength > this.satelliteBufferCapacityBytes) {
+      this.satelliteBufferCapacityBytes = snapshot.positions.byteLength;
+      this.gl.bufferData(
+        this.gl.ARRAY_BUFFER,
+        this.satelliteBufferCapacityBytes,
+        this.gl.DYNAMIC_DRAW,
+      );
+    }
+    this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, snapshot.positions);
+    this.satelliteCount = snapshot.positions.length / SATELLITE_POSITION_STRIDE;
+    this.satelliteSampleTime = snapshot.sampleTime;
+    this.satelliteSampleDurationMs = snapshot.sampleDurationMs;
+    this.invalidateMarkers();
   }
 
   setMode(mode: MapViewMode): void {
@@ -175,6 +265,7 @@ export class MapRenderer {
   setDayNightEnabled(enabled: boolean): void {
     if (this.dayNightEnabled === enabled) return;
     this.dayNightEnabled = enabled;
+    if (enabled) this.sunDirection = calculateSunDirection(new Date());
     this.invalidate();
   }
 
@@ -204,6 +295,12 @@ export class MapRenderer {
     if (this.borderProgram) gl.deleteProgram(this.borderProgram);
     if (this.globeGeometryProgram) gl.deleteProgram(this.globeGeometryProgram);
     if (this.atmosphereProgram) gl.deleteProgram(this.atmosphereProgram);
+    if (this.satelliteProgram) gl.deleteProgram(this.satelliteProgram);
+    gl.deleteProgram(this.sceneBlitProgram);
+    gl.deleteVertexArray(this.satelliteVertexArray);
+    gl.deleteBuffer(this.satellitePositionBuffer);
+    gl.deleteFramebuffer(this.sceneFramebuffer);
+    gl.deleteTexture(this.sceneTexture);
     if (this.meshes) {
       Object.values(this.meshes).forEach(({ buffer }) => {
         if (buffer) gl.deleteBuffer(buffer);
@@ -224,6 +321,7 @@ export class MapRenderer {
 
     this.width = width;
     this.height = height;
+    this.pixelRatio = pixelRatio;
     this.zoom = clamp(
       this.zoom,
       this.mode === 'globe' ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM,
@@ -239,6 +337,7 @@ export class MapRenderer {
     this.updateScales();
     if (this.mode === 'mercator') this.constrainMercatorCenter();
     this.gl.viewport(0, 0, width, height);
+    this.resizeSceneFramebuffer(width, height);
     this.invalidate();
   };
 
@@ -250,11 +349,12 @@ export class MapRenderer {
     const pixelDeltaY = deltaY * pixelRatioY;
 
     if (this.mode === 'globe') {
+      const zoomedOutDragScale = Math.min(1, this.zoom * globeMovementSensitivity(this.zoom));
       this.centerLongitude = wrapLongitude(
-        this.centerLongitude - (pixelDeltaX * 90) / this.globeRadiusPixels,
+        this.centerLongitude - ((pixelDeltaX * 90) / this.globeRadiusPixels) * zoomedOutDragScale,
       );
       this.centerLatitude = clamp(
-        this.centerLatitude + (pixelDeltaY * 90) / this.globeRadiusPixels,
+        this.centerLatitude + ((pixelDeltaY * 90) / this.globeRadiusPixels) * zoomedOutDragScale,
         -85,
         85,
       );
@@ -294,9 +394,8 @@ export class MapRenderer {
     const targetZoom = this.targetZoom;
     if (targetZoom === null) return;
 
-    const elapsed = this.zoomLastTime === 0
-      ? 16.67
-      : Math.max(0, Math.min(64, time - this.zoomLastTime));
+    const elapsed =
+      this.zoomLastTime === 0 ? 16.67 : Math.max(0, Math.min(64, time - this.zoomLastTime));
     this.zoomLastTime = time;
     const progress = 1 - Math.exp(-elapsed / ZOOM_SMOOTHING_TIME_MS);
     const currentLogZoom = Math.log(this.zoom);
@@ -340,37 +439,38 @@ export class MapRenderer {
     } else {
       const oldFocusX = focusX / oldGlobeRadius;
       const oldFocusY = focusY / oldGlobeRadius;
-      const oldFocusRadiusSquared = oldFocusX ** 2 + oldFocusY ** 2;
-      if (oldFocusRadiusSquared <= 1) {
-        const surfacePoint = inverseRotateGlobePoint(
-          {
-            x: oldFocusX,
-            y: oldFocusY,
-            z: Math.sqrt(1 - oldFocusRadiusSquared),
-          },
-          (this.centerLongitude * Math.PI) / 180,
-          (this.centerLatitude * Math.PI) / 180,
+      const surfacePoint = inverseRotateGlobePoint(
+        projectGlobeZoomAnchor(oldFocusX, oldFocusY),
+        (this.centerLongitude * Math.PI) / 180,
+        (this.centerLatitude * Math.PI) / 180,
+      );
+      const targetPoint = projectGlobeZoomAnchor(
+        focusX / this.globeRadiusPixels,
+        focusY / this.globeRadiusPixels,
+      );
+      const currentLongitude = (this.centerLongitude * Math.PI) / 180;
+      const currentLatitude = (this.centerLatitude * Math.PI) / 180;
+      const orientation = findGlobeOrientationForPoint(
+        surfacePoint,
+        targetPoint,
+        currentLongitude,
+        currentLatitude,
+      );
+      if (orientation) {
+        const movementSensitivity = globeMovementSensitivity(this.zoom);
+        this.centerLongitude = wrapLongitude(
+          ((currentLongitude +
+            normalizeRadians(orientation.longitude - currentLongitude) * movementSensitivity) *
+            180) /
+            Math.PI,
         );
-        const newFocusX = focusX / this.globeRadiusPixels;
-        const newFocusY = focusY / this.globeRadiusPixels;
-        const newFocusRadiusSquared = newFocusX ** 2 + newFocusY ** 2;
-        if (newFocusRadiusSquared <= 1) {
-          const targetPoint = {
-            x: newFocusX,
-            y: newFocusY,
-            z: Math.sqrt(1 - newFocusRadiusSquared),
-          };
-          const orientation = findGlobeOrientationForPoint(
-            surfacePoint,
-            targetPoint,
-            (this.centerLongitude * Math.PI) / 180,
-            (this.centerLatitude * Math.PI) / 180,
-          );
-          if (orientation) {
-            this.centerLongitude = wrapLongitude((orientation.longitude * 180) / Math.PI);
-            this.centerLatitude = clamp((orientation.latitude * 180) / Math.PI, -85, 85);
-          }
-        }
+        this.centerLatitude = clamp(
+          ((currentLatitude + (orientation.latitude - currentLatitude) * movementSensitivity) *
+            180) /
+            Math.PI,
+          -85,
+          85,
+        );
       }
     }
   }
@@ -405,6 +505,56 @@ export class MapRenderer {
     return buffer;
   }
 
+  private createSceneFramebuffer(): {
+    framebuffer: WebGLFramebuffer;
+    texture: WebGLTexture;
+  } {
+    const gl = this.gl;
+    const framebuffer = gl.createFramebuffer();
+    const texture = gl.createTexture();
+    if (!framebuffer || !texture) {
+      throw new Error('Could not allocate the WebGL2 map scene cache.');
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+
+    return { framebuffer, texture };
+  }
+
+  private resizeSceneFramebuffer(width: number, height: number): void {
+    if (this.sceneWidth === width && this.sceneHeight === height) return;
+
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFramebuffer);
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      this.sceneTexture,
+      0,
+    );
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    if (status !== gl.FRAMEBUFFER_COMPLETE) {
+      throw new Error(`Could not resize the WebGL2 map scene cache (status ${status}).`);
+    }
+
+    this.sceneWidth = width;
+    this.sceneHeight = height;
+    this.baseSceneDirty = true;
+  }
+
   private createMesh(
     data: Float32Array | Int16Array,
     componentCount = 2,
@@ -424,6 +574,15 @@ export class MapRenderer {
   }
 
   private invalidate(): void {
+    this.baseSceneDirty = true;
+    this.scheduleFrame();
+  }
+
+  private invalidateMarkers(): void {
+    this.scheduleFrame();
+  }
+
+  private scheduleFrame(): void {
     if (this.isDestroyed || this.animationFrame !== 0) return;
     this.animationFrame = requestAnimationFrame(this.renderFrame);
   }
@@ -432,9 +591,16 @@ export class MapRenderer {
     this.animationFrame = 0;
     if (this.isDestroyed) return;
 
+    const zoomWasActive = this.targetZoom !== null;
     this.advanceZoom(time);
+    if (zoomWasActive) this.baseSceneDirty = true;
     this.draw();
-    if (this.targetZoom !== null) this.invalidate();
+    if (
+      this.targetZoom !== null ||
+      (this.satelliteCount > 0 && this.meshes && this.satelliteProgram)
+    ) {
+      this.scheduleFrame();
+    }
   };
 
   private draw(): void {
@@ -445,52 +611,167 @@ export class MapRenderer {
       !this.atmosphereProgram
     )
       return;
+    if (!this.meshes) return;
+
     const isGlobe = this.mode === 'globe';
     const gl = this.gl;
-    gl.clearColor(...BACKGROUND_COLOR);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-
     const centerLongitude = (this.centerLongitude * Math.PI) / 180;
     const centerLatitude = (this.centerLatitude * Math.PI) / 180;
+    const rotation = createGlobeRotation(centerLongitude, centerLatitude);
     const globeScaleX = (2 * this.globeRadiusPixels) / this.width;
     const globeScaleY = (2 * this.globeRadiusPixels) / this.height;
     const mapScaleX = (2 * this.mapScalePixels) / this.width;
     const mapScaleY = (2 * this.mapScalePixels) / this.height;
-    const mercatorWrapOffsets = this.visibleMercatorWrapOffsets(centerLongitude);
+    const mercatorWrapOffsets = isGlobe ? [] : this.visibleMercatorWrapOffsets(centerLongitude);
 
-    if (!this.meshes) return;
-    if (isGlobe) {
-      const rotation = createGlobeRotation(centerLongitude, centerLatitude);
-      const sunDirection = calculateSunDirection(new Date());
-      const viewSunDirection = rotateGlobePoint(
-        { x: sunDirection[0], y: sunDirection[1], z: sunDirection[2] },
-        centerLongitude,
-        centerLatitude,
-      );
-      this.drawGlobeLand(rotation, globeScaleX, globeScaleY, sunDirection);
-      this.drawGlobeBorders(rotation, globeScaleX, globeScaleY, sunDirection);
-      this.drawAtmosphere(globeScaleX, globeScaleY, viewSunDirection);
-      return;
+    if (this.baseSceneDirty) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFramebuffer);
+      gl.viewport(0, 0, this.width, this.height);
+      gl.clearColor(...BACKGROUND_COLOR);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      if (isGlobe) {
+        const viewSunDirection = rotateGlobePoint(
+          { x: this.sunDirection[0], y: this.sunDirection[1], z: this.sunDirection[2] },
+          centerLongitude,
+          centerLatitude,
+        );
+        this.drawGlobeLand(rotation, globeScaleX, globeScaleY, this.sunDirection);
+        this.drawGlobeBorders(rotation, globeScaleX, globeScaleY, this.sunDirection);
+        this.drawAtmosphere(globeScaleX, globeScaleY, viewSunDirection);
+      } else {
+        this.drawMercatorLand(
+          centerLongitude,
+          centerLatitude,
+          mapScaleX,
+          mapScaleY,
+          mercatorWrapOffsets,
+        );
+
+        gl.useProgram(this.borderProgram);
+        this.setUniform2f(this.borderProgram, 'u_center', centerLongitude, centerLatitude);
+        this.setUniform2f(this.borderProgram, 'u_mapScale', mapScaleX, mapScaleY);
+        this.setUniform1f(this.borderProgram, 'u_centerMercatorY', mercatorY(this.centerLatitude));
+        this.setUniform4f(this.borderProgram, 'u_color', BORDER_COLOR);
+        gl.lineWidth(1);
+        for (const offset of mercatorWrapOffsets) {
+          this.setUniform1f(this.borderProgram, 'u_wrapOffset', offset);
+          this.drawLines(this.borderProgram, this.meshes.countryBorderLines, 'a_mapPosition');
+        }
+      }
+
+      this.baseSceneDirty = false;
     }
 
-    this.drawMercatorLand(
+    this.drawCachedBaseScene();
+    this.drawSatelliteMarkers(
+      isGlobe,
+      rotation,
+      globeScaleX,
+      globeScaleY,
       centerLongitude,
       centerLatitude,
       mapScaleX,
       mapScaleY,
       mercatorWrapOffsets,
     );
+  }
 
-    gl.useProgram(this.borderProgram);
-    this.setUniform2f(this.borderProgram, 'u_center', centerLongitude, centerLatitude);
-    this.setUniform2f(this.borderProgram, 'u_mapScale', mapScaleX, mapScaleY);
-    this.setUniform1f(this.borderProgram, 'u_centerMercatorY', mercatorY(this.centerLatitude));
-    this.setUniform4f(this.borderProgram, 'u_color', BORDER_COLOR);
-    gl.lineWidth(1);
-    for (const offset of mercatorWrapOffsets) {
-      this.setUniform1f(this.borderProgram, 'u_wrapOffset', offset);
-      this.drawLines(this.borderProgram, this.meshes.countryBorderLines, 'a_mapPosition');
+  private drawCachedBaseScene(): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.sceneBlitProgram);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTexture);
+    this.setUniform1i(this.sceneBlitProgram, 'u_sceneTexture', 0);
+    this.bindMesh(this.sceneBlitProgram, this.screenQuadBuffer, 'a_position', 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  private createSatelliteResources(): {
+    vertexArray: WebGLVertexArrayObject;
+    positionBuffer: WebGLBuffer;
+  } {
+    const gl = this.gl;
+    const vertexArray = gl.createVertexArray();
+    const positionBuffer = gl.createBuffer();
+    if (!vertexArray || !positionBuffer) {
+      throw new Error('Could not allocate the WebGL2 satellite marker buffers.');
     }
+
+    gl.bindVertexArray(vertexArray);
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, 0, gl.DYNAMIC_DRAW);
+    this.configureSatelliteAttribute(0, 3, 0);
+    this.configureSatelliteAttribute(1, 2, 3 * Float32Array.BYTES_PER_ELEMENT);
+    this.configureSatelliteAttribute(2, 3, 5 * Float32Array.BYTES_PER_ELEMENT);
+    this.configureSatelliteAttribute(3, 2, 8 * Float32Array.BYTES_PER_ELEMENT);
+    gl.bindVertexArray(null);
+
+    return { vertexArray, positionBuffer };
+  }
+
+  private configureSatelliteAttribute(location: number, size: number, offset: number): void {
+    const gl = this.gl;
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(
+      location,
+      size,
+      gl.FLOAT,
+      false,
+      SATELLITE_POSITION_STRIDE * Float32Array.BYTES_PER_ELEMENT,
+      offset,
+    );
+  }
+
+  private drawSatelliteMarkers(
+    isGlobe: boolean,
+    rotation: Float32Array,
+    globeScaleX: number,
+    globeScaleY: number,
+    centerLongitude: number,
+    centerLatitude: number,
+    mapScaleX: number,
+    mapScaleY: number,
+    wrapOffsets: number[],
+  ): void {
+    if (!this.satelliteProgram || this.satelliteCount === 0) return;
+
+    const gl = this.gl;
+    const program = this.satelliteProgram;
+    const progress = clamp(
+      (Date.now() - this.satelliteSampleTime) / Math.max(this.satelliteSampleDurationMs, 1),
+      0,
+      1,
+    );
+
+    gl.useProgram(program);
+    this.setUniform1i(program, 'u_isGlobe', isGlobe ? 1 : 0);
+    this.setUniformMatrix3fv(program, 'u_rotation', rotation);
+    this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
+    this.setUniform2f(program, 'u_mapScale', mapScaleX, mapScaleY);
+    this.setUniform2f(program, 'u_center', centerLongitude, centerLatitude);
+    this.setUniform1f(program, 'u_centerMercatorY', mercatorY(this.centerLatitude));
+    this.setUniform1f(program, 'u_progress', progress);
+    this.setUniform1f(
+      program,
+      'u_pointSize',
+      Math.max(1, this.pixelRatio * SATELLITE_POINT_SIZE_CSS_PIXELS),
+    );
+
+    gl.bindVertexArray(this.satelliteVertexArray);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    for (const offset of isGlobe ? [0] : wrapOffsets) {
+      this.setUniform1f(program, 'u_wrapOffset', offset);
+      gl.drawArrays(gl.POINTS, 0, this.satelliteCount);
+    }
+
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
   }
 
   private visibleMercatorWrapOffsets(centerLongitude: number): number[] {
@@ -518,13 +799,7 @@ export class MapRenderer {
     this.setUniformMatrix3fv(program, 'u_rotation', rotation);
     this.setUniform2f(program, 'u_globeScale', globeScaleX, globeScaleY);
     this.setUniform1f(program, 'u_dayNightEnabled', this.dayNightEnabled ? 1 : 0);
-    this.setUniform3f(
-      program,
-      'u_sunDirection',
-      sunDirection[0],
-      sunDirection[1],
-      sunDirection[2],
-    );
+    this.setUniform3f(program, 'u_sunDirection', sunDirection[0], sunDirection[1], sunDirection[2]);
     for (const command of this.meshes!.globeFillCommands) {
       if (command.water) continue;
       this.setUniform4f(program, 'u_color', LAND_COLOR);
@@ -577,11 +852,7 @@ export class MapRenderer {
     gl.useProgram(this.globeGeometryProgram);
     this.setUniformMatrix3fv(this.globeGeometryProgram, 'u_rotation', rotation);
     this.setUniform2f(this.globeGeometryProgram, 'u_globeScale', globeScaleX, globeScaleY);
-    this.setUniform1f(
-      this.globeGeometryProgram,
-      'u_dayNightEnabled',
-      this.dayNightEnabled ? 1 : 0,
-    );
+    this.setUniform1f(this.globeGeometryProgram, 'u_dayNightEnabled', this.dayNightEnabled ? 1 : 0);
     this.setUniform3f(
       this.globeGeometryProgram,
       'u_sunDirection',
@@ -692,6 +963,11 @@ export class MapRenderer {
     this.gl.uniform1f(location, value);
   }
 
+  private setUniform1i(program: WebGLProgram, name: string, value: number): void {
+    const location = this.getUniformLocation(program, name);
+    this.gl.uniform1i(location, value);
+  }
+
   private setUniform2f(program: WebGLProgram, name: string, x: number, y: number): void {
     const location = this.getUniformLocation(program, name);
     this.gl.uniform2f(location, x, y);
@@ -739,6 +1015,23 @@ export class MapRenderer {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+function globeMovementSensitivity(zoom: number): number {
+  return Math.min(
+    1,
+    MIN_ZOOMED_OUT_DRAG_SENSITIVITY + (1 - MIN_ZOOMED_OUT_DRAG_SENSITIVITY) * zoom,
+  );
+}
+
+function projectGlobeZoomAnchor(x: number, y: number): GlobePoint {
+  const radiusSquared = x ** 2 + y ** 2;
+  if (radiusSquared <= 0.5) return { x, y, z: Math.sqrt(1 - radiusSquared) };
+
+  const radius = Math.sqrt(radiusSquared);
+  const z = 0.5 / radius;
+  const length = Math.hypot(radius, z);
+  return { x: x / length, y: y / length, z: z / length };
 }
 
 interface GlobePoint {
@@ -853,15 +1146,10 @@ function calculateSunDirection(date: Date): Float32Array {
     Math.sin(2 * anomalyRadians) * (0.019993 - 0.000101 * centuries) +
     Math.sin(3 * anomalyRadians) * 0.000289;
   const omega = ((125.04 - 1934.136 * centuries) * Math.PI) / 180;
-  const apparentLongitude =
-    meanLongitude + equationOfCenter - 0.00569 - 0.00478 * Math.sin(omega);
+  const apparentLongitude = meanLongitude + equationOfCenter - 0.00569 - 0.00478 * Math.sin(omega);
   const meanObliquity =
     23 +
-    (26 +
-      (21.448 -
-        centuries * (46.815 + centuries * (0.00059 - centuries * 0.001813))) /
-        60) /
-      60;
+    (26 + (21.448 - centuries * (46.815 + centuries * (0.00059 - centuries * 0.001813))) / 60) / 60;
   const obliquity = meanObliquity + 0.00256 * Math.cos(omega);
   const apparentLongitudeRadians = (apparentLongitude * Math.PI) / 180;
   const obliquityRadians = (obliquity * Math.PI) / 180;
@@ -869,9 +1157,7 @@ function calculateSunDirection(date: Date): Float32Array {
     Math.cos(obliquityRadians) * Math.sin(apparentLongitudeRadians),
     Math.cos(apparentLongitudeRadians),
   );
-  const declination = Math.asin(
-    Math.sin(obliquityRadians) * Math.sin(apparentLongitudeRadians),
-  );
+  const declination = Math.asin(Math.sin(obliquityRadians) * Math.sin(apparentLongitudeRadians));
 
   // Greenwich apparent sidereal time rotates the equatorial Sun position into Earth-fixed longitude.
   const siderealDegrees =

@@ -24,6 +24,7 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
+            "externalDependencies": ["node:module", "node:worker_threads"],
             "stylePreprocessorOptions": {
               "includePaths": ["src"]
             },
@@ -33,10 +34,7 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "node_modules/lenis/dist/lenis.css",
-              "src/styles.scss"
-            ]
+            "styles": ["node_modules/lenis/dist/lenis.css", "src/styles.scss"]
           },
           "configurations": {
             "production": {
