@@ -34,7 +34,10 @@ const MAX_MAP_ZOOM = 10;
 const ZOOM_SMOOTHING_TIME_MS = 140;
 // Stop animating once the remaining zoom difference is visually negligible.
 const ZOOM_SETTLE_THRESHOLD = 0.001;
-const SATELLITE_POINT_SIZE_CSS_PIXELS = 2;
+
+const SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
+const UNSELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2;
+
 const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 1;
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
 const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
@@ -808,8 +811,13 @@ export class MapRenderer {
     this.setUniform1f(program, 'u_progress', progress);
     this.setUniform1f(
       program,
-      'u_pointSize',
-      Math.max(1, this.pixelRatio * SATELLITE_POINT_SIZE_CSS_PIXELS),
+      'u_selectedPointSize',
+      Math.max(1, this.pixelRatio * SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS),
+    );
+    this.setUniform1f(
+      program,
+      'u_unselectedPointSize',
+      Math.max(1, this.pixelRatio * UNSELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS),
     );
 
     gl.bindVertexArray(this.satelliteVertexArray);

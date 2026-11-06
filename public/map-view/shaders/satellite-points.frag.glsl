@@ -15,6 +15,6 @@ void main() {
   float edgeWidth = max(0.5 * fwidth(radius), 0.0001);
   float alpha = 1.0 - smoothstep(1.0 - edgeWidth, 1.0 + edgeWidth, radius);
   vec3 color = mix(vec3(0.3), vec3(0.8), v_isSearchResult);
-  float opacity = mix(0.4, 0.85, v_isSearchResult);
+  float opacity = mix(0.55, 0.85, v_isSearchResult);
   outColor = vec4(color, alpha * opacity);
 }

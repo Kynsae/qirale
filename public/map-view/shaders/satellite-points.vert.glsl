@@ -16,7 +16,8 @@ uniform vec2 u_center;
 uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
 uniform float u_progress;
-uniform float u_pointSize;
+uniform float u_selectedPointSize;
+uniform float u_unselectedPointSize;
 
 flat out float v_visible;
 flat out float v_isSearchResult;
@@ -50,5 +51,8 @@ void main() {
     );
   }
 
-  gl_PointSize = max(u_pointSize, 1.0);
+  gl_PointSize = max(
+    mix(u_unselectedPointSize, u_selectedPointSize, a_isSearchResult),
+    1.0
+  );
 }
