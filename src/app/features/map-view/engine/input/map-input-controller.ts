@@ -31,19 +31,23 @@ export class MapInputController {
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== this.dragPointerId) return;
+    if (event.pointerId === this.dragPointerId) {
+      const deltaX = event.clientX - this.lastPointerX;
+      const deltaY = event.clientY - this.lastPointerY;
+      const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
 
-    const deltaX = event.clientX - this.lastPointerX;
-    const deltaY = event.clientY - this.lastPointerY;
-    const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
+      this.pointerVelocityX += deltaX / elapsed - this.pointerVelocityX;
+      this.pointerVelocityY += deltaY / elapsed - this.pointerVelocityY;
+      this.lastPointerX = event.clientX;
+      this.lastPointerY = event.clientY;
+      this.lastPointerTime = event.timeStamp;
+      this.onPan(deltaX, deltaY);
+    }
 
-    this.pointerVelocityX += deltaX / elapsed - this.pointerVelocityX;
-    this.pointerVelocityY += deltaY / elapsed - this.pointerVelocityY;
-    this.lastPointerX = event.clientX;
-    this.lastPointerY = event.clientY;
-    this.lastPointerTime = event.timeStamp;
-    this.onPan(deltaX, deltaY);
+    this.onPointerHover(event.clientX, event.clientY);
   };
+
+  private readonly onPointerLeave = (): void => this.onPointerHoverEnd();
 
   private readonly onPointerEnd = (event: PointerEvent): void => {
     this.dragPointerId = null;
@@ -71,9 +75,12 @@ export class MapInputController {
     private readonly canvas: HTMLCanvasElement,
     private readonly onPan: (deltaX: number, deltaY: number) => void,
     private readonly onZoom: (factor: number, clientX?: number, clientY?: number) => void,
+    private readonly onPointerHover: (clientX: number, clientY: number) => void,
+    private readonly onPointerHoverEnd: () => void,
   ) {
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointermove', this.onPointerMove);
+    this.canvas.addEventListener('pointerleave', this.onPointerLeave);
     this.canvas.addEventListener('pointerup', this.onPointerEnd);
     this.canvas.addEventListener('pointercancel', this.onPointerEnd);
     this.canvas.addEventListener('lostpointercapture', this.onPointerEnd);
@@ -92,6 +99,7 @@ export class MapInputController {
     this.stopInertia();
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
+    this.canvas.removeEventListener('pointerleave', this.onPointerLeave);
     this.canvas.removeEventListener('pointerup', this.onPointerEnd);
     this.canvas.removeEventListener('pointercancel', this.onPointerEnd);
     this.canvas.removeEventListener('lostpointercapture', this.onPointerEnd);

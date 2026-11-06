@@ -38,12 +38,18 @@ const ZOOM_SETTLE_THRESHOLD = 0.001;
 const SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
 const UNSELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2;
 
+const SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS = 10;
+const SATELLITE_HOVER_RING_GAP_CSS_PIXELS = 4;
+const SATELLITE_HOVER_RING_WIDTH_CSS_PIXELS = 2;
+const SATELLITE_HOVER_DELAY_MS = 50;
+
 const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 1;
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
 const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
 const GLOBE_ZOOM_POLE_STABILITY = 0.1;
 const GLOBE_ORIENTATION_ERROR_TOLERANCE = 1e-6;
 const GLOBE_POLE_SETTLE_THRESHOLD = (0.25 * Math.PI) / 180;
+const PAN_SENSITIVITY = 0.65;
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -131,6 +137,12 @@ export class MapRenderer {
   private mapScalePixels = 0;
   private globeRadiusPixels = 0;
   private satelliteCount = 0;
+  private satellitePositions = new Float32Array(0);
+  private hoveredSatelliteIndex = -1;
+  private hoverCandidateIndex = -1;
+  private hoverCandidateStartedAt = 0;
+  private pointerClientX: number | null = null;
+  private pointerClientY: number | null = null;
   private satelliteBufferCapacityBytes = 0;
   private satelliteSampleTime = 0;
   private satelliteSampleDurationMs = 1000;
@@ -177,6 +189,8 @@ export class MapRenderer {
       this.canvas,
       (deltaX, deltaY) => this.pan(deltaX, deltaY),
       (factor, clientX, clientY) => this.zoomBy(factor, clientX, clientY),
+      (clientX, clientY) => this.setPointerPosition(clientX, clientY),
+      () => this.clearPointerPosition(),
     );
     this.canvas.addEventListener('webglcontextlost', this.onContextLost);
 
@@ -231,6 +245,8 @@ export class MapRenderer {
 
     if (!snapshot || snapshot.positions.length === 0) {
       this.satelliteCount = 0;
+      this.satellitePositions = new Float32Array(0);
+      this.resetSatelliteHover();
       this.invalidateMarkers();
       return;
     }
@@ -272,6 +288,7 @@ export class MapRenderer {
     }
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, renderPositions);
     this.satelliteCount = snapshotSatelliteCount;
+    this.satellitePositions = renderPositions;
     this.satelliteSampleTime = snapshot.sampleTime;
     this.satelliteSampleDurationMs = snapshot.sampleDurationMs;
     this.invalidateMarkers();
@@ -376,8 +393,8 @@ export class MapRenderer {
     const bounds = this.canvas.getBoundingClientRect();
     const pixelRatioX = this.width / Math.max(bounds.width, 1);
     const pixelRatioY = this.height / Math.max(bounds.height, 1);
-    const pixelDeltaX = deltaX * pixelRatioX;
-    const pixelDeltaY = deltaY * pixelRatioY;
+    const pixelDeltaX = deltaX * pixelRatioX * PAN_SENSITIVITY;
+    const pixelDeltaY = deltaY * pixelRatioY * PAN_SENSITIVITY;
 
     if (this.mode === 'globe') {
       const zoomedOutDragScale = Math.min(1, this.zoom * globeMovementSensitivity(this.zoom));
@@ -672,6 +689,16 @@ export class MapRenderer {
     const mapScaleX = (2 * this.mapScalePixels) / this.width;
     const mapScaleY = (2 * this.mapScalePixels) / this.height;
     const mercatorWrapOffsets = isGlobe ? [] : this.visibleMercatorWrapOffsets(centerLongitude);
+    this.updateHoveredSatellite(
+      isGlobe,
+      rotation,
+      globeScaleX,
+      globeScaleY,
+      centerLongitude,
+      mapScaleX,
+      mapScaleY,
+      mercatorWrapOffsets,
+    );
 
     if (this.baseSceneDirty) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFramebuffer);
@@ -819,6 +846,17 @@ export class MapRenderer {
       'u_unselectedPointSize',
       Math.max(1, this.pixelRatio * UNSELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS),
     );
+    this.setUniform1i(program, 'u_hoveredSatelliteIndex', this.hoveredSatelliteIndex);
+    this.setUniform1f(
+      program,
+      'u_hoverRingGap',
+      this.pixelRatio * SATELLITE_HOVER_RING_GAP_CSS_PIXELS,
+    );
+    this.setUniform1f(
+      program,
+      'u_hoverRingWidth',
+      this.pixelRatio * SATELLITE_HOVER_RING_WIDTH_CSS_PIXELS,
+    );
 
     gl.bindVertexArray(this.satelliteVertexArray);
     gl.enable(gl.BLEND);
@@ -831,6 +869,144 @@ export class MapRenderer {
 
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
+  }
+
+  private setPointerPosition(clientX: number, clientY: number): void {
+    this.pointerClientX = clientX;
+    this.pointerClientY = clientY;
+    this.invalidateMarkers();
+  }
+
+  private clearPointerPosition(): void {
+    this.pointerClientX = null;
+    this.pointerClientY = null;
+    const shouldRedraw = this.hoveredSatelliteIndex >= 0 || this.hoverCandidateIndex >= 0;
+    this.resetSatelliteHover();
+    if (shouldRedraw) this.invalidateMarkers();
+  }
+
+  private resetSatelliteHover(): void {
+    this.hoveredSatelliteIndex = -1;
+    this.hoverCandidateIndex = -1;
+    this.hoverCandidateStartedAt = 0;
+  }
+
+  private updateHoveredSatellite(
+    isGlobe: boolean,
+    rotation: Float32Array,
+    globeScaleX: number,
+    globeScaleY: number,
+    centerLongitude: number,
+    mapScaleX: number,
+    mapScaleY: number,
+    wrapOffsets: number[],
+  ): void {
+    const clientX = this.pointerClientX;
+    const clientY = this.pointerClientY;
+    if (clientX === null || clientY === null || this.satelliteCount === 0) {
+      this.resetSatelliteHover();
+      return;
+    }
+
+    const bounds = this.canvas.getBoundingClientRect();
+    const pixelRatioX = this.width / Math.max(bounds.width, 1);
+    const pixelRatioY = this.height / Math.max(bounds.height, 1);
+    const pointerX = (clientX - bounds.left) * pixelRatioX;
+    const pointerY = (clientY - bounds.top) * pixelRatioY;
+    if (pointerX < 0 || pointerX > this.width || pointerY < 0 || pointerY > this.height) {
+      this.resetSatelliteHover();
+      return;
+    }
+
+    const progress = clamp(
+      (Date.now() - this.satelliteSampleTime) / Math.max(this.satelliteSampleDurationMs, 1),
+      0,
+      1,
+    );
+    const hitRadiusSquared = SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS ** 2;
+    let nearestIndex = -1;
+    let nearestDistanceSquared = hitRadiusSquared;
+
+    for (let index = 0; index < this.satelliteCount; index += 1) {
+      const offset = index * SATELLITE_RENDER_STRIDE;
+      if (this.satellitePositions[offset + SATELLITE_POSITION_STRIDE] < 0.5) continue;
+      let screenX: number;
+      let screenY: number;
+
+      if (isGlobe) {
+        const worldX =
+          this.satellitePositions[offset] * (1 - progress) +
+          this.satellitePositions[offset + 5] * progress;
+        const worldY =
+          this.satellitePositions[offset + 1] * (1 - progress) +
+          this.satellitePositions[offset + 6] * progress;
+        const worldZ =
+          this.satellitePositions[offset + 2] * (1 - progress) +
+          this.satellitePositions[offset + 7] * progress;
+        const viewX = rotation[0] * worldX + rotation[3] * worldY + rotation[6] * worldZ;
+        const viewY = rotation[1] * worldX + rotation[4] * worldY + rotation[7] * worldZ;
+        const viewZ = rotation[2] * worldX + rotation[5] * worldY + rotation[8] * worldZ;
+        const projectedRadiusSquared = viewX ** 2 + viewY ** 2;
+        const outsideEarthSilhouette = projectedRadiusSquared > 1;
+        const inFrontOfEarth =
+          viewZ >= Math.sqrt(Math.max(0, 1 - projectedRadiusSquared)) - 0.0001;
+        if (!outsideEarthSilhouette && !inFrontOfEarth) continue;
+
+        screenX = (viewX * globeScaleX * this.width) / 2 + this.width / 2;
+        screenY = this.height / 2 - (viewY * globeScaleY * this.height) / 2;
+      } else {
+        const mapX =
+          this.satellitePositions[offset + 3] * (1 - progress) +
+          this.satellitePositions[offset + 8] * progress;
+        const mapY =
+          this.satellitePositions[offset + 4] * (1 - progress) +
+          this.satellitePositions[offset + 9] * progress;
+        let closestWrapDistanceSquared = Number.POSITIVE_INFINITY;
+        let closestWrapX = 0;
+        let closestWrapY = 0;
+
+        for (const wrapOffset of wrapOffsets) {
+          const relativeLongitude = mapX + wrapOffset - centerLongitude;
+          if (Math.abs(relativeLongitude) > Math.PI + 0.000001) continue;
+          const wrappedX =
+            (relativeLongitude * mapScaleX * this.width) / 2 + this.width / 2;
+          const wrappedY =
+            this.height / 2 -
+            ((mapY - mercatorY(this.centerLatitude)) * mapScaleY * this.height) / 2;
+          const wrapDistanceSquared =
+            ((wrappedX - pointerX) / pixelRatioX) ** 2 +
+            ((wrappedY - pointerY) / pixelRatioY) ** 2;
+          if (wrapDistanceSquared < closestWrapDistanceSquared) {
+            closestWrapDistanceSquared = wrapDistanceSquared;
+            closestWrapX = wrappedX;
+            closestWrapY = wrappedY;
+          }
+        }
+
+        if (!Number.isFinite(closestWrapDistanceSquared)) continue;
+        screenX = closestWrapX;
+        screenY = closestWrapY;
+      }
+
+      const distanceSquared =
+        ((screenX - pointerX) / pixelRatioX) ** 2 +
+        ((screenY - pointerY) / pixelRatioY) ** 2;
+      if (distanceSquared < nearestDistanceSquared) {
+        nearestIndex = index;
+        nearestDistanceSquared = distanceSquared;
+      }
+    }
+
+    const now = performance.now();
+    if (nearestIndex !== this.hoverCandidateIndex) {
+      this.hoverCandidateIndex = nearestIndex;
+      this.hoverCandidateStartedAt = now;
+    }
+
+    this.hoveredSatelliteIndex =
+      nearestIndex >= 0 && now - this.hoverCandidateStartedAt >= SATELLITE_HOVER_DELAY_MS
+        ? nearestIndex
+        : -1;
   }
 
   private visibleMercatorWrapOffsets(centerLongitude: number): number[] {

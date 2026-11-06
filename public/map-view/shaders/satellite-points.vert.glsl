@@ -18,15 +18,29 @@ uniform float u_wrapOffset;
 uniform float u_progress;
 uniform float u_selectedPointSize;
 uniform float u_unselectedPointSize;
+uniform int u_hoveredSatelliteIndex;
+uniform float u_hoverRingGap;
+uniform float u_hoverRingWidth;
 
 flat out float v_visible;
 flat out float v_isSearchResult;
+flat out float v_isHovered;
+flat out float v_pointSize;
+flat out float v_renderedSize;
 out float v_relativeLongitude;
 
 const float PI = 3.1415926535897932384626433832795;
 
 void main() {
   v_isSearchResult = a_isSearchResult;
+  v_isHovered =
+    gl_VertexID == u_hoveredSatelliteIndex && a_isSearchResult > 0.5 ? 1.0 : 0.0;
+  v_pointSize = max(
+    mix(u_unselectedPointSize, u_selectedPointSize, a_isSearchResult),
+    1.0
+  );
+  v_renderedSize = v_pointSize +
+    2.0 * (u_hoverRingGap + 1.5 * u_hoverRingWidth) * v_isHovered;
 
   if (u_isGlobe == 1) {
     vec3 worldPosition = mix(a_globeStart, a_globeEnd, u_progress);
@@ -51,8 +65,5 @@ void main() {
     );
   }
 
-  gl_PointSize = max(
-    mix(u_unselectedPointSize, u_selectedPointSize, a_isSearchResult),
-    1.0
-  );
+  gl_PointSize = v_renderedSize;
 }
