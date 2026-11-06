@@ -53,6 +53,10 @@ const SATELLITE_HOVER_DELAY_MS = 30;
 const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 3;
 const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3;
 const SELECTED_ORBIT_REVEAL_DURATION_MS = 400;
+const SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS = 2400;
+const SELECTED_ORBIT_HIGHLIGHT_PAUSE_MS = 1200;
+const SELECTED_ORBIT_HIGHLIGHT_FADE_MS = 400;
+const SELECTED_ORBIT_HIGHLIGHT_HIDDEN_BEFORE_END_MS = 100;
 const ORBIT_SEGMENT_VERTEX_STRIDE = 13;
 const ORBIT_QUAD_CORNERS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
@@ -827,8 +831,7 @@ export class MapRenderer {
     if (
       this.targetZoom !== null ||
       (this.satelliteCount > 0 && this.meshes && this.satelliteProgram) ||
-      (this.selectedOrbit !== undefined &&
-        time - this.selectedOrbitRevealStartedAt < SELECTED_ORBIT_REVEAL_DURATION_MS)
+      this.selectedOrbit !== undefined
     ) {
       this.scheduleFrame();
     }
@@ -1137,6 +1140,33 @@ export class MapRenderer {
       ),
     );
     this.setUniform1f(program, 'u_segmentProgressStep', orbit.progressStep);
+    const orbitElapsedTime = Math.max(0, time - this.selectedOrbitRevealStartedAt);
+    const highlightCycleTime =
+      orbitElapsedTime %
+      (SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS + SELECTED_ORBIT_HIGHLIGHT_PAUSE_MS);
+    const highlightFadeOutStart =
+      SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS -
+      SELECTED_ORBIT_HIGHLIGHT_FADE_MS -
+      SELECTED_ORBIT_HIGHLIGHT_HIDDEN_BEFORE_END_MS;
+    const fadeOutProgress = clamp(
+      (highlightCycleTime - highlightFadeOutStart) / SELECTED_ORBIT_HIGHLIGHT_FADE_MS,
+      0,
+      1,
+    );
+    const easedFadeOut = fadeOutProgress * fadeOutProgress * (3 - 2 * fadeOutProgress);
+    const highlightOpacity =
+      highlightCycleTime < highlightFadeOutStart
+        ? 1
+        : highlightCycleTime < SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS -
+            SELECTED_ORBIT_HIGHLIGHT_HIDDEN_BEFORE_END_MS
+          ? 1 - easedFadeOut
+          : 0;
+    this.setUniform1f(
+      program,
+      'u_orbitPhase',
+      Math.min(highlightCycleTime / SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS, 1),
+    );
+    this.setUniform1f(program, 'u_highlightOpacity', highlightOpacity);
     this.setUniform1f(
       program,
       'u_lineWidth',

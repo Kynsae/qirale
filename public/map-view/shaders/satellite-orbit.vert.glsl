@@ -25,6 +25,7 @@ uniform float u_segmentProgressStep;
 out float v_visible;
 out float v_relativeLongitude;
 out float v_side;
+out float v_pathProgress;
 
 const float PI = 3.1415926535897932384626433832795;
 
@@ -97,4 +98,9 @@ void main() {
     visibleEndpoint
   );
   v_side = a_side;
+  v_pathProgress = mix(
+    segmentStartProgress,
+    segmentStartProgress + visibleEndFraction * u_segmentProgressStep,
+    visibleEndpoint
+  );
 }
