@@ -217,3 +217,38 @@
         min-height: 0;
     }
 }
+
+.sort-item {
+    display: flex;
+    justify-content: space-between;
+    
+    padding: var(--space-sm);
+    border: 1px solid var(--surface-200);
+    color: var(--surface-500);
+
+    cursor: pointer;
+
+    &:hover {
+        color: var(--surface-800);
+        border-color: var(--surface-300);
+    }
+
+    &--active {
+        color: var(--surface-800);
+        background-color: var(--surface-200);
+    }
+
+    &__arrow-top,
+    &__arrow-bottom {
+        opacity: 0.35;
+        transition: opacity 0.15s ease;
+    }
+
+    &__arrow-bottom {
+        transform: rotate(180deg);
+    }
+
+    &__arrow--active {
+        opacity: 1;
+    }
+}

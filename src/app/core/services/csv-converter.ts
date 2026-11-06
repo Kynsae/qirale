@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import type { Satellite } from '../models/satellite';
 import { classifyOrbitalRegime } from '../orbit/orbital-regime';
+import { classifySatelliteNetwork } from '../network/satellite-network';
 
 const SATELLITE_COLUMNS = [
   'ID',
@@ -68,10 +69,12 @@ export class CSVConverter {
         throw new Error(`Satellite CSV row ${csvRowNumber} has no object type.`);
       }
 
+      const name = get('NAME');
       const satellite = {
         id: get('ID'),
         type,
-        name: get('NAME'),
+        name,
+        network: classifySatelliteNetwork(name),
         countryCode: get('COUNTRY_CODE'),
         launchDate: get('LAUNCH_DATE'),
         launchSite: get('LAUNCH_SITE'),

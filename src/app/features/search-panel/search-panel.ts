@@ -21,6 +21,16 @@ type FilterGroupPreference = FilterPreference & {
   childs: FilterPreference[];
 };
 
+type SortOption = {
+  label: string;
+};
+
+type SortOrientation = 'ASC' | 'DESC';
+
+type ActiveSort = SortOption & {
+  orientation: SortOrientation;
+};
+
 @Component({
   imports: [
     SVGViewer,
@@ -71,13 +81,19 @@ export class SearchPanel {
         label: regime,
         checked: false,
       })),
-    },
-    {
-      label: "launch date",
-      checked: false,
-      childs: []
     }
   ];
+
+  protected readonly SORT: SortOption[] = [
+    {
+      label: "name"
+    },
+    {
+      label: "launch date"
+    },
+  ];
+
+  protected readonly activeSort = signal<ActiveSort | null>(null);
 
   /** SIGNALS */
   protected readonly isOpen = signal<boolean>(false);
@@ -90,6 +106,22 @@ export class SearchPanel {
         : Number(filter.checked)),
       0,
     );
+  }
+
+  protected setSort(sort: SortOption): void {
+    const activeSort = this.activeSort();
+
+    if (activeSort?.label !== sort.label) {
+      this.activeSort.set({ ...sort, orientation: "ASC" });
+      return;
+    }
+
+    if (activeSort.orientation === "ASC") {
+      this.activeSort.set({ ...sort, orientation: "DESC" });
+      return;
+    }
+
+    this.activeSort.set(null);
   }
 
   protected openPanel(): void {

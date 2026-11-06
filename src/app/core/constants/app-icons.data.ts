@@ -6,6 +6,11 @@
 import { SVGPath } from "../models/svg-path.model";
 
 export const APP_ICONS = {
+	arrow_top: [
+		{
+			d: "m18 11-6-6-6 6m6-6v14"
+		}
+	],
 	chevron_bottom: [
 		{
 			d: "m6 9 6 6 6-6"
