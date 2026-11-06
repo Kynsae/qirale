@@ -11,6 +11,8 @@ export interface MapShaderSources {
   atmosphereFragment: string;
   satelliteVertex: string;
   satelliteFragment: string;
+  orbitVertex: string;
+  orbitFragment: string;
 }
 
 export interface MapAssets {

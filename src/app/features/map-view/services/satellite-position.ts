@@ -2,19 +2,27 @@ import { Injectable, OnDestroy, signal } from '@angular/core';
 import type { Satellite } from '../../../core/models/satellite';
 import { packSatelliteOrbitCatalog } from '../engine/orbit/satellite-orbit-data';
 import type {
+  SatelliteOrbit,
   SatellitePositionSnapshot,
   SatellitePropagationRequest,
   SatellitePropagationResponse,
 } from '../models/satellite-position';
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class SatellitePositionService implements OnDestroy {
   readonly positions = signal<SatellitePositionSnapshot | null>(null);
+  private readonly selectedSatelliteState = signal<Satellite | null>(null);
+  readonly selectedSatellite = this.selectedSatelliteState.asReadonly();
+  private readonly selectedSatelliteCatalogIndexState = signal<number | null>(null);
+  readonly selectedSatelliteCatalogIndex = this.selectedSatelliteCatalogIndexState.asReadonly();
+  private readonly selectedOrbitState = signal<SatelliteOrbit | null>(null);
+  readonly selectedOrbit = this.selectedOrbitState.asReadonly();
 
   private readonly worker?: Worker;
   private catalog?: readonly Satellite[];
   private catalogRevision = 0;
   private selectionRevision = 0;
+  private orbitRequestId = 0;
   private catalogReady = false;
   private selection: readonly Satellite[] = [];
   private readonly selectionIds = new Set<string>();
@@ -52,7 +60,11 @@ export class SatellitePositionService implements OnDestroy {
     this.catalog = satellites;
     this.catalogRevision += 1;
     this.catalogReady = false;
+    this.orbitRequestId += 1;
     this.positions.set(null);
+    this.selectedSatelliteState.set(null);
+    this.selectedSatelliteCatalogIndexState.set(null);
+    this.selectedOrbitState.set(null);
     this.indexById.clear();
     satellites.forEach((satellite, index) => this.indexById.set(satellite.id, index));
 
@@ -76,8 +88,52 @@ export class SatellitePositionService implements OnDestroy {
     this.selection = satellites;
     this.selectionIds.clear();
     satellites.forEach((satellite) => this.selectionIds.add(satellite.id));
+    const activeCatalogIndex = this.selectedSatelliteCatalogIndexState();
+    const activeSatellite =
+      activeCatalogIndex === null ? undefined : this.catalog?.[activeCatalogIndex];
+    if (
+      activeCatalogIndex !== null &&
+      (!activeSatellite || !this.selectionIds.has(activeSatellite.id))
+    ) {
+      this.clearSelectedSatellite();
+    }
     this.selectionRevision += 1;
     this.sendSelection();
+  }
+
+  selectSatellite(catalogIndex: number): Satellite | null {
+    const satellite = this.catalog?.[catalogIndex];
+    if (!satellite || !this.selectionIds.has(satellite.id)) return null;
+    if (this.selectedSatelliteCatalogIndexState() === catalogIndex) return satellite;
+
+    this.selectedSatelliteState.set(satellite);
+    this.selectedSatelliteCatalogIndexState.set(catalogIndex);
+    this.selectedOrbitState.set(null);
+    const requestId = ++this.orbitRequestId;
+    if (this.worker && this.catalogReady) {
+      const request: SatellitePropagationRequest = {
+        type: 'orbit',
+        catalogRevision: this.catalogRevision,
+        requestId,
+        catalogIndex,
+      };
+      this.worker.postMessage(request);
+    }
+    return satellite;
+  }
+
+  clearSelectedSatellite(): void {
+    const requestId = ++this.orbitRequestId;
+    this.selectedSatelliteState.set(null);
+    this.selectedSatelliteCatalogIndexState.set(null);
+    this.selectedOrbitState.set(null);
+    if (this.worker) {
+      this.worker.postMessage({
+        type: 'clearOrbit',
+        catalogRevision: this.catalogRevision,
+        requestId,
+      });
+    }
   }
 
   ngOnDestroy(): void {
@@ -95,6 +151,13 @@ export class SatellitePositionService implements OnDestroy {
 
     if (response.type === 'error') {
       console.error('Could not initialize satellite positions.', response.message);
+      return;
+    }
+
+    if (response.type === 'orbit') {
+      if (response.requestId === this.orbitRequestId) {
+        this.selectedOrbitState.set(response.orbit);
+      }
       return;
     }
 

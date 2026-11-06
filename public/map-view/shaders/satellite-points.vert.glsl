@@ -6,7 +6,9 @@ layout(location = 0) in vec3 a_globeStart;
 layout(location = 1) in vec2 a_mapStart;
 layout(location = 2) in vec3 a_globeEnd;
 layout(location = 3) in vec2 a_mapEnd;
-layout(location = 4) in float a_isSearchResult;
+layout(location = 4) in float a_isSelected;
+layout(location = 5) in float a_opacity;
+layout(location = 6) in float a_pointSize;
 
 uniform int u_isGlobe;
 uniform mat3 u_rotation;
@@ -16,29 +18,24 @@ uniform vec2 u_center;
 uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
 uniform float u_progress;
-uniform float u_selectedPointSize;
-uniform float u_unselectedPointSize;
+uniform float u_pixelRatio;
 uniform int u_hoveredSatelliteIndex;
 uniform float u_hoverRingGap;
 uniform float u_hoverRingWidth;
 
 flat out float v_visible;
-flat out float v_isSearchResult;
 flat out float v_isHovered;
 flat out float v_pointSize;
 flat out float v_renderedSize;
+flat out float v_opacity;
 out float v_relativeLongitude;
 
 const float PI = 3.1415926535897932384626433832795;
 
 void main() {
-  v_isSearchResult = a_isSearchResult;
-  v_isHovered =
-    gl_VertexID == u_hoveredSatelliteIndex && a_isSearchResult > 0.5 ? 1.0 : 0.0;
-  v_pointSize = max(
-    mix(u_unselectedPointSize, u_selectedPointSize, a_isSearchResult),
-    1.0
-  );
+  v_opacity = a_opacity;
+  v_isHovered = gl_VertexID == u_hoveredSatelliteIndex && a_isSelected > 0.5 ? 1.0 : 0.0;
+  v_pointSize = max(a_pointSize * u_pixelRatio, 1.0);
   v_renderedSize = v_pointSize +
     2.0 * (u_hoverRingGap + 1.5 * u_hoverRingWidth) * v_isHovered;
 

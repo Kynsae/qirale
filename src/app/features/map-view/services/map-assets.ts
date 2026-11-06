@@ -24,6 +24,8 @@ export class MapAssetsService {
       atmosphereFragment,
       satelliteVertex,
       satelliteFragment,
+      orbitVertex,
+      orbitFragment,
     ] = await Promise.all([
       this.buildLandMeshesInWorker(dataUrl),
       loadShaderSource('mercator-land.vert.glsl'),
@@ -36,6 +38,8 @@ export class MapAssetsService {
       loadShaderSource('atmosphere.frag.glsl'),
       loadShaderSource('satellite-points.vert.glsl'),
       loadShaderSource('satellite-points.frag.glsl'),
+      loadShaderSource('satellite-orbit.vert.glsl'),
+      loadShaderSource('satellite-orbit.frag.glsl'),
     ]);
 
     return {
@@ -51,6 +55,8 @@ export class MapAssetsService {
         atmosphereFragment,
         satelliteVertex,
         satelliteFragment,
+        orbitVertex,
+        orbitFragment,
       },
     };
   }

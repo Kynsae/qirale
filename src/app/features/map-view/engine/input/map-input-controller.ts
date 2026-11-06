@@ -1,12 +1,16 @@
 const INERTIA_DECAY_TIME_MS = 300;
 const MIN_INERTIA_SPEED = 0.015;
 const MAX_INERTIA_SPEED = 2.5;
+const CLICK_DRAG_THRESHOLD_CSS_PIXELS = 4;
 
 /** Owns pointer, wheel, and inertial input for the map canvas. */
 export class MapInputController {
   private dragPointerId: number | null = null;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private pointerDownX = 0;
+  private pointerDownY = 0;
+  private pointerMoved = false;
   private lastPointerTime = 0;
   private pointerVelocityX = 0;
   private pointerVelocityY = 0;
@@ -22,6 +26,9 @@ export class MapInputController {
     this.dragPointerId = event.pointerId;
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
+    this.pointerDownX = event.clientX;
+    this.pointerDownY = event.clientY;
+    this.pointerMoved = false;
     this.lastPointerTime = event.timeStamp;
     this.pointerVelocityX = 0;
     this.pointerVelocityY = 0;
@@ -32,6 +39,12 @@ export class MapInputController {
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (event.pointerId === this.dragPointerId) {
+      if (
+        Math.hypot(event.clientX - this.pointerDownX, event.clientY - this.pointerDownY) >=
+        CLICK_DRAG_THRESHOLD_CSS_PIXELS
+      ) {
+        this.pointerMoved = true;
+      }
       const deltaX = event.clientX - this.lastPointerX;
       const deltaY = event.clientY - this.lastPointerY;
       const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
@@ -50,8 +63,14 @@ export class MapInputController {
   private readonly onPointerLeave = (): void => this.onPointerHoverEnd();
 
   private readonly onPointerEnd = (event: PointerEvent): void => {
+    const wasActivePointer = event.pointerId === this.dragPointerId;
+    if (!wasActivePointer) return;
+
+    const wasClick = wasActivePointer && event.type === 'pointerup' && !this.pointerMoved;
     this.dragPointerId = null;
     this.canvas.classList.remove('is-dragging');
+
+    if (wasClick) this.onClick(event.clientX, event.clientY);
 
     // Ignore releases after the pointer has been idle for more than 200ms.
     if (event.timeStamp - this.lastPointerTime > 200) return;
@@ -77,6 +96,7 @@ export class MapInputController {
     private readonly onZoom: (factor: number, clientX?: number, clientY?: number) => void,
     private readonly onPointerHover: (clientX: number, clientY: number) => void,
     private readonly onPointerHoverEnd: () => void,
+    private readonly onClick: (clientX: number, clientY: number) => void,
   ) {
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointermove', this.onPointerMove);

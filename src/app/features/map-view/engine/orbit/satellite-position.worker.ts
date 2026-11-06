@@ -5,19 +5,30 @@ import {
   GeodeticPositionCalculator,
   GmstCalculator,
   createSingleThreadRuntime,
+  constants,
+  eciToEcf,
+  eciToGeodetic,
+  gstime,
+  propagate,
   type SatRec,
 } from 'satellite.js';
 import { buildSatelliteRecords } from './satellite-records';
 import { packSatellitePositions } from './satellite-position-geometry';
+import { mercatorY } from '../geometry/projection';
 import type {
   SatellitePositionSnapshot,
   SatellitePropagationRequest,
   SatellitePropagationResponse,
 } from '../../models/satellite-position';
-import { SATELLITE_POSITION_STRIDE } from '../../models/satellite-position';
+import {
+  SATELLITE_ORBIT_POSITION_STRIDE,
+  SATELLITE_POSITION_STRIDE,
+} from '../../models/satellite-position';
 
 const SAMPLE_DURATION_MS = 1000;
 const SELECTION_DEBOUNCE_MS = 80;
+const ORBIT_SAMPLE_COUNT = 361;
+const TWO_PI = 2 * Math.PI;
 
 interface SatelliteWorkerScope {
   onmessage: ((event: MessageEvent<SatellitePropagationRequest>) => void) | null;
@@ -30,6 +41,8 @@ let satelliteRecords: (SatRec | null)[] = [];
 let searchResultIndices: ReadonlySet<number> = new Set();
 let catalogRecords: SatRec[] = [];
 let catalogRecordIndices: number[] = [];
+let activeOrbitCatalogIndex: number | null = null;
+let activeOrbitRequestId = 0;
 let selectedRevision = 0;
 let catalogReady = false;
 let pendingSelectionTimer: number | undefined;
@@ -49,6 +62,20 @@ workerScope.onmessage = ({ data }): void => {
   }
 
   if (data.catalogRevision !== activeCatalogRevision) return;
+  if (data.type === 'orbit') {
+    activeOrbitCatalogIndex = data.catalogIndex;
+    activeOrbitRequestId = data.requestId;
+    publishOrbit(data.catalogIndex, data.requestId);
+    return;
+  }
+  if (data.type === 'clearOrbit') {
+    if (data.requestId >= activeOrbitRequestId) {
+      activeOrbitCatalogIndex = null;
+      activeOrbitRequestId = data.requestId;
+    }
+    return;
+  }
+
   searchResultIndices = new Set(data.indices);
   selectedRevision = data.revision;
   if (catalogReady) {
@@ -98,6 +125,7 @@ async function initializeCatalog(
 
     const raw = propagator.getRawOutput();
     const searchResultMask = new Uint8Array(catalogRecords.length);
+    const packedCatalogIndices = new Uint32Array(catalogRecords.length);
     const positions = packSatellitePositions(
       raw.ecfPosition,
       raw.geodeticPosition,
@@ -106,17 +134,21 @@ async function initializeCatalog(
       catalogRecordIndices,
       searchResultIndices,
       searchResultMask,
+      packedCatalogIndices,
     );
+    const validPositionCount = positions.length / SATELLITE_POSITION_STRIDE;
     postSnapshot({
       revision: selectedRevision,
       sampleTime,
       sampleDurationMs: SAMPLE_DURATION_MS,
       positions,
-      searchResultMask: searchResultMask.subarray(
-        0,
-        positions.length / SATELLITE_POSITION_STRIDE,
-      ),
+      searchResultMask: searchResultMask.subarray(0, validPositionCount),
+      catalogIndices: packedCatalogIndices.slice(0, validPositionCount),
     });
+    // Keep the Earth-fixed orbit path aligned with the live satellite snapshot.
+    if (activeOrbitCatalogIndex !== null) {
+      publishOrbit(activeOrbitCatalogIndex, activeOrbitRequestId);
+    }
   };
 
   disposeRuntime = (): void => {
@@ -139,7 +171,68 @@ function postEmptySnapshot(): void {
     sampleDurationMs: SAMPLE_DURATION_MS,
     positions: new Float32Array(0),
     searchResultMask: new Uint8Array(0),
+    catalogIndices: new Uint32Array(0),
   });
+}
+
+function publishOrbit(catalogIndex: number, requestId: number): void {
+  const record = satelliteRecords[catalogIndex];
+  if (!record || !Number.isFinite(record.no) || record.no <= 0) return;
+
+  const sampleTime = Date.now();
+  const referenceGmst = gstime(new Date(sampleTime));
+  const periodMs = (TWO_PI / record.no) * 60_000;
+  const positions = new Float32Array(ORBIT_SAMPLE_COUNT * SATELLITE_ORBIT_POSITION_STRIDE);
+  let sampleCount = 0;
+  let previousLongitude: number | null = null;
+
+  for (let sample = 0; sample < ORBIT_SAMPLE_COUNT; sample += 1) {
+    const date = new Date(sampleTime + (periodMs * sample) / (ORBIT_SAMPLE_COUNT - 1));
+    const propagated = propagate(record, date, { communityDecayCheckEnabled: true });
+    if (!propagated?.position) break;
+
+    const ecf = eciToEcf(propagated.position, referenceGmst);
+    const geodetic = eciToGeodetic(propagated.position, referenceGmst);
+    let longitude = geodetic.longitude;
+    if (previousLongitude !== null) {
+      while (longitude - previousLongitude > Math.PI) longitude -= TWO_PI;
+      while (longitude - previousLongitude < -Math.PI) longitude += TWO_PI;
+    }
+    const offset = sampleCount * SATELLITE_ORBIT_POSITION_STRIDE;
+    const globeX = ecf.y / constants.earthRadius;
+    const globeY = ecf.z / constants.earthRadius;
+    const globeZ = ecf.x / constants.earthRadius;
+    const mapY = mercatorY((geodetic.latitude * 180) / Math.PI);
+    if (
+      !Number.isFinite(globeX) ||
+      !Number.isFinite(globeY) ||
+      !Number.isFinite(globeZ) ||
+      !Number.isFinite(longitude) ||
+      !Number.isFinite(mapY)
+    ) {
+      break;
+    }
+
+    positions[offset] = globeX;
+    positions[offset + 1] = globeY;
+    positions[offset + 2] = globeZ;
+    positions[offset + 3] = longitude;
+    positions[offset + 4] = mapY;
+    previousLongitude = longitude;
+    sampleCount += 1;
+  }
+
+  if (sampleCount < 2) return;
+  const orbitPositions = positions.slice(0, sampleCount * SATELLITE_ORBIT_POSITION_STRIDE);
+  workerScope.postMessage(
+    {
+      type: 'orbit',
+      catalogRevision: activeCatalogRevision,
+      requestId,
+      orbit: { catalogIndex, positions: orbitPositions },
+    },
+    [orbitPositions.buffer],
+  );
 }
 
 function rebuildCatalogRecords(): void {
@@ -157,6 +250,7 @@ function rebuildCatalogRecords(): void {
 function postSnapshot(snapshot: SatellitePositionSnapshot): void {
   const transfer: Transferable[] = [snapshot.positions.buffer];
   if (snapshot.searchResultMask) transfer.push(snapshot.searchResultMask.buffer);
+  if (snapshot.catalogIndices) transfer.push(snapshot.catalogIndices.buffer);
   workerScope.postMessage(
     { type: 'positions', catalogRevision: activeCatalogRevision, snapshot },
     transfer,
@@ -184,6 +278,8 @@ function stopRuntime(): void {
   satelliteRecords = [];
   catalogRecords = [];
   catalogRecordIndices = [];
+  activeOrbitCatalogIndex = null;
+  activeOrbitRequestId = 0;
   searchResultIndices = new Set();
   disposeRuntime?.();
   disposeRuntime = undefined;

@@ -15,7 +15,6 @@ import { SatellitesManager } from '../../core/services/satellites-manager';
 import { SatellitePositionService } from './services/satellite-position';
 
 @Component({
-  providers: [SatellitePositionService],
   selector: 'app-map-view',
   styleUrl: './map-view.scss',
   templateUrl: './map-view.html',
@@ -38,14 +37,39 @@ export class MapView implements AfterViewInit, OnDestroy {
       const positions = this.satellitePositions.positions();
       this.renderer?.setSatellitePositions(positions);
     });
+    effect(() => {
+      const selectedOrbit = this.satellitePositions.selectedOrbit();
+      this.renderer?.setSelectedOrbit(selectedOrbit);
+    });
+    effect(() => {
+      const activeCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+      this.renderer?.setActiveSatelliteCatalogIndex(activeCatalogIndex);
+    });
   }
 
   ngAfterViewInit(): void {
     try {
-      this.renderer = new MapRenderer(this.mapCanvas().nativeElement, (message) => {
-        this.status.set(message);
-      });
+      this.renderer = new MapRenderer(
+        this.mapCanvas().nativeElement,
+        (message) => {
+          this.status.set(message);
+        },
+        (catalogIndex) => {
+          if (catalogIndex === null) {
+            this.satellitePositions.clearSelectedSatellite();
+            return;
+          }
+
+          const satellite = this.satellitesManager.satellites()[catalogIndex];
+          this.satellitePositions.selectSatellite(catalogIndex);
+          if (satellite) console.log('Satellite clicked:', satellite);
+        },
+      );
       this.renderer.setSatellitePositions(this.satellitePositions.positions());
+      this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
+      this.renderer.setActiveSatelliteCatalogIndex(
+        this.satellitePositions.selectedSatelliteCatalogIndex(),
+      );
       void this.mapAssets
         .load()
         .then((assets) => {

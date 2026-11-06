@@ -6,13 +6,34 @@ export interface SatellitePositionSnapshot {
   positions: Float32Array;
   /** Search-result flags aligned with the packed positions after invalid samples are omitted. */
   searchResultMask?: Uint8Array;
+  /** Catalog row indexes aligned with the packed positions after invalid samples are omitted. */
+  catalogIndices?: Uint32Array;
 }
+
+export interface SatelliteOrbit {
+  catalogIndex: number;
+  /** Interleaved globe xyz and Mercator xy coordinates for each orbit sample. */
+  positions: Float32Array;
+}
+
+export const SATELLITE_ORBIT_POSITION_STRIDE = 5;
 
 export type SatellitePropagationRequest =
   | {
       type: 'initialize';
       catalogRevision: number;
       orbitalElements: Float64Array;
+    }
+  | {
+      type: 'orbit';
+      catalogRevision: number;
+      requestId: number;
+      catalogIndex: number;
+    }
+  | {
+      type: 'clearOrbit';
+      catalogRevision: number;
+      requestId: number;
     }
   | {
       type: 'select';
@@ -27,6 +48,12 @@ export type SatellitePropagationResponse =
       type: 'positions';
       catalogRevision: number;
       snapshot: SatellitePositionSnapshot;
+    }
+  | {
+      type: 'orbit';
+      catalogRevision: number;
+      requestId: number;
+      orbit: SatelliteOrbit;
     }
   | { type: 'error'; catalogRevision: number; message: string };
 

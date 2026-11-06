@@ -13,6 +13,7 @@ export function packSatellitePositions(
   catalogIndices?: readonly number[],
   searchResultIndices: ReadonlySet<number> = new Set(),
   searchResultMask?: Uint8Array,
+  packedCatalogIndices?: Uint32Array,
 ): Float32Array {
   const packed = new Float32Array(satelliteCount * SATELLITE_POSITION_STRIDE);
   let packedLength = 0;
@@ -68,8 +69,15 @@ export function packSatellitePositions(
     packed[packedLength + 9] = mapEndY;
     if (searchResultMask) {
       const catalogIndex = catalogIndices?.[satellite] ?? satellite;
-      searchResultMask[packedLength / SATELLITE_POSITION_STRIDE] =
-        searchResultIndices.has(catalogIndex) ? 1 : 0;
+      searchResultMask[packedLength / SATELLITE_POSITION_STRIDE] = searchResultIndices.has(
+        catalogIndex,
+      )
+        ? 1
+        : 0;
+    }
+    if (packedCatalogIndices) {
+      packedCatalogIndices[packedLength / SATELLITE_POSITION_STRIDE] =
+        catalogIndices?.[satellite] ?? satellite;
     }
     packedLength += SATELLITE_POSITION_STRIDE;
   }
