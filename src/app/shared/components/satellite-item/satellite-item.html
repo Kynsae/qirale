@@ -1,5 +1,5 @@
 <div class="container">
-    <p class="container__name">{{ satellite().satName }}</p>
+    <p class="container__name">{{ satellite().name }}</p>
 
     <div class="container__property">
         <p class="container__property-label">NETWORK</p>
@@ -8,6 +8,6 @@
 
     <div class="container__property">
         <p class="container__property-label">TYPE</p>
-        <p class="container__property-value">{{ objectTypeLabel(satellite().objectType) }}</p>
+        <p class="container__property-value">{{ objectTypeLabel(satellite().type) }}</p>
     </div>
 </div>

@@ -25,9 +25,9 @@ OBJECT_TYPE_CODES = {
 # Duplicate tags in the requested list are included once, preserving their
 # first occurrence and order.
 OUTPUT_FIELDS = (
-    "OBJECT_ID",
-    "OBJECT_TYPE",
-    "SATNAME",
+    "ID",
+    "TYPE",
+    "NAME",
     "COUNTRY_CODE",
     "LAUNCH_DATE",
     "LAUNCH_SITE",
@@ -74,6 +74,11 @@ def first_value(*values: str | None) -> str:
     return ""
 
 
+def launch_date_value(*values: str | None) -> str:
+    """Return the launch date without separators (YYYYMMDD)."""
+    return first_value(*values).replace("-", "")
+
+
 def object_type_code(*values: str | None) -> str:
     object_type = first_value(*values).upper()
     return OBJECT_TYPE_CODES.get(object_type, OBJECT_TYPE_CODES["UNKNOWN"])
@@ -94,24 +99,21 @@ def epoch_timestamp(value: str | None) -> str:
     unix_epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
     delta = epoch - unix_epoch
     total_microseconds = (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
-    rounded_milliseconds = (abs(total_microseconds) + 500) // 1_000
+    rounded_seconds = (abs(total_microseconds) + 500_000) // 1_000_000
     if total_microseconds < 0:
-        rounded_milliseconds = -rounded_milliseconds
+        rounded_seconds = -rounded_seconds
 
-    sign = "-" if rounded_milliseconds < 0 else ""
-    seconds, milliseconds = divmod(abs(rounded_milliseconds), 1_000)
-    fraction = f".{milliseconds:03d}".rstrip("0") if milliseconds else ""
-    return f"{sign}{seconds}{fraction}"
+    return str(rounded_seconds)
 
 
 def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
     """Map differing GP/SATCAT column names into the requested output schema."""
     return {
-        "OBJECT_ID": first_value(gp.get("OBJECT_ID"), satcat.get("OBJECT_ID"), satcat.get("INTLDES")),
-        "OBJECT_TYPE": object_type_code(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
-        "SATNAME": first_value(satcat.get("SATNAME"), gp.get("OBJECT_NAME")),
+        "ID": first_value(gp.get("OBJECT_ID"), satcat.get("OBJECT_ID"), satcat.get("INTLDES")),
+        "TYPE": object_type_code(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
+        "NAME": first_value(satcat.get("SATNAME"), gp.get("OBJECT_NAME")),
         "COUNTRY_CODE": first_value(gp.get("COUNTRY_CODE"), satcat.get("COUNTRY")),
-        "LAUNCH_DATE": first_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH")),
+        "LAUNCH_DATE": launch_date_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH")),
         "LAUNCH_SITE": first_value(gp.get("SITE"), satcat.get("SITE")),
         "PERIOD": first_value(gp.get("PERIOD"), satcat.get("PERIOD")),
         "INCLINATION": first_value(gp.get("INCLINATION"), satcat.get("INCLINATION")),

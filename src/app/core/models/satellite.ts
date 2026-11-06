@@ -1,10 +1,9 @@
 import type { OrbitalRegime } from '../constants/orbital-regimes.data';
 
 export interface Satellite {
-  objectId: string;
-  orbitalRegime: OrbitalRegime;
-  objectType: number;
-  satName: string;
+  id: string;
+  type: number;
+  name: string;
   countryCode: string;
   launchDate: string;
   launchSite: string;
@@ -25,4 +24,5 @@ export interface Satellite {
   semimajorAxis: number | null;
   apoapsis: number | null;
   periapsis: number | null;
+  orbitalRegime: OrbitalRegime;
 }

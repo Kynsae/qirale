@@ -101,7 +101,7 @@ export class SearchPanel {
   }
   
   protected trackSatellite(satellite: Satellite): string {
-    return satellite.objectId;
+    return satellite.id;
   }
 
   /** 

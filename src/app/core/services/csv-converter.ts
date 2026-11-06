@@ -3,9 +3,9 @@ import type { Satellite } from '../models/satellite';
 import { classifyOrbitalRegime } from '../orbit/orbital-regime';
 
 const SATELLITE_COLUMNS = [
-  'OBJECT_ID',
-  'OBJECT_TYPE',
-  'SATNAME',
+  'ID',
+  'TYPE',
+  'NAME',
   'COUNTRY_CODE',
   'LAUNCH_DATE',
   'LAUNCH_SITE',
@@ -63,15 +63,15 @@ export class CSVConverter {
         }
         return parsed;
       };
-      const objectType = number('OBJECT_TYPE');
-      if (objectType === null) {
+      const type = number('TYPE');
+      if (type === null) {
         throw new Error(`Satellite CSV row ${csvRowNumber} has no object type.`);
       }
 
       const satellite = {
-        objectId: get('OBJECT_ID'),
-        objectType,
-        satName: get('SATNAME'),
+        id: get('ID'),
+        type,
+        name: get('NAME'),
         countryCode: get('COUNTRY_CODE'),
         launchDate: get('LAUNCH_DATE'),
         launchSite: get('LAUNCH_SITE'),
