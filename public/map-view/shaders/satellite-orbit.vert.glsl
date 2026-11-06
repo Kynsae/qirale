@@ -8,6 +8,7 @@ layout(location = 2) in vec3 a_endGlobe;
 layout(location = 3) in vec2 a_endMap;
 layout(location = 4) in float a_endpoint;
 layout(location = 5) in float a_side;
+layout(location = 6) in float a_pathProgress;
 
 uniform int u_isGlobe;
 uniform mat3 u_rotation;
@@ -18,6 +19,8 @@ uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
 uniform vec2 u_viewportSize;
 uniform float u_lineWidth;
+uniform float u_revealProgress;
+uniform float u_segmentProgressStep;
 
 out float v_visible;
 out float v_relativeLongitude;
@@ -68,8 +71,16 @@ void main() {
   }
 
   float endpoint = clamp(a_endpoint, 0.0, 1.0);
-  vec4 clipPosition = mix(startClip, endClip, endpoint);
-  vec2 directionPixels = (endClip.xy - startClip.xy) * u_viewportSize * 0.5;
+  float segmentStartProgress = a_pathProgress - endpoint * u_segmentProgressStep;
+  float visibleEndFraction = clamp(
+    (u_revealProgress - segmentStartProgress) / u_segmentProgressStep,
+    0.0,
+    1.0
+  );
+  float visibleEndpoint = min(endpoint, visibleEndFraction);
+  vec4 visibleEndClip = mix(startClip, endClip, visibleEndFraction);
+  vec4 clipPosition = mix(startClip, visibleEndClip, visibleEndpoint);
+  vec2 directionPixels = (visibleEndClip.xy - startClip.xy) * u_viewportSize * 0.5;
   float directionLength = length(directionPixels);
   vec2 perpendicular = directionLength > 0.0001
     ? vec2(-directionPixels.y, directionPixels.x) / directionLength
@@ -77,7 +88,13 @@ void main() {
   clipPosition.xy += perpendicular * a_side * u_lineWidth / u_viewportSize;
 
   gl_Position = clipPosition;
-  v_visible = mix(startVisible, endVisible, endpoint);
-  v_relativeLongitude = mix(startRelativeLongitude, endRelativeLongitude, endpoint);
+  float visibleSegment = u_revealProgress > segmentStartProgress ? 1.0 : 0.0;
+  float visibleEndVisibility = mix(startVisible, endVisible, visibleEndFraction);
+  v_visible = mix(startVisible, visibleEndVisibility, visibleEndpoint) * visibleSegment;
+  v_relativeLongitude = mix(
+    startRelativeLongitude,
+    mix(startRelativeLongitude, endRelativeLongitude, visibleEndFraction),
+    visibleEndpoint
+  );
   v_side = a_side;
 }

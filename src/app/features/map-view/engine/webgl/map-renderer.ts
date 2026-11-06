@@ -52,7 +52,8 @@ const SATELLITE_HOVER_DELAY_MS = 30;
 
 const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 3;
 const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3;
-const ORBIT_SEGMENT_VERTEX_STRIDE = 12;
+const SELECTED_ORBIT_REVEAL_DURATION_MS = 400;
+const ORBIT_SEGMENT_VERTEX_STRIDE = 13;
 const ORBIT_QUAD_CORNERS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
   [0, 1],
@@ -108,6 +109,8 @@ interface OrbitMesh {
   buffer: WebGLBuffer;
   vertexArray: WebGLVertexArrayObject;
   vertexCount: number;
+  progressStep: number;
+  catalogIndex: number;
 }
 
 /** Native WebGL2 renderer for the local Natural Earth land polygons. */
@@ -141,6 +144,7 @@ export class MapRenderer {
   };
   private meshes?: MeshCollection;
   private selectedOrbit?: OrbitMesh;
+  private selectedOrbitRevealStartedAt = 0;
   private sceneWidth = 0;
   private sceneHeight = 0;
   private baseSceneDirty = true;
@@ -385,11 +389,14 @@ export class MapRenderer {
   }
 
   setSelectedOrbit(orbit: SatelliteOrbit | null): void {
+    const isSameSatellite =
+      orbit !== null && this.selectedOrbit?.catalogIndex === orbit.catalogIndex;
     if (this.selectedOrbit) {
       this.gl.deleteVertexArray(this.selectedOrbit.vertexArray);
       this.gl.deleteBuffer(this.selectedOrbit.buffer);
     }
     this.selectedOrbit = undefined;
+    if (!isSameSatellite) this.selectedOrbitRevealStartedAt = 0;
 
     if (
       orbit &&
@@ -424,6 +431,7 @@ export class MapRenderer {
         { name: 'a_endMap', size: 2, offset: 8 * Float32Array.BYTES_PER_ELEMENT },
         { name: 'a_endpoint', size: 1, offset: 10 * Float32Array.BYTES_PER_ELEMENT },
         { name: 'a_side', size: 1, offset: 11 * Float32Array.BYTES_PER_ELEMENT },
+        { name: 'a_pathProgress', size: 1, offset: 12 * Float32Array.BYTES_PER_ELEMENT },
       ];
       for (const { name, size, offset } of orbitAttributes) {
         const location = this.getAttributeLocation(program, name);
@@ -436,7 +444,10 @@ export class MapRenderer {
         buffer,
         vertexArray,
         vertexCount: segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE,
+        progressStep: 1 / (orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1),
+        catalogIndex: orbit.catalogIndex,
       };
+      if (!isSameSatellite) this.selectedOrbitRevealStartedAt = performance.now();
     }
 
     this.invalidateMarkers();
@@ -815,7 +826,9 @@ export class MapRenderer {
     this.draw(time);
     if (
       this.targetZoom !== null ||
-      (this.satelliteCount > 0 && this.meshes && this.satelliteProgram)
+      (this.satelliteCount > 0 && this.meshes && this.satelliteProgram) ||
+      (this.selectedOrbit !== undefined &&
+        time - this.selectedOrbitRevealStartedAt < SELECTED_ORBIT_REVEAL_DURATION_MS)
     ) {
       this.scheduleFrame();
     }
@@ -903,6 +916,7 @@ export class MapRenderer {
       mapScaleX,
       mapScaleY,
       mercatorWrapOffsets,
+      time,
     );
     this.drawSatelliteMarkers(
       isGlobe,
@@ -1098,6 +1112,7 @@ export class MapRenderer {
     mapScaleX: number,
     mapScaleY: number,
     wrapOffsets: number[],
+    time: number,
   ): void {
     const orbit = this.selectedOrbit;
     const program = this.orbitProgram;
@@ -1112,6 +1127,16 @@ export class MapRenderer {
     this.setUniform2f(program, 'u_center', centerLongitude, 0);
     this.setUniform1f(program, 'u_centerMercatorY', mercatorY(this.centerLatitude));
     this.setUniform2f(program, 'u_viewportSize', this.width, this.height);
+    this.setUniform1f(
+      program,
+      'u_revealProgress',
+      clamp(
+        (time - this.selectedOrbitRevealStartedAt) / SELECTED_ORBIT_REVEAL_DURATION_MS,
+        0,
+        1,
+      ),
+    );
+    this.setUniform1f(program, 'u_segmentProgressStep', orbit.progressStep);
     this.setUniform1f(
       program,
       'u_lineWidth',
@@ -1563,6 +1588,7 @@ export class MapRenderer {
 
 function createOrbitSegmentVertices(positions: Float32Array): Float32Array {
   const pointCount = positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
+  const segmentCount = pointCount - 1;
   const vertices = new Float32Array(
     (pointCount - 1) * ORBIT_QUAD_CORNERS.length * ORBIT_SEGMENT_VERTEX_STRIDE,
   );
@@ -1578,6 +1604,8 @@ function createOrbitSegmentVertices(positions: Float32Array): Float32Array {
       }
       vertices[vertexOffset + 10] = endpoint;
       vertices[vertexOffset + 11] = side;
+      vertices[vertexOffset + 12] =
+        (segment + (endpoint === 1 ? 1 : 0)) / segmentCount;
       vertexOffset += ORBIT_SEGMENT_VERTEX_STRIDE;
     }
   }
