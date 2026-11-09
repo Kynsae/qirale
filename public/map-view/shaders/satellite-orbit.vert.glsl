@@ -26,30 +26,23 @@ out float v_visible;
 out float v_relativeLongitude;
 out float v_side;
 out float v_pathProgress;
+out vec3 v_globeViewPosition;
 
 const float PI = 3.1415926535897932384626433832795;
-
-float globePointVisibility(vec3 viewPosition) {
-  float projectedRadiusSquared = dot(viewPosition.xy, viewPosition.xy);
-  bool outsideEarthSilhouette = projectedRadiusSquared > 1.0;
-  bool inFrontOfEarth =
-    viewPosition.z >= sqrt(max(0.0, 1.0 - projectedRadiusSquared)) - 0.0001;
-  return outsideEarthSilhouette || inFrontOfEarth ? 1.0 : 0.0;
-}
 
 void main() {
   vec4 startClip;
   vec4 endClip;
+  vec3 startView = vec3(0.0);
+  vec3 endView = vec3(0.0);
   float startVisible = 1.0;
   float endVisible = 1.0;
   float startRelativeLongitude = 0.0;
   float endRelativeLongitude = 0.0;
 
   if (u_isGlobe == 1) {
-    vec3 startView = u_rotation * a_startGlobe;
-    vec3 endView = u_rotation * a_endGlobe;
-    startVisible = globePointVisibility(startView);
-    endVisible = globePointVisibility(endView);
+    startView = u_rotation * a_startGlobe;
+    endView = u_rotation * a_endGlobe;
     startClip = vec4(startView.x * u_globeScale.x, startView.y * u_globeScale.y, 0.0, 1.0);
     endClip = vec4(endView.x * u_globeScale.x, endView.y * u_globeScale.y, 0.0, 1.0);
   } else {
@@ -91,10 +84,18 @@ void main() {
   gl_Position = clipPosition;
   float visibleSegment = u_revealProgress > segmentStartProgress ? 1.0 : 0.0;
   float visibleEndVisibility = mix(startVisible, endVisible, visibleEndFraction);
-  v_visible = mix(startVisible, visibleEndVisibility, visibleEndpoint) * visibleSegment;
+  float segmentVisibility = u_isGlobe == 1
+    ? 1.0
+    : mix(startVisible, visibleEndVisibility, visibleEndpoint);
+  v_visible = segmentVisibility * visibleSegment;
   v_relativeLongitude = mix(
     startRelativeLongitude,
     mix(startRelativeLongitude, endRelativeLongitude, visibleEndFraction),
+    visibleEndpoint
+  );
+  v_globeViewPosition = mix(
+    startView,
+    mix(startView, endView, visibleEndFraction),
     visibleEndpoint
   );
   v_side = a_side;

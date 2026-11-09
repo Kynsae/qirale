@@ -6,6 +6,7 @@ flat in float v_isHovered;
 flat in float v_pointSize;
 flat in float v_renderedSize;
 flat in float v_opacity;
+flat in float v_isActive;
 in float v_relativeLongitude;
 uniform float u_hoverRingGap;
 uniform float u_hoverRingWidth;
@@ -34,7 +35,8 @@ void main() {
     0.0,
     1.0
   );
-  vec3 color = mix(vec3(0.3), vec3(0.8), selectionFade);
+  vec3 color = v_isActive > 0.5 ? vec3(1.0) : mix(vec3(0.3), vec3(0.8), selectionFade);
   color = mix(color, vec3(1.0), ringAlpha);
-  outColor = vec4(color, max(pointAlpha, ringAlpha) * v_opacity);
+  float opacity = v_isActive > 0.5 ? 1.0 : v_opacity;
+  outColor = vec4(color, max(pointAlpha, ringAlpha) * opacity);
 }
