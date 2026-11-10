@@ -1,0 +1,16 @@
+<div class="container">
+    <p>{{ aos() || "--:--" }}</p>
+
+    <div class="slider">
+        <div class="slider__marker"></div>
+
+        <div class="slider__bar">
+            <div class="slider__bar slider__bar-progress" [style.width.%]="cursorPercentage()"></div>
+            <div class="slider__cursor" [style.left.%]="cursorPercentage()"></div>
+        </div>
+
+        <div class="slider__marker"></div>
+    </div>
+
+    <p>{{ los() || "--:--" }}</p>
+</div>

@@ -1,29 +1,43 @@
 @use "transitions" as *;
 
-$panel-width: 260px;
-
-.panel {
+.container {
     position: fixed;
+
     top: var(--space-md);
     bottom: var(--space-md);
     right: var(--space-md);
 
-    width: $panel-width;
+    width: 260px;
+
+    transition: modal(transform, opacity);
+
+    &--hide {
+        // pointer-events: none;
+        // transform: translateX(50%);
+        // opacity: 0;
+    }
+}
+
+.panel {
+    width: 100%;
+    height: 100%;
 
     border-radius: var(--border-radius);
     background-color: var(--surface-050);
     border: 1px solid var(--surface-300);
+    
     backdrop-filter: blur(10px);
-
     overflow-y: auto;
+
     transition: modal(width);
 }
 
 .control {
-    position: fixed;
-    width: calc($panel-width - var(--space-md));
-    right: var(--space-lg);
-    top: var(--space-lg);
+    position: absolute;
+    
+    left: var(--space-sm);
+    right: var(--space-sm);
+    top: var(--space-sm);
 
     display: flex;
     gap: var(--space-xs);
@@ -66,17 +80,28 @@ $panel-width: 260px;
 }
 
 .section {
-    padding: var(--space-sm);
+    padding: var(--space-xs);
 
     &__header {
         display: flex;
         gap: var(--space-xs);
-        margin-bottom: var(--space-sm);
+        
         text-transform: uppercase;
+
+        padding: var(--space-xs);
+        margin-bottom: var(--space-xs);
     }
 
     &__entry {
         display: flex;
+        align-items: center;
+        padding: var(--space-xs);
+        border-radius: var(--border-radius-md);
+        margin-bottom: -1px;
+
+        &:hover {
+            background-color: var(--surface-200);
+        }
     }
 
     &__label {
@@ -86,13 +111,18 @@ $panel-width: 260px;
     }
 
     &__unit {
+        width: 5ch;
+        text-align: end;
+        text-transform: uppercase;
         color: var(--surface-500);
+        font-size: 10px;
     }
 }
 
 .sat {
     &__name {
         font-size: 15px;
-        margin-bottom: var(--space-sm);
+        margin-bottom: var(--space-xs);
+        padding: var(--space-xs);
     }
 }

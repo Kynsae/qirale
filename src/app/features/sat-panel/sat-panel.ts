@@ -1,7 +1,8 @@
-import { Component, computed, input, linkedSignal, signal } from "@angular/core";
+import { Component, computed, input, linkedSignal } from "@angular/core";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { Satellite } from "../satellite-catalog/domain/satellite.model";
 import { AppIconName } from "../../shared/ui/icon/app-icons.data";
+import { TimeSlider } from "../../shared/ui/time-slider/time-slider";
 
 interface Menu {
     name: string;
@@ -16,7 +17,7 @@ interface MenuItem {
 }
 
 @Component({
-    imports: [SVGViewer],
+    imports: [SVGViewer, TimeSlider],
     selector: "app-sat-panel",
     styleUrl: "./sat-panel.scss",
     templateUrl: "./sat-panel.html"
@@ -33,44 +34,65 @@ export class SatPanel {
         }
     });
 
-    protected readonly isOpen = signal<boolean>(false);
+    protected readonly isOpen = computed(() => this.satellite() !== null);
 
     public readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
 
         return [
             {
+                name: "next pass",
+                icon: "tracker",
+                items: [
+                    {
+                        name: "aos",
+                        value: "08:21",
+                        unit: "UTC"
+                    },
+                    {
+                        name: "peak",
+                        value: "08:35",
+                        unit: "UTC"
+                    },
+                    {
+                        name: "los",
+                        value: "09:34",
+                        unit: "UTC"
+                    }
+                ]
+            },
+            {
                 name: "location",
                 icon: "rotation",
                 items: [
                     {
                         name: "latitude",
-                        value: satellite?.apoapsis,
-                        unit: "°"
+                        value: "41.841082",
+                        unit: "DEG"
                     },
                     {
                         name: "longitude",
-                        value: satellite?.apoapsis,
-                        unit: "°"
+                        value: "32.126587",
+                        unit: "DEG"
                     },
                     {
                         name: "azimut",
-                        value: satellite?.apoapsis,
-                        unit: "°"
+                        value: "43.5",
+                        unit: "DEG"
                     },
                     {
                         name: "elevation",
-                        value: satellite?.apoapsis,
-                        unit: "°"
+                        value: "32.9",
+                        unit: "DEG"
                     },
                     {
                         name: "speed",
-                        value: satellite?.apoapsis,
+                        value: "1498",
                         unit: "KM/h"
                     },
                     {
                         name: "altitude",
-                        value: satellite?.apoapsis,
+                        value: "459.7",
                         unit: "KM"
                     }
                 ]
@@ -81,21 +103,21 @@ export class SatPanel {
                 items: [
                     {
                         name: "callsign",
-                        value: satellite?.apoapsis
+                        value: "PLQ9"
                     },
                     {
                         name: "uplink",
-                        value: satellite?.apoapsis,
+                        value: "145.900",
                         unit: "MHz"
                     },
                     {
                         name: "downlink",
-                        value: satellite?.apoapsis,
+                        value: "432.300",
                         unit: "MHz"
                     },
                     {
                         name: "mode",
-                        value: satellite?.apoapsis
+                        value: "FM"
                     }
                 ]
             },
@@ -105,7 +127,7 @@ export class SatPanel {
                 items: [
                     {
                         name: "orbital_regime",
-                        value: satellite?.apoapsis
+                        value: satellite?.orbitalRegime
                     },
                     {
                         name: "period",
@@ -124,7 +146,7 @@ export class SatPanel {
                     {
                         name: "inclination",
                         value: satellite?.inclination,
-                        unit: "°"
+                        unit: "DEG"
                     },
                     {
                         name: "eccentricity",
@@ -142,7 +164,7 @@ export class SatPanel {
                     },
                     {
                         name: "norad_id",
-                        value: satellite?.id
+                        value: satellite?.noradId
                     },
                     {
                         name: "launch_date",
@@ -174,22 +196,6 @@ export class SatPanel {
                         name: "bstar",
                         value: satellite?.bstar
                     },
-                    {
-                        name: "bstar",
-                        value: satellite?.bstar
-                    },
-                    {
-                        name: "bstar",
-                        value: satellite?.bstar
-                    },
-                    {
-                        name: "bstar",
-                        value: satellite?.bstar
-                    },
-                    {
-                        name: "bstar",
-                        value: satellite?.bstar
-                    }
                 ]
             }
         ];

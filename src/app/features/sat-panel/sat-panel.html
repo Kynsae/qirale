@@ -1,4 +1,4 @@
-<div>
+<div class="container" [class.container--hide]="!isOpen()">
     <div class="control">
         <app-svg-viewer class="icon-xs control__icon" icon="expand" />
         <app-svg-viewer class="icon-xs control__icon" icon="bookmark" />
@@ -45,11 +45,16 @@
                     {{ menu.name }}
                 </div>
 
+                @if(menu.name == "next pass") {
+                    <app-time-slider></app-time-slider>
+                }
+
                 @for (item of menu.items; track $index) {
                     <div class="section__entry">
                         <p class="section__label">{{ item.name }}</p>
 
                         <p class="section__value">{{ item.value }}</p>
+                        
                         <p class="section__unit">{{ item?.unit }}</p>
                     </div>
                 }
