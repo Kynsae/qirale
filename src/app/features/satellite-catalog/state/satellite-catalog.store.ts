@@ -1,0 +1,124 @@
+import { Service, computed, effect, inject, signal } from "@angular/core";
+import type { OrbitalRegime } from "../domain/orbital-regimes.data";
+import type { SatelliteNetworkCode } from "../domain/satellite-networks.data";
+import type { Satellite } from "../domain/satellite.model";
+import { SatelliteCatalogData } from "../data-access/satellite-catalog.data";
+
+export interface SatelliteFilters {
+    networks: readonly SatelliteNetworkCode[];
+    objectTypes: readonly number[];
+    orbitalRegimes: readonly OrbitalRegime[];
+}
+
+export type SatelliteSort = {
+    field: "name" | "launchDate";
+    direction: "ASC" | "DESC";
+} | null;
+
+/** CONSTANTS */
+const EMPTY_SATELLITES: readonly Satellite[] = [];
+const EMPTY_FILTERS: SatelliteFilters = {
+    networks: [],
+    objectTypes: [],
+    orbitalRegimes: []
+};
+const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+/** Owns satellite catalog state shared by the map and search panel. */
+@Service()
+export class SatelliteCatalogStore {
+    /** SERVICES */
+    private readonly data = inject(SatelliteCatalogData);
+
+    /** SIGNALS */
+    private readonly _searchQuery = signal("");
+    private readonly _filters = signal<SatelliteFilters>(EMPTY_FILTERS);
+    private readonly _sort = signal<SatelliteSort>(null);
+
+    readonly loadStatus = this.data.catalog.status;
+    readonly loadError = this.data.catalog.error;
+    readonly satellites = computed(() => {
+        const catalog = this.data.catalog;
+        if (catalog.status() === "error" || !catalog.hasValue()) return EMPTY_SATELLITES;
+        return catalog.value();
+    });
+    readonly searchQuery = this._searchQuery.asReadonly();
+    readonly filters = this._filters.asReadonly();
+    readonly sort = this._sort.asReadonly();
+
+    /** COMPUTED SIGNALS */
+    private readonly indexedCatalog = computed(() =>
+        this.satellites().map((satellite) => ({
+            satellite,
+            normalizedName: satellite.name.toLowerCase(),
+            normalizedId: satellite.id.toLowerCase()
+        }))
+    );
+
+    readonly searchResults = computed(() => {
+        const query = this._searchQuery().trim().toLowerCase();
+        const filters = this._filters();
+        const networks = new Set(filters.networks);
+        const objectTypes = new Set(filters.objectTypes);
+        const orbitalRegimes = new Set(filters.orbitalRegimes);
+        const sort = this._sort();
+
+        const results = this.indexedCatalog()
+            .filter(({ satellite, normalizedName, normalizedId }) => {
+                const matchesQuery =
+                    !query || normalizedName.includes(query) || normalizedId.includes(query);
+                const matchesNetwork = networks.size === 0 || networks.has(satellite.network);
+                const matchesObjectType = objectTypes.size === 0 || objectTypes.has(satellite.type);
+                const matchesOrbitalRegime =
+                    orbitalRegimes.size === 0 || orbitalRegimes.has(satellite.orbitalRegime);
+
+                return matchesQuery && matchesNetwork && matchesObjectType && matchesOrbitalRegime;
+            })
+            .map(({ satellite }) => satellite);
+
+        if (!sort) return results;
+
+        const direction = sort.direction === "ASC" ? 1 : -1;
+        return results.sort((left, right) => {
+            if (sort.field === "name")
+                return NAME_COLLATOR.compare(left.name, right.name) * direction;
+            return compareLaunchDates(left.launchDate, right.launchDate, direction);
+        });
+    });
+
+    constructor() {
+        effect(() => {
+            const error = this.loadError();
+            if (error) console.error("Could not load the local satellite data.", error);
+        });
+    }
+
+    setSearchQuery(query: string): void {
+        this._searchQuery.set(query);
+    }
+
+    setFilters(filters: SatelliteFilters): void {
+        this._filters.set({
+            networks: [...filters.networks],
+            objectTypes: [...filters.objectTypes],
+            orbitalRegimes: [...filters.orbitalRegimes]
+        });
+    }
+
+    setSort(sort: SatelliteSort): void {
+        this._sort.set(sort);
+    }
+}
+
+/** Keeps unknown launch dates at the end in either sort direction. */
+function compareLaunchDates(left: string, right: string, direction: 1 | -1): number {
+    const leftTime = Date.parse(left);
+    const rightTime = Date.parse(right);
+    const leftIsValid = Number.isFinite(leftTime);
+    const rightIsValid = Number.isFinite(rightTime);
+
+    if (!leftIsValid && !rightIsValid) return left.localeCompare(right) * direction;
+    if (!leftIsValid) return 1;
+    if (!rightIsValid) return -1;
+    return (leftTime - rightTime) * direction;
+}

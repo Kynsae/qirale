@@ -1,20 +1,20 @@
-/** 
- * Maps a catalog object type code to the label shown in the result row. 
+/**
+ * Maps a catalog object type code to the label shown in the result row.
  * @param objectType
  */
 export function objectTypeLabel(objectType: number): string {
     switch (objectType) {
         case 0:
-            return 'PAYLOAD';
+            return "PAYLOAD";
         case 1:
-            return 'ROCKET BODY';
+            return "ROCKET BODY";
         case 2:
-            return 'DEBRIS';
+            return "DEBRIS";
         case 3:
-            return 'UNKNOWN';
+            return "UNKNOWN";
         case 4:
-            return 'OTHER';
+            return "OTHER";
         default:
-            return 'UNKNOWN';
+            return "UNKNOWN";
     }
 }

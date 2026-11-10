@@ -1,0 +1,73 @@
+@use "transitions" as *;
+
+.container {
+    width: 15px;
+    height: 15px;
+    display: flex;
+    gap: var(--space-sm);
+    cursor: pointer;
+
+    &:hover .checkbox {
+        border-color: var(--surface-400);
+    }
+}
+
+.checkbox {
+    flex: 0 0 15px;
+    position: relative;
+
+    border: 1px solid var(--surface-300);
+
+    padding: 3px;
+    box-sizing: border-box;
+
+    outline: 2px solid transparent;
+    outline-offset: -1px;
+
+    transition: main(border-color, outline-color);
+
+    &:focus-visible {
+        outline-color: var(--accent-400);
+    }
+
+    &__bar {
+        height: 100%;
+        background-color: var(--surface-700);
+        opacity: 0;
+
+        transition: main(transform, opacity);
+    }
+
+    &__partial-bar {
+        position: absolute;
+        left: 4px;
+        right: 4px;
+        top: 50%;
+        height: 2px;
+        background-color: var(--surface-700);
+        opacity: 0;
+        transform: translateY(-50%);
+
+        transition: main(opacity);
+    }
+
+    &--active {
+        border-color: var(--surface-800) !important;
+
+        .checkbox__bar {
+            opacity: 1;
+        }
+    }
+
+    &--partial {
+        border-color: var(--surface-800) !important;
+
+        .checkbox__partial-bar {
+            opacity: 1;
+        }
+    }
+}
+
+.label {
+    margin-top: 3px;
+}

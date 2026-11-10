@@ -1,0 +1,121 @@
+import { Service } from "@angular/core";
+import type { MapAssets } from "../engine/assets/map-assets.model";
+import type { LandMeshes } from "../engine/geometry/map-geometry.model";
+import { publicAssetUrl } from "../../../shared/utils/public-asset-url";
+
+type MapWorkerResponse =
+    { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
+
+@Service()
+export class MapAssetsData {
+    async load(): Promise<MapAssets> {
+        const dataUrl = publicAssetUrl("map-view/data/ne_50m_admin_0_countries.shp");
+        const [
+            landMeshes,
+            landVertex,
+            landFragment,
+            borderVertex,
+            borderFragment,
+            globeVertex,
+            globeFragment,
+            atmosphereVertex,
+            atmosphereFragment,
+            satelliteVertex,
+            satelliteFragment,
+            orbitVertex,
+            orbitFragment
+        ] = await Promise.all([
+            this.buildLandMeshesInWorker(dataUrl),
+            loadShaderSource("mercator-land.vert.glsl"),
+            loadShaderSource("mercator-land.frag.glsl"),
+            loadShaderSource("mercator-borders.vert.glsl"),
+            loadShaderSource("mercator-borders.frag.glsl"),
+            loadShaderSource("globe-geometry.vert.glsl"),
+            loadShaderSource("globe-geometry.frag.glsl"),
+            loadShaderSource("atmosphere.vert.glsl"),
+            loadShaderSource("atmosphere.frag.glsl"),
+            loadShaderSource("satellite-points.vert.glsl"),
+            loadShaderSource("satellite-points.frag.glsl"),
+            loadShaderSource("satellite-orbit.vert.glsl"),
+            loadShaderSource("satellite-orbit.frag.glsl")
+        ]);
+
+        return {
+            landMeshes,
+            shaders: {
+                landVertex,
+                landFragment,
+                borderVertex,
+                borderFragment,
+                globeVertex,
+                globeFragment,
+                atmosphereVertex,
+                atmosphereFragment,
+                satelliteVertex,
+                satelliteFragment,
+                orbitVertex,
+                orbitFragment
+            }
+        };
+    }
+
+    private buildLandMeshesInWorker(dataUrl: string): Promise<LandMeshes> {
+        if (typeof Worker === "undefined") {
+            return Promise.reject(new Error("Web Workers are unavailable in this browser."));
+        }
+
+        const worker = new Worker(
+            new URL("../engine/geometry/map-assets.worker", import.meta.url),
+            {
+                type: "module"
+            }
+        );
+
+        return new Promise((resolve, reject) => {
+            const cleanup = (): void => {
+                worker.terminate();
+                worker.onmessage = null;
+                worker.onerror = null;
+                worker.onmessageerror = null;
+            };
+
+            worker.onmessage = (event: MessageEvent<MapWorkerResponse>): void => {
+                cleanup();
+                if (event.data.kind === "success") {
+                    resolve(event.data.landMeshes);
+                } else {
+                    reject(new Error(event.data.message));
+                }
+            };
+            worker.onerror = (event: ErrorEvent): void => {
+                cleanup();
+                reject(new Error(event.message || "The map geometry worker failed."));
+            };
+            worker.onmessageerror = (): void => {
+                cleanup();
+                reject(new Error("Could not read the map geometry worker response."));
+            };
+
+            worker.postMessage(dataUrl);
+        });
+    }
+}
+
+async function loadShaderSource(fileName: string): Promise<string> {
+    const url = publicAssetUrl(`map-view/shaders/${fileName}`);
+    const response = await fetch(url, { cache: "no-cache" });
+    if (!response.ok) {
+        throw new Error(
+            `Could not load the local shader source "${fileName}" from ${response.url || url} (HTTP ${response.status}).`
+        );
+    }
+    const source = (await response.text()).replace(/^\uFEFF/, "");
+    if (!source.trimStart().startsWith("#version 300 es")) {
+        const preview = source.trimStart().slice(0, 80).replace(/\s+/g, " ");
+        throw new Error(
+            `The local shader source "${fileName}" from ${response.url || url} is not GLSL. ` +
+                `The server may have returned the app's HTML fallback: "${preview}".`
+        );
+    }
+    return source;
+}

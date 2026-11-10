@@ -6,14 +6,17 @@ from __future__ import annotations
 import argparse
 import csv
 import logging
+import re
 from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Sequence
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = PROJECT_ROOT / "public" / "map-view" / "data"
+DATA_DIR = PROJECT_ROOT / "public" / "data"
 LOGGER = logging.getLogger(__name__)
+COSPAR_ID_PATTERN = re.compile(r"^(?P<year>\d{4})-(?P<launch_piece>\d{3}[A-Z]{1,3})$")
 OBJECT_TYPE_CODES = {
     "PAYLOAD": "0",
     "ROCKET BODY": "1",
@@ -25,7 +28,8 @@ OBJECT_TYPE_CODES = {
 # Duplicate tags in the requested list are included once, preserving their
 # first occurrence and order.
 OUTPUT_FIELDS = (
-    "ID",
+    "COSPAR_ID",
+    "NORAD_ID",
     "TYPE",
     "NAME",
     "COUNTRY_CODE",
@@ -33,8 +37,6 @@ OUTPUT_FIELDS = (
     "LAUNCH_SITE",
     "PERIOD",
     "INCLINATION",
-    "APOGEE",
-    "PERIGEE",
     "EPOCH",
     "MEAN_MOTION",
     "ECCENTRICITY",
@@ -43,8 +45,6 @@ OUTPUT_FIELDS = (
     "MEAN_ANOMALY",
     "REV_AT_EPOCH",
     "BSTAR",
-    "MEAN_MOTION_DOT",
-    "MEAN_MOTION_DDOT",
     "SEMIMAJOR_AXIS",
     "APOAPSIS",
     "PERIAPSIS",
@@ -79,6 +79,28 @@ def launch_date_value(*values: str | None) -> str:
     return first_value(*values).replace("-", "")
 
 
+def compact_cospar_id(value: str, launch_date: str) -> str:
+    """Omit the COSPAR year when it matches the launch date year."""
+    match = COSPAR_ID_PATTERN.fullmatch(value)
+    if not match or len(launch_date) < 4 or match.group("year") != launch_date[:4]:
+        return value
+    return match.group("launch_piece")
+
+
+def bstar_value(value: str | None) -> str:
+    """Round BSTAR to 12 decimal places, trim zeros, and blank numeric zero."""
+    value = first_value(value)
+    if not value:
+        return ""
+
+    rounded = Decimal(value).quantize(Decimal("0.000000000001"), rounding=ROUND_HALF_UP)
+    if rounded.is_zero():
+        return ""
+
+    formatted = format(rounded, "f")
+    return formatted.rstrip("0").rstrip(".")
+
+
 def object_type_code(*values: str | None) -> str:
     object_type = first_value(*values).upper()
     return OBJECT_TYPE_CODES.get(object_type, OBJECT_TYPE_CODES["UNKNOWN"])
@@ -108,17 +130,19 @@ def epoch_timestamp(value: str | None) -> str:
 
 def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
     """Map differing GP/SATCAT column names into the requested output schema."""
+    launch_date = launch_date_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH"))
+    object_id = first_value(gp.get("OBJECT_ID"), satcat.get("OBJECT_ID"), satcat.get("INTLDES"))
+
     return {
-        "ID": first_value(gp.get("OBJECT_ID"), satcat.get("OBJECT_ID"), satcat.get("INTLDES")),
+        "COSPAR_ID": compact_cospar_id(object_id, launch_date),
+        "NORAD_ID": first_value(gp.get("NORAD_CAT_ID"), satcat.get("NORAD_CAT_ID")),
         "TYPE": object_type_code(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
         "NAME": first_value(satcat.get("SATNAME"), gp.get("OBJECT_NAME")),
         "COUNTRY_CODE": first_value(gp.get("COUNTRY_CODE"), satcat.get("COUNTRY")),
-        "LAUNCH_DATE": launch_date_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH")),
+        "LAUNCH_DATE": launch_date,
         "LAUNCH_SITE": first_value(gp.get("SITE"), satcat.get("SITE")),
         "PERIOD": first_value(gp.get("PERIOD"), satcat.get("PERIOD")),
         "INCLINATION": first_value(gp.get("INCLINATION"), satcat.get("INCLINATION")),
-        "APOGEE": first_value(satcat.get("APOGEE"), gp.get("APOAPSIS")),
-        "PERIGEE": first_value(satcat.get("PERIGEE"), gp.get("PERIAPSIS")),
         "EPOCH": epoch_timestamp(gp.get("EPOCH")),
         "MEAN_MOTION": first_value(gp.get("MEAN_MOTION")),
         "ECCENTRICITY": first_value(gp.get("ECCENTRICITY")),
@@ -126,9 +150,7 @@ def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
         "ARG_OF_PERICENTER": first_value(gp.get("ARG_OF_PERICENTER")),
         "MEAN_ANOMALY": first_value(gp.get("MEAN_ANOMALY")),
         "REV_AT_EPOCH": first_value(gp.get("REV_AT_EPOCH")),
-        "BSTAR": first_value(gp.get("BSTAR")),
-        "MEAN_MOTION_DOT": first_value(gp.get("MEAN_MOTION_DOT")),
-        "MEAN_MOTION_DDOT": first_value(gp.get("MEAN_MOTION_DDOT")),
+        "BSTAR": bstar_value(gp.get("BSTAR")),
         "SEMIMAJOR_AXIS": first_value(gp.get("SEMIMAJOR_AXIS")),
         "APOAPSIS": first_value(gp.get("APOAPSIS")),
         "PERIAPSIS": first_value(gp.get("PERIAPSIS")),
@@ -203,7 +225,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--gp", type=Path, default=DATA_DIR / "gp.csv", help="Input GP CSV")
     parser.add_argument("--satcat", type=Path, default=DATA_DIR / "satcat.csv", help="Input SATCAT CSV")
-    parser.add_argument("--output", type=Path, default=DATA_DIR / "output.csv", help="Output CSV")
+    parser.add_argument("--output", type=Path, default=DATA_DIR / "satellites.csv", help="Output CSV")
     return parser.parse_args(argv)
 
 

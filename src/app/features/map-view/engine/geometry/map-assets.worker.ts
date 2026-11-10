@@ -1,40 +1,41 @@
-import { parsePolygonShapefile } from '../data/shapefile-parser';
-import type { LandMeshes } from '../../models/map-geometry';
-import { buildLandMeshes } from './land-mesh-builder';
+import { parsePolygonShapefile } from "../data/shapefile-parser";
+import type { LandMeshes } from "./map-geometry.model";
+import { buildLandMeshes } from "./land-mesh-builder";
 
 type MapWorkerResponse =
-  | { kind: 'success'; landMeshes: LandMeshes }
-  | { kind: 'error'; message: string };
+    { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
 
 interface MapWorkerScope {
-  onmessage: ((event: MessageEvent<string>) => void) | null;
-  postMessage(message: MapWorkerResponse, transfer: Transferable[]): void;
+    onmessage: ((event: MessageEvent<string>) => void) | null;
+    postMessage(message: MapWorkerResponse, transfer: Transferable[]): void;
 }
 
+/** WORKER SCOPE */
 const workerScope = self as unknown as MapWorkerScope;
 
 workerScope.onmessage = async ({ data: dataUrl }): Promise<void> => {
-  try {
-    const response = await fetch(dataUrl);
-    if (!response.ok) {
-      throw new Error(`Could not load the local map data (HTTP ${response.status}).`);
-    }
+    try {
+        const response = await fetch(dataUrl);
+        if (!response.ok) {
+            throw new Error(`Could not load the local map data (HTTP ${response.status}).`);
+        }
 
-    const polygons = parsePolygonShapefile(await response.arrayBuffer());
-    const landMeshes = buildLandMeshes(polygons);
-    workerScope.postMessage(
-      { kind: 'success', landMeshes },
-      [
-        landMeshes.globeSurface.buffer as ArrayBuffer,
-        landMeshes.mercatorSurface.buffer as ArrayBuffer,
-        landMeshes.countryBorderLines.buffer as ArrayBuffer,
-        landMeshes.countryBorderGeoLines.buffer as ArrayBuffer,
-      ],
-    );
-  } catch (error) {
-    workerScope.postMessage({
-      kind: 'error',
-      message: error instanceof Error ? error.message : 'Could not build the map geometry.',
-    }, []);
-  }
+        const polygons = parsePolygonShapefile(await response.arrayBuffer());
+        const landMeshes = buildLandMeshes(polygons);
+        workerScope.postMessage({ kind: "success", landMeshes }, [
+            landMeshes.globeSurface.buffer as ArrayBuffer,
+            landMeshes.mercatorSurface.buffer as ArrayBuffer,
+            landMeshes.countryBorderLines.buffer as ArrayBuffer,
+            landMeshes.countryBorderGeoLines.buffer as ArrayBuffer
+        ]);
+    } catch (error) {
+        workerScope.postMessage(
+            {
+                kind: "error",
+                message:
+                    error instanceof Error ? error.message : "Could not build the map geometry."
+            },
+            []
+        );
+    }
 };

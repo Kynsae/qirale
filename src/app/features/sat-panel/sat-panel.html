@@ -1,0 +1,59 @@
+<div>
+    <div class="control">
+        <app-svg-viewer class="icon-xs control__icon" icon="expand" />
+        <app-svg-viewer class="icon-xs control__icon" icon="bookmark" />
+
+        <app-svg-viewer class="icon-xs control__icon control__icon--close" icon="close" />
+    </div>
+
+    <div class="panel">
+        <div class="preview">
+            <img class="preview__model" src="model.png" />
+        </div>
+
+        <div class="h-separator"></div>
+
+        <div class="section">
+            <p class="sat__name">{{ _satellite()?.name }}</p>
+
+            <div class="section__entry">
+                <p class="section__label">COUNTRY</p>
+
+                <p class="section__value">{{ _satellite()?.countryCode }}</p>
+            </div>
+
+            <div class="section__entry">
+                <p class="section__label">NETWORK</p>
+
+                <p class="section__value">{{ _satellite()?.network }}</p>
+            </div>
+
+            <div class="section__entry">
+                <p class="section__label">TYPE</p>
+
+                <p class="section__value">{{ _satellite()?.type }}</p>
+            </div>
+        </div>
+
+        @for (menu of MENUS(); track $index) {
+            <div class="h-separator"></div>
+
+            <div class="section">
+                <div class="section__header">
+                    <app-svg-viewer class="icon-xs" [icon]="menu.icon" />
+
+                    {{ menu.name }}
+                </div>
+
+                @for (item of menu.items; track $index) {
+                    <div class="section__entry">
+                        <p class="section__label">{{ item.name }}</p>
+
+                        <p class="section__value">{{ item.value }}</p>
+                        <p class="section__unit">{{ item?.unit }}</p>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

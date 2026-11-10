@@ -1,1 +1,1 @@
-export type MapViewMode = 'globe' | 'mercator';
+export type MapViewMode = "globe" | "mercator";

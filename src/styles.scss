@@ -7,13 +7,13 @@ Fonts
 */
 
 @font-face {
-	font-family: "JetBrains-Regular";
-	src: url("/fonts/jetbrains-regular.woff2") format("woff2");
+    font-family: "JetBrains-Regular";
+    src: url("/fonts/jetbrains-regular.woff2") format("woff2");
 }
 
 @font-face {
-	font-family: "JetBrains-Bold";
-	src: url("/fonts/jetbrains-bold.woff2") format("woff2");
+    font-family: "JetBrains-Bold";
+    src: url("/fonts/jetbrains-bold.woff2") format("woff2");
 }
 
 /*
@@ -24,53 +24,35 @@ Global styles
 
 body,
 html {
-	width: 100%;
-	height: 100%;
+    width: 100%;
+    height: 100%;
 }
 
 body {
-	color: var(--surface-800);
-	background-color: var(--surface-000);
+    color: var(--surface-800);
+    background-color: var(--surface-000);
 
-	font-family: "JetBrains-Regular", "arial";
-	font-size: 13px;
+    font-family: "JetBrains-Regular", "arial";
+    font-size: 13px;
 
-	user-select: none;
-	-webkit-user-drag: none;
-	touch-action: manipulation;
-	margin: 0;
-	overflow: hidden;
-}
-
-html,
-body {
-	overscroll-behavior: none;
-}
-
-html.native-scroll body {
-	height: auto;
-	min-height: 100%;
-	overflow-x: hidden !important;
-	overflow-y: visible;
-	-webkit-overflow-scrolling: touch;
-}
-
-html.native-scroll {
-	height: auto;
-	min-height: 100%;
+    user-select: none;
+    -webkit-user-drag: none;
+    touch-action: manipulation;
+    margin: 0;
+    overflow: hidden;
 }
 
 p {
-	margin: 0;
+    margin: 0;
 }
 
 * {
-	scrollbar-width: none;
-	-ms-overflow-style: none;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
 
-	&::-webkit-scrollbar {
-		display: none;
-	}
+    &::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 /*
@@ -81,29 +63,29 @@ Variables
 
 // COLORS
 :root {
-	--surface-000: #000000;
-	--surface-050: rgb(0 0 0 / 80%);
-	--surface-100: rgb(219 219 255 / 5.4902%);
-	--surface-200: rgb(234 234 255 / 9.4118%);
-	--surface-300: rgb(240 240 255 / 13.7255%);
-	--surface-400: rgb(245 245 255 / 18.0392%);
-	--surface-500: rgb(255 255 255 / 47.8431%);
-	--surface-600: rgb(255 255 255 / 78.4314%);
-	--surface-700: rgb(255 255 255 / 83.5294%);
-	--surface-800: rgb(255 255 255 / 94.1176%);
+    --surface-000: #000000;
+    --surface-050: rgb(0 0 0 / 80%);
+    --surface-100: rgb(219 219 255 / 5.4902%);
+    --surface-200: rgb(234 234 255 / 9.4118%);
+    --surface-300: rgb(240 240 255 / 13.7255%);
+    --surface-400: rgb(245 245 255 / 18.0392%);
+    --surface-500: rgb(255 255 255 / 47.8431%);
+    --surface-600: rgb(255 255 255 / 78.4314%);
+    --surface-700: rgb(255 255 255 / 83.5294%);
+    --surface-800: rgb(255 255 255 / 94.1176%);
 }
 
 // OTHER
 :root {
-	--space-md: 25px;
-	--space-sm: calc(var(--space-md) / 2);
-	--space-xs: calc(var(--space-sm) / 2);
-	--space-lg: calc(var(--space-md) * 1.5);
+    --space-md: 25px;
+    --space-sm: calc(var(--space-md) / 2);
+    --space-xs: calc(var(--space-sm) / 2);
+    --space-lg: calc(var(--space-md) * 1.5);
 
-	--border-radius: 15px;
-	--border-radius-md: calc(var(--border-radius) - var(--space-xs));
-	--border-radius-sm: calc(var(--border-radius) - var(--space-sm));
-	--border-radius-xs: calc(var(--border-radius) - var(--space-md));
+    --border-radius: 15px;
+    --border-radius-md: calc(var(--border-radius) - var(--space-xs));
+    --border-radius-sm: calc(var(--border-radius) - var(--space-sm));
+    --border-radius-xs: calc(var(--border-radius) - var(--space-md));
 }
 
 /*
@@ -113,22 +95,22 @@ CUSTOM CLASS
 */
 
 .h-separator {
-	width: 100%;
-	height: 1px;
-	background-color: var(--surface-300);
+    width: 100%;
+    height: 1px;
+    background-color: var(--surface-300);
 }
 
 .icon-md {
     width: 24px;
-	height: 24px;
+    height: 24px;
 }
 
 .icon-sm {
     width: 19px;
-	height: 19px;
+    height: 19px;
 }
 
 .icon-xs {
     width: 1lh;
-	height: 1lh;
+    height: 1lh;
 }

@@ -1,3 +1,4 @@
+/** CONSTANTS */
 const INERTIA_DECAY_TIME_MS = 300;
 const MIN_INERTIA_SPEED = 0.015;
 const MAX_INERTIA_SPEED = 2.5;
@@ -5,155 +6,158 @@ const CLICK_DRAG_THRESHOLD_CSS_PIXELS = 4;
 
 /** Owns pointer, wheel, and inertial input for the map canvas. */
 export class MapInputController {
-  private dragPointerId: number | null = null;
-  private lastPointerX = 0;
-  private lastPointerY = 0;
-  private pointerDownX = 0;
-  private pointerDownY = 0;
-  private pointerMoved = false;
-  private lastPointerTime = 0;
-  private pointerVelocityX = 0;
-  private pointerVelocityY = 0;
-  private inertiaVelocityX = 0;
-  private inertiaVelocityY = 0;
-  private inertiaLastTime = 0;
-  private inertiaFrame = 0;
-  private isDestroyed = false;
+    /** POINTER AND INERTIA STATE */
+    private dragPointerId: number | null = null;
+    private lastPointerX = 0;
+    private lastPointerY = 0;
+    private pointerDownX = 0;
+    private pointerDownY = 0;
+    private pointerMoved = false;
+    private lastPointerTime = 0;
+    private pointerVelocityX = 0;
+    private pointerVelocityY = 0;
+    private inertiaVelocityX = 0;
+    private inertiaVelocityY = 0;
+    private inertiaLastTime = 0;
+    private inertiaFrame = 0;
+    private isDestroyed = false;
 
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || this.dragPointerId !== null) return;
-    this.stopInertia();
-    this.dragPointerId = event.pointerId;
-    this.lastPointerX = event.clientX;
-    this.lastPointerY = event.clientY;
-    this.pointerDownX = event.clientX;
-    this.pointerDownY = event.clientY;
-    this.pointerMoved = false;
-    this.lastPointerTime = event.timeStamp;
-    this.pointerVelocityX = 0;
-    this.pointerVelocityY = 0;
-    this.canvas.setPointerCapture(event.pointerId);
-    this.canvas.classList.add('is-dragging');
-    event.preventDefault();
-  };
+    /** EVENT HANDLERS */
+    private readonly onPointerDown = (event: PointerEvent): void => {
+        if (event.button !== 0 || this.dragPointerId !== null) return;
+        this.stopInertia();
+        this.dragPointerId = event.pointerId;
+        this.lastPointerX = event.clientX;
+        this.lastPointerY = event.clientY;
+        this.pointerDownX = event.clientX;
+        this.pointerDownY = event.clientY;
+        this.pointerMoved = false;
+        this.lastPointerTime = event.timeStamp;
+        this.pointerVelocityX = 0;
+        this.pointerVelocityY = 0;
+        this.canvas.setPointerCapture(event.pointerId);
+        this.canvas.classList.add("is-dragging");
+        event.preventDefault();
+    };
 
-  private readonly onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId === this.dragPointerId) {
-      if (
-        Math.hypot(event.clientX - this.pointerDownX, event.clientY - this.pointerDownY) >=
-        CLICK_DRAG_THRESHOLD_CSS_PIXELS
-      ) {
-        this.pointerMoved = true;
-      }
-      const deltaX = event.clientX - this.lastPointerX;
-      const deltaY = event.clientY - this.lastPointerY;
-      const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
+    private readonly onPointerMove = (event: PointerEvent): void => {
+        if (event.pointerId === this.dragPointerId) {
+            if (
+                Math.hypot(event.clientX - this.pointerDownX, event.clientY - this.pointerDownY) >=
+                CLICK_DRAG_THRESHOLD_CSS_PIXELS
+            ) {
+                this.pointerMoved = true;
+            }
+            const deltaX = event.clientX - this.lastPointerX;
+            const deltaY = event.clientY - this.lastPointerY;
+            const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
 
-      this.pointerVelocityX += deltaX / elapsed - this.pointerVelocityX;
-      this.pointerVelocityY += deltaY / elapsed - this.pointerVelocityY;
-      this.lastPointerX = event.clientX;
-      this.lastPointerY = event.clientY;
-      this.lastPointerTime = event.timeStamp;
-      this.onPan(deltaX, deltaY);
+            this.pointerVelocityX += deltaX / elapsed - this.pointerVelocityX;
+            this.pointerVelocityY += deltaY / elapsed - this.pointerVelocityY;
+            this.lastPointerX = event.clientX;
+            this.lastPointerY = event.clientY;
+            this.lastPointerTime = event.timeStamp;
+            this.onPan(deltaX, deltaY);
+        }
+
+        this.onPointerHover(event.clientX, event.clientY);
+    };
+
+    private readonly onPointerLeave = (): void => this.onPointerHoverEnd();
+
+    private readonly onPointerEnd = (event: PointerEvent): void => {
+        const wasActivePointer = event.pointerId === this.dragPointerId;
+        if (!wasActivePointer) return;
+
+        const wasClick = wasActivePointer && event.type === "pointerup" && !this.pointerMoved;
+        this.dragPointerId = null;
+        this.canvas.classList.remove("is-dragging");
+
+        if (wasClick) this.onClick(event.clientX, event.clientY);
+
+        // Ignore releases after the pointer has been idle for more than 200ms.
+        if (event.timeStamp - this.lastPointerTime > 200) return;
+        if (Math.abs(this.pointerVelocityX) > 0.1 || Math.abs(this.pointerVelocityY) > 0.1) {
+            this.startInertia(this.pointerVelocityX, this.pointerVelocityY);
+        }
+    };
+
+    private readonly onWheel = (event: WheelEvent): void => {
+        if (event.deltaY === 0) return;
+        this.stopInertia();
+        event.preventDefault();
+        this.onZoom(
+            Math.max(0.5, Math.min(2, Math.exp(-event.deltaY * 0.001))),
+            event.clientX,
+            event.clientY
+        );
+    };
+
+    /** DEPENDENCIES */
+    constructor(
+        private readonly canvas: HTMLCanvasElement,
+        private readonly onPan: (deltaX: number, deltaY: number) => void,
+        private readonly onZoom: (factor: number, clientX?: number, clientY?: number) => void,
+        private readonly onPointerHover: (clientX: number, clientY: number) => void,
+        private readonly onPointerHoverEnd: () => void,
+        private readonly onClick: (clientX: number, clientY: number) => void
+    ) {
+        this.canvas.addEventListener("pointerdown", this.onPointerDown);
+        this.canvas.addEventListener("pointermove", this.onPointerMove);
+        this.canvas.addEventListener("pointerleave", this.onPointerLeave);
+        this.canvas.addEventListener("pointerup", this.onPointerEnd);
+        this.canvas.addEventListener("pointercancel", this.onPointerEnd);
+        this.canvas.addEventListener("lostpointercapture", this.onPointerEnd);
+        this.canvas.addEventListener("wheel", this.onWheel, { passive: false });
     }
 
-    this.onPointerHover(event.clientX, event.clientY);
-  };
-
-  private readonly onPointerLeave = (): void => this.onPointerHoverEnd();
-
-  private readonly onPointerEnd = (event: PointerEvent): void => {
-    const wasActivePointer = event.pointerId === this.dragPointerId;
-    if (!wasActivePointer) return;
-
-    const wasClick = wasActivePointer && event.type === 'pointerup' && !this.pointerMoved;
-    this.dragPointerId = null;
-    this.canvas.classList.remove('is-dragging');
-
-    if (wasClick) this.onClick(event.clientX, event.clientY);
-
-    // Ignore releases after the pointer has been idle for more than 200ms.
-    if (event.timeStamp - this.lastPointerTime > 200) return;
-    if (Math.abs(this.pointerVelocityX) > 0.1 || Math.abs(this.pointerVelocityY) > 0.1) {
-      this.startInertia(this.pointerVelocityX, this.pointerVelocityY);
-    }
-  };
-
-  private readonly onWheel = (event: WheelEvent): void => {
-    if (event.deltaY === 0) return;
-    this.stopInertia();
-    event.preventDefault();
-    this.onZoom(
-      Math.max(0.5, Math.min(2, Math.exp(-event.deltaY * 0.001))),
-      event.clientX,
-      event.clientY,
-    );
-  };
-
-  constructor(
-    private readonly canvas: HTMLCanvasElement,
-    private readonly onPan: (deltaX: number, deltaY: number) => void,
-    private readonly onZoom: (factor: number, clientX?: number, clientY?: number) => void,
-    private readonly onPointerHover: (clientX: number, clientY: number) => void,
-    private readonly onPointerHoverEnd: () => void,
-    private readonly onClick: (clientX: number, clientY: number) => void,
-  ) {
-    this.canvas.addEventListener('pointerdown', this.onPointerDown);
-    this.canvas.addEventListener('pointermove', this.onPointerMove);
-    this.canvas.addEventListener('pointerleave', this.onPointerLeave);
-    this.canvas.addEventListener('pointerup', this.onPointerEnd);
-    this.canvas.addEventListener('pointercancel', this.onPointerEnd);
-    this.canvas.addEventListener('lostpointercapture', this.onPointerEnd);
-    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
-  }
-
-  stopInertia(): void {
-    if (this.inertiaFrame !== 0) cancelAnimationFrame(this.inertiaFrame);
-    this.inertiaFrame = 0;
-    this.inertiaVelocityX = 0;
-    this.inertiaVelocityY = 0;
-  }
-
-  destroy(): void {
-    this.isDestroyed = true;
-    this.stopInertia();
-    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
-    this.canvas.removeEventListener('pointermove', this.onPointerMove);
-    this.canvas.removeEventListener('pointerleave', this.onPointerLeave);
-    this.canvas.removeEventListener('pointerup', this.onPointerEnd);
-    this.canvas.removeEventListener('pointercancel', this.onPointerEnd);
-    this.canvas.removeEventListener('lostpointercapture', this.onPointerEnd);
-    this.canvas.removeEventListener('wheel', this.onWheel);
-  }
-
-  private startInertia(velocityX: number, velocityY: number): void {
-    const speed = Math.hypot(velocityX, velocityY);
-    if (speed < MIN_INERTIA_SPEED) return;
-    const speedScale = Math.min(1, MAX_INERTIA_SPEED / speed);
-    this.inertiaVelocityX = velocityX * speedScale;
-    this.inertiaVelocityY = velocityY * speedScale;
-    this.inertiaLastTime = performance.now();
-    this.inertiaFrame = requestAnimationFrame(this.stepInertia);
-  }
-
-  private readonly stepInertia = (time: number): void => {
-    this.inertiaFrame = 0;
-    if (this.isDestroyed || this.dragPointerId !== null) return;
-
-    const elapsed = time - this.inertiaLastTime;
-    this.inertiaLastTime = time;
-    if (elapsed > 100) {
-      this.stopInertia();
-      return;
+    stopInertia(): void {
+        if (this.inertiaFrame !== 0) cancelAnimationFrame(this.inertiaFrame);
+        this.inertiaFrame = 0;
+        this.inertiaVelocityX = 0;
+        this.inertiaVelocityY = 0;
     }
 
-    const deltaTime = Math.max(0, Math.min(32, elapsed));
-    this.onPan(this.inertiaVelocityX * deltaTime, this.inertiaVelocityY * deltaTime);
-    const decay = Math.exp(-deltaTime / INERTIA_DECAY_TIME_MS);
-    this.inertiaVelocityX *= decay;
-    this.inertiaVelocityY *= decay;
+    destroy(): void {
+        this.isDestroyed = true;
+        this.stopInertia();
+        this.canvas.removeEventListener("pointerdown", this.onPointerDown);
+        this.canvas.removeEventListener("pointermove", this.onPointerMove);
+        this.canvas.removeEventListener("pointerleave", this.onPointerLeave);
+        this.canvas.removeEventListener("pointerup", this.onPointerEnd);
+        this.canvas.removeEventListener("pointercancel", this.onPointerEnd);
+        this.canvas.removeEventListener("lostpointercapture", this.onPointerEnd);
+        this.canvas.removeEventListener("wheel", this.onWheel);
+    }
 
-    if (Math.hypot(this.inertiaVelocityX, this.inertiaVelocityY) < MIN_INERTIA_SPEED) return;
-    this.inertiaFrame = requestAnimationFrame(this.stepInertia);
-  };
+    private startInertia(velocityX: number, velocityY: number): void {
+        const speed = Math.hypot(velocityX, velocityY);
+        if (speed < MIN_INERTIA_SPEED) return;
+        const speedScale = Math.min(1, MAX_INERTIA_SPEED / speed);
+        this.inertiaVelocityX = velocityX * speedScale;
+        this.inertiaVelocityY = velocityY * speedScale;
+        this.inertiaLastTime = performance.now();
+        this.inertiaFrame = requestAnimationFrame(this.stepInertia);
+    }
+
+    private readonly stepInertia = (time: number): void => {
+        this.inertiaFrame = 0;
+        if (this.isDestroyed || this.dragPointerId !== null) return;
+
+        const elapsed = time - this.inertiaLastTime;
+        this.inertiaLastTime = time;
+        if (elapsed > 100) {
+            this.stopInertia();
+            return;
+        }
+
+        const deltaTime = Math.max(0, Math.min(32, elapsed));
+        this.onPan(this.inertiaVelocityX * deltaTime, this.inertiaVelocityY * deltaTime);
+        const decay = Math.exp(-deltaTime / INERTIA_DECAY_TIME_MS);
+        this.inertiaVelocityX *= decay;
+        this.inertiaVelocityY *= decay;
+
+        if (Math.hypot(this.inertiaVelocityX, this.inertiaVelocityY) < MIN_INERTIA_SPEED) return;
+        this.inertiaFrame = requestAnimationFrame(this.stepInertia);
+    };
 }

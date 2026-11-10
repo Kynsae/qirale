@@ -1,0 +1,288 @@
+import type { MapAssets } from "../assets/map-assets.model";
+import type { FillDrawCommand } from "../geometry/map-geometry.model";
+import { rotateGlobePoint, type GlobePoint, type MapCameraView } from "./map-camera";
+import { WebGLBindings } from "./webgl-bindings";
+import { createShaderProgram } from "./shader-program";
+
+/** CONSTANTS */
+const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
+const BORDER_COLOR: [number, number, number, number] = [0.3, 0.3, 0.3, 1];
+
+interface MeshBuffer {
+    buffer: WebGLBuffer | null;
+    vertexCount: number;
+    componentCount: number;
+    componentType: number;
+    normalized: boolean;
+}
+
+interface MeshCollection {
+    globeSurface: MeshBuffer;
+    globeFillCommands: FillDrawCommand[];
+    mercatorSurface: MeshBuffer;
+    mercatorFillCommands: FillDrawCommand[];
+    countryBorderLines: MeshBuffer;
+    countryBorderGeoLines: MeshBuffer;
+}
+
+/** Draws the cached land, borders, and atmosphere layers for the map scene. */
+export class MapSurfaceLayer {
+    /** GPU RESOURCES */
+    private landProgram?: WebGLProgram;
+    private borderProgram?: WebGLProgram;
+    private globeGeometryProgram?: WebGLProgram;
+    private atmosphereProgram?: WebGLProgram;
+    private meshes?: MeshCollection;
+
+    /** DEPENDENCIES */
+    constructor(
+        private readonly gl: WebGL2RenderingContext,
+        private readonly canvas: HTMLCanvasElement,
+        private readonly bindings: WebGLBindings,
+        private readonly screenQuadBuffer: WebGLBuffer
+    ) {}
+
+    get isReady(): boolean {
+        return Boolean(
+            this.landProgram &&
+            this.borderProgram &&
+            this.globeGeometryProgram &&
+            this.atmosphereProgram &&
+            this.meshes
+        );
+    }
+
+    loadAssets({ landMeshes, shaders }: MapAssets): void {
+        this.landProgram = createShaderProgram(this.gl, shaders.landVertex, shaders.landFragment);
+        this.borderProgram = createShaderProgram(
+            this.gl,
+            shaders.borderVertex,
+            shaders.borderFragment
+        );
+        this.globeGeometryProgram = createShaderProgram(
+            this.gl,
+            shaders.globeVertex,
+            shaders.globeFragment
+        );
+        this.atmosphereProgram = createShaderProgram(
+            this.gl,
+            shaders.atmosphereVertex,
+            shaders.atmosphereFragment
+        );
+        this.meshes = {
+            globeSurface: this.createMesh(landMeshes.globeSurface, 3, true),
+            globeFillCommands: landMeshes.globeFillCommands,
+            mercatorSurface: this.createMesh(landMeshes.mercatorSurface),
+            mercatorFillCommands: landMeshes.mercatorFillCommands,
+            countryBorderLines: this.createMesh(landMeshes.countryBorderLines),
+            countryBorderGeoLines: this.createMesh(landMeshes.countryBorderGeoLines, 3, true)
+        };
+    }
+
+    draw(view: MapCameraView, dayNightEnabled: boolean, sunDirection: Float32Array): void {
+        const meshes = this.meshes;
+        if (!meshes) return;
+
+        if (view.mode === "globe") {
+            const viewSunDirection = rotateGlobePoint(
+                { x: sunDirection[0], y: sunDirection[1], z: sunDirection[2] },
+                view.centerLongitude,
+                view.centerLatitude
+            );
+            this.drawGlobeLand(view, dayNightEnabled, sunDirection, meshes);
+            this.drawGlobeBorders(view, dayNightEnabled, sunDirection, meshes);
+            this.drawAtmosphere(view, dayNightEnabled, viewSunDirection);
+            return;
+        }
+
+        this.drawMercatorLand(view, meshes);
+        const program = this.borderProgram;
+        if (!program) return;
+        this.gl.useProgram(program);
+        this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
+        this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
+        this.bindings.setUniform4f(program, "u_color", BORDER_COLOR);
+        this.gl.lineWidth(1);
+        for (const offset of view.wrapOffsets) {
+            this.bindings.setUniform1f(program, "u_wrapOffset", offset);
+            this.drawLines(program, meshes.countryBorderLines, "a_mapPosition");
+        }
+    }
+
+    destroy(): void {
+        if (this.landProgram) this.gl.deleteProgram(this.landProgram);
+        if (this.borderProgram) this.gl.deleteProgram(this.borderProgram);
+        if (this.globeGeometryProgram) this.gl.deleteProgram(this.globeGeometryProgram);
+        if (this.atmosphereProgram) this.gl.deleteProgram(this.atmosphereProgram);
+        if (this.meshes) {
+            this.gl.deleteBuffer(this.meshes.globeSurface.buffer);
+            this.gl.deleteBuffer(this.meshes.mercatorSurface.buffer);
+            this.gl.deleteBuffer(this.meshes.countryBorderLines.buffer);
+            this.gl.deleteBuffer(this.meshes.countryBorderGeoLines.buffer);
+        }
+    }
+
+    private drawGlobeLand(
+        view: MapCameraView,
+        dayNightEnabled: boolean,
+        sunDirection: Float32Array,
+        meshes: MeshCollection
+    ): void {
+        const program = this.globeGeometryProgram;
+        if (!program) return;
+        this.gl.useProgram(program);
+        this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
+        this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
+        this.bindings.setUniform3f(
+            program,
+            "u_sunDirection",
+            sunDirection[0],
+            sunDirection[1],
+            sunDirection[2]
+        );
+        for (const command of meshes.globeFillCommands) {
+            if (command.water) continue;
+            this.bindings.setUniform4f(program, "u_color", LAND_COLOR);
+            this.drawMeshRange(
+                program,
+                meshes.globeSurface,
+                command.firstVertex,
+                command.vertexCount,
+                "a_spherePosition"
+            );
+        }
+    }
+
+    private drawMercatorLand(view: MapCameraView, meshes: MeshCollection): void {
+        const program = this.landProgram;
+        if (!program) return;
+        this.gl.useProgram(program);
+        this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
+        this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
+
+        for (const offset of view.wrapOffsets) {
+            this.bindings.setUniform1f(program, "u_wrapOffset", offset);
+            for (const command of meshes.mercatorFillCommands) {
+                if (command.water) continue;
+                this.bindings.setUniform4f(program, "u_color", LAND_COLOR);
+                this.drawMeshRange(
+                    program,
+                    meshes.mercatorSurface,
+                    command.firstVertex,
+                    command.vertexCount,
+                    "a_mapPosition"
+                );
+            }
+        }
+    }
+
+    private drawGlobeBorders(
+        view: MapCameraView,
+        dayNightEnabled: boolean,
+        sunDirection: Float32Array,
+        meshes: MeshCollection
+    ): void {
+        const program = this.globeGeometryProgram;
+        if (!program) return;
+        this.gl.useProgram(program);
+        this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
+        this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
+        this.bindings.setUniform3f(
+            program,
+            "u_sunDirection",
+            sunDirection[0],
+            sunDirection[1],
+            sunDirection[2]
+        );
+        this.bindings.setUniform4f(program, "u_color", BORDER_COLOR);
+        this.gl.lineWidth(1);
+        this.drawLines(program, meshes.countryBorderGeoLines, "a_spherePosition");
+    }
+
+    private drawAtmosphere(
+        view: MapCameraView,
+        dayNightEnabled: boolean,
+        viewSunDirection: GlobePoint
+    ): void {
+        const program = this.atmosphereProgram;
+        if (!program) return;
+        const bounds = this.canvas.getBoundingClientRect();
+        const pixelsPerCssPixel = Math.max(
+            view.width / Math.max(bounds.width, 1),
+            view.height / Math.max(bounds.height, 1)
+        );
+        const strokeWidth = pixelsPerCssPixel / view.globeRadiusPixels;
+
+        this.gl.useProgram(program);
+        this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform1f(program, "u_edgeExtent", 1 + strokeWidth * 5);
+        this.bindings.setUniform1f(program, "u_strokeWidth", strokeWidth);
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
+        this.bindings.setUniform3f(
+            program,
+            "u_sunDirection",
+            viewSunDirection.x,
+            viewSunDirection.y,
+            viewSunDirection.z
+        );
+        this.bindings.bindMesh(program, this.screenQuadBuffer, "a_position", 2);
+        this.gl.enable(this.gl.BLEND);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
+        this.gl.disable(this.gl.BLEND);
+    }
+
+    private drawMeshRange(
+        program: WebGLProgram,
+        mesh: MeshBuffer,
+        firstVertex: number,
+        vertexCount: number,
+        attribute = "a_geo"
+    ): void {
+        if (!mesh.buffer || vertexCount === 0) return;
+        this.bindings.bindMesh(
+            program,
+            mesh.buffer,
+            attribute,
+            mesh.componentCount,
+            mesh.componentType,
+            mesh.normalized
+        );
+        this.gl.drawArrays(this.gl.TRIANGLES, firstVertex, vertexCount);
+    }
+
+    private drawLines(program: WebGLProgram, mesh: MeshBuffer, attribute: string): void {
+        if (!mesh.buffer || mesh.vertexCount === 0) return;
+        this.bindings.bindMesh(
+            program,
+            mesh.buffer,
+            attribute,
+            mesh.componentCount,
+            mesh.componentType,
+            mesh.normalized
+        );
+        this.gl.drawArrays(this.gl.LINES, 0, mesh.vertexCount);
+    }
+
+    private createMesh(
+        data: Float32Array | Int16Array,
+        componentCount = 2,
+        normalized = false
+    ): MeshBuffer {
+        const buffer = this.gl.createBuffer();
+        if (!buffer) throw new Error("Could not allocate the WebGL2 land mesh.");
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, data, this.gl.STATIC_DRAW);
+        return {
+            buffer,
+            vertexCount: data.length / componentCount,
+            componentCount,
+            componentType: data instanceof Int16Array ? this.gl.SHORT : this.gl.FLOAT,
+            normalized
+        };
+    }
+}

@@ -1,20 +1,19 @@
-import { Component, inject } from '@angular/core';
-import { MapView } from '../map-view/map-view';
-import { SVGViewer } from '../../shared/components/svg-viewer/svg-viewer';
-import { Checkbox } from '../../shared/components/checkbox/checkbox';
-import { SearchPanel } from '../search-panel/search-panel';
+import { Component, inject } from "@angular/core";
+import { MapView } from "../map-view/map-view";
+import { SearchPanel } from "../satellite-catalog/ui/search-panel/search-panel";
+import { SatPanel } from "../sat-panel/sat-panel";
+import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 
 @Component({
-  imports: [
-    MapView,
-    SVGViewer,
-    Checkbox,
-    SearchPanel
-  ],
-  selector: 'app-dashboard',
-  styleUrl: './dashboard.scss',
-  templateUrl: './dashboard.html',
+    imports: [MapView, SearchPanel, SatPanel],
+    selector: "app-dashboard",
+    styleUrl: "./dashboard.scss",
+    templateUrl: "./dashboard.html"
 })
 export class Dashboard {
-  
+    /** SERVICES */
+    private readonly satPositionStore = inject(SatellitePositionStore);
+
+    /** SIGNALS */
+    protected readonly activeSatellite = this.satPositionStore.selectedSatellite;
 }

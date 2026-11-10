@@ -34,7 +34,7 @@
                 "input": "public"
               }
             ],
-            "styles": ["node_modules/lenis/dist/lenis.css", "src/styles.scss"]
+            "styles": ["src/styles.scss"]
           },
           "configurations": {
             "production": {
@@ -71,9 +71,6 @@
             }
           },
           "defaultConfiguration": "development"
-        },
-        "test": {
-          "builder": "@angular/build:unit-test"
         }
       }
     }
