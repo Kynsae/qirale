@@ -1,12 +1,12 @@
 import type { OrbitalRegime } from "./orbital-regimes.data";
-import type { SatelliteNetworkCode } from "./satellite-networks.data";
+import type { SatelliteNetwork } from "./satellite-networks.data";
 
 export interface Satellite {
     id: string;
     noradId: number | null;
     type: number;
     name: string;
-    network: SatelliteNetworkCode;
+    network: SatelliteNetwork;
     countryCode: string;
     launchDate: string;
     launchSite: string;

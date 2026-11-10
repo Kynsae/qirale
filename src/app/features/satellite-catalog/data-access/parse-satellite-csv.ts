@@ -1,6 +1,6 @@
 import type { Satellite } from "../domain/satellite.model";
 import { classifyOrbitalRegime } from "../domain/orbital-regime";
-import { classifySatelliteNetwork } from "../domain/satellite-network";
+import { SATELLITE_NETWORKS, type SatelliteNetwork } from "../domain/satellite-networks.data";
 
 /** CONSTANTS */
 const SATELLITE_COLUMNS = [
@@ -8,6 +8,7 @@ const SATELLITE_COLUMNS = [
     "NORAD_ID",
     "TYPE",
     "NAME",
+    "NETWORK",
     "COUNTRY_CODE",
     "LAUNCH_DATE",
     "LAUNCH_SITE",
@@ -25,6 +26,7 @@ const SATELLITE_COLUMNS = [
     "APOAPSIS",
     "PERIAPSIS"
 ] as const;
+const SATELLITE_NETWORK_NAMES = new Set<string>(Object.values(SATELLITE_NETWORKS));
 
 export function parseSatelliteCsv(csvData: string): Satellite[] {
     const [headerRow, ...dataRows] = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
@@ -61,6 +63,7 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             }
             return parsed;
         };
+        const network = networkValue(get("NETWORK"), csvRowNumber);
         const type = number("TYPE");
         if (type === null) {
             throw new Error(`Satellite CSV row ${csvRowNumber} has no object type.`);
@@ -73,7 +76,7 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             noradId: number("NORAD_ID"),
             type,
             name,
-            network: classifySatelliteNetwork(name),
+            network,
             countryCode: get("COUNTRY_CODE"),
             launchDate,
             launchSite: get("LAUNCH_SITE"),
@@ -97,6 +100,11 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             orbitalRegime: classifyOrbitalRegime(satellite)
         };
     });
+}
+
+function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
+    if (SATELLITE_NETWORK_NAMES.has(value)) return value as SatelliteNetwork;
+    throw new Error(`Invalid network in satellite CSV row ${csvRowNumber}: "${value}".`);
 }
 
 function expandCosparId(id: string, launchDate: string): string {

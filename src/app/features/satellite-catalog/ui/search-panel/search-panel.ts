@@ -4,20 +4,16 @@ import { SVGViewer } from "../../../../shared/ui/icon/svg-viewer";
 import { VirtualScroll } from "../../../../shared/ui/virtual-scroll/virtual-scroll";
 import { SatelliteCatalogStore, type SatelliteFilters } from "../../state/satellite-catalog.store";
 import { ORBITAL_REGIMES, type OrbitalRegime } from "../../domain/orbital-regimes.data";
-import {
-    SATELLITE_NETWORK_CODES,
-    SATELLITE_NETWORK_LABELS,
-    type SatelliteNetworkCode
-} from "../../domain/satellite-networks.data";
+import { SATELLITE_NETWORKS, type SatelliteNetwork } from "../../domain/satellite-networks.data";
 import { SatelliteItem } from "../satellite-item/satellite-item";
 import type { Satellite } from "../../domain/satellite.model";
 
-type FilterValue = SatelliteNetworkCode | number | OrbitalRegime;
+type FilterValue = SatelliteNetwork | number | OrbitalRegime;
 type FilterGroup =
     | {
           label: string;
           key: "networks";
-          options: readonly { label: string; value: SatelliteNetworkCode }[];
+          options: readonly { label: string; value: SatelliteNetwork }[];
       }
     | {
           label: string;
@@ -40,12 +36,10 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
     {
         label: "network",
         key: "networks",
-        options: (Object.values(SATELLITE_NETWORK_CODES) as SatelliteNetworkCode[]).map(
-            (network) => ({
-                label: SATELLITE_NETWORK_LABELS[network],
-                value: network
-            })
-        )
+        options: Object.values(SATELLITE_NETWORKS).map((network) => ({
+            label: network,
+            value: network
+        }))
     },
     {
         label: "object type",

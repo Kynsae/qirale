@@ -3,6 +3,7 @@ import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { Satellite } from "../satellite-catalog/domain/satellite.model";
 import { AppIconName } from "../../shared/ui/icon/app-icons.data";
 import { TimeSlider } from "../../shared/ui/time-slider/time-slider";
+import { SatInlineProperty } from "../../shared/ui/sat-inline-property/sat-inline-property";
 
 interface Menu {
     name: string;
@@ -10,14 +11,14 @@ interface Menu {
     items: MenuItem[];
 }
 
-interface MenuItem {
+export interface MenuItem {
     name: string;
     value: number | string | null | undefined;
     unit?: string;
 }
 
 @Component({
-    imports: [SVGViewer, TimeSlider],
+    imports: [SVGViewer, TimeSlider, SatInlineProperty],
     selector: "app-sat-panel",
     styleUrl: "./sat-panel.scss",
     templateUrl: "./sat-panel.html"

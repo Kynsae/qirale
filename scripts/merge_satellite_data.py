@@ -24,6 +24,15 @@ OBJECT_TYPE_CODES = {
     "UNKNOWN": "3",
     "OTHER": "4",
 }
+NETWORK_RULES = (
+    (re.compile(r"\b(?:GPS|NAVSTAR)\b", re.IGNORECASE), "GPS"),
+    (re.compile(r"\bSTARLINK\b", re.IGNORECASE), "STARLINK"),
+    (re.compile(r"\bONE[\s-]?WEB\b", re.IGNORECASE), "ONEWEB"),
+    (re.compile(r"\bIRIDIUM\b", re.IGNORECASE), "IRIDIUM"),
+    (re.compile(r"\bGALILEO\b", re.IGNORECASE), "GALILEO"),
+    (re.compile(r"\b(?:BEIDOU|BEIDU)\b", re.IGNORECASE), "BEIDOU"),
+    (re.compile(r"\b(?:KAIPER|KUIPER)\b", re.IGNORECASE), "KUIPER"),
+)
 
 # Duplicate tags in the requested list are included once, preserving their
 # first occurrence and order.
@@ -32,6 +41,7 @@ OUTPUT_FIELDS = (
     "NORAD_ID",
     "TYPE",
     "NAME",
+    "NETWORK",
     "COUNTRY_CODE",
     "LAUNCH_DATE",
     "LAUNCH_SITE",
@@ -106,6 +116,12 @@ def object_type_code(*values: str | None) -> str:
     return OBJECT_TYPE_CODES.get(object_type, OBJECT_TYPE_CODES["UNKNOWN"])
 
 
+def network_name(name: str) -> str:
+    """Classify a satellite once during CSV conversion and return its network name."""
+    name = name.strip()
+    return next((network for pattern, network in NETWORK_RULES if pattern.search(name)), "OTHER")
+
+
 def epoch_timestamp(value: str | None) -> str:
     """Convert an ISO-8601 GP epoch to Unix seconds, rounded to milliseconds."""
     value = (value or "").strip()
@@ -133,11 +149,14 @@ def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
     launch_date = launch_date_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH"))
     object_id = first_value(gp.get("OBJECT_ID"), satcat.get("OBJECT_ID"), satcat.get("INTLDES"))
 
+    name = first_value(satcat.get("SATNAME"), gp.get("OBJECT_NAME"))
+
     return {
         "COSPAR_ID": compact_cospar_id(object_id, launch_date),
         "NORAD_ID": first_value(gp.get("NORAD_CAT_ID"), satcat.get("NORAD_CAT_ID")),
         "TYPE": object_type_code(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
-        "NAME": first_value(satcat.get("SATNAME"), gp.get("OBJECT_NAME")),
+        "NAME": name,
+        "NETWORK": network_name(name),
         "COUNTRY_CODE": first_value(gp.get("COUNTRY_CODE"), satcat.get("COUNTRY")),
         "LAUNCH_DATE": launch_date,
         "LAUNCH_SITE": first_value(gp.get("SITE"), satcat.get("SITE")),

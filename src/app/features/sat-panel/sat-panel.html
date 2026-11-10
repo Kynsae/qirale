@@ -16,23 +16,20 @@
         <div class="section">
             <p class="sat__name">{{ _satellite()?.name }}</p>
 
-            <div class="section__entry">
-                <p class="section__label">COUNTRY</p>
+            <app-sat-inline-property [property]="{
+                name: 'country',
+                value: _satellite()?.countryCode
+            }"/>
 
-                <p class="section__value">{{ _satellite()?.countryCode }}</p>
-            </div>
+            <app-sat-inline-property [property]="{
+                name: 'network',
+                value: _satellite()?.network
+            }"/>
 
-            <div class="section__entry">
-                <p class="section__label">NETWORK</p>
-
-                <p class="section__value">{{ _satellite()?.network }}</p>
-            </div>
-
-            <div class="section__entry">
-                <p class="section__label">TYPE</p>
-
-                <p class="section__value">{{ _satellite()?.type }}</p>
-            </div>
+            <app-sat-inline-property [property]="{
+                name: 'type',
+                value: _satellite()?.type
+            }"/>
         </div>
 
         @for (menu of MENUS(); track $index) {
@@ -50,13 +47,7 @@
                 }
 
                 @for (item of menu.items; track $index) {
-                    <div class="section__entry">
-                        <p class="section__label">{{ item.name }}</p>
-
-                        <p class="section__value">{{ item.value }}</p>
-                        
-                        <p class="section__unit">{{ item?.unit }}</p>
-                    </div>
+                    <app-sat-inline-property [property]="item"/>
                 }
             </div>
         }
