@@ -339,7 +339,7 @@ export class MapRenderer {
 
         if (this.baseSceneDirty) {
             this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.sceneFramebuffer);
-            this.gl.viewport(view.centerOffsetX, view.centerOffsetY, view.width, view.height);
+            this.gl.viewport(0, 0, view.width, view.height);
             this.gl.clearColor(...BACKGROUND_COLOR);
             this.gl.clear(this.gl.COLOR_BUFFER_BIT);
             this.surfaceLayer.draw(view, this.dayNightEnabled, this.sunDirection);
@@ -347,7 +347,7 @@ export class MapRenderer {
         }
 
         this.drawCachedBaseScene();
-        this.gl.viewport(view.centerOffsetX, view.centerOffsetY, view.width, view.height);
+        this.gl.viewport(0, 0, view.width, view.height);
         this.satelliteLayer.drawOrbit(view, time);
         this.satelliteLayer.drawMarkers(view);
     }

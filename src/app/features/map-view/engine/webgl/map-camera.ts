@@ -23,6 +23,8 @@ export interface MapCameraView {
     pixelRatio: number;
     centerOffsetX: number;
     centerOffsetY: number;
+    centerOffsetClipX: number;
+    centerOffsetClipY: number;
     centerLongitude: number;
     centerLatitude: number;
     centerLatitudeDegrees: number;
@@ -197,6 +199,8 @@ export class MapCamera {
             pixelRatio: this.pixelRatio,
             centerOffsetX: this.centerOffsetX,
             centerOffsetY: this.centerOffsetY,
+            centerOffsetClipX: (2 * this.centerOffsetX) / this.width,
+            centerOffsetClipY: (2 * this.centerOffsetY) / this.height,
             centerLongitude,
             centerLatitude,
             centerLatitudeDegrees: this.centerLatitudeDegrees,

@@ -339,6 +339,12 @@ export class SatelliteLayer {
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
         this.bindings.setUniform2f(program, "u_center", view.centerLongitude, 0);
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
         this.bindings.setUniform2f(program, "u_viewportSize", view.width, view.height);
@@ -394,6 +400,12 @@ export class SatelliteLayer {
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
         this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
         this.bindings.setUniform1f(program, "u_progress", progress);

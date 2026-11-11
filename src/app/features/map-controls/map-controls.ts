@@ -7,6 +7,4 @@ import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
     styleUrl: "./map-controls.scss",
     templateUrl: "./map-controls.html"
 })
-export class MapControls {
-    
-}
+export class MapControls {}

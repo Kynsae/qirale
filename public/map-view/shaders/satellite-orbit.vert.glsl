@@ -15,6 +15,7 @@ uniform mat3 u_rotation;
 uniform vec2 u_globeScale;
 uniform vec2 u_mapScale;
 uniform vec2 u_center;
+uniform vec2 u_centerOffset;
 uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
 uniform vec2 u_viewportSize;
@@ -80,6 +81,7 @@ void main() {
     ? vec2(-directionPixels.y, directionPixels.x) / directionLength
     : vec2(0.0, 1.0);
   clipPosition.xy += perpendicular * a_side * u_lineWidth / u_viewportSize;
+  clipPosition.xy += u_centerOffset;
 
   gl_Position = clipPosition;
   float visibleSegment = u_revealProgress > segmentStartProgress ? 1.0 : 0.0;

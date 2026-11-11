@@ -101,6 +101,12 @@ export class MapSurfaceLayer {
         this.gl.useProgram(program);
         this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
         this.bindings.setUniform4f(program, "u_color", BORDER_COLOR);
         this.gl.lineWidth(1);
@@ -134,6 +140,12 @@ export class MapSurfaceLayer {
         this.gl.useProgram(program);
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
         this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
         this.bindings.setUniform3f(
             program,
@@ -161,6 +173,12 @@ export class MapSurfaceLayer {
         this.gl.useProgram(program);
         this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
 
         for (const offset of view.wrapOffsets) {
@@ -190,6 +208,12 @@ export class MapSurfaceLayer {
         this.gl.useProgram(program);
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
         this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
         this.bindings.setUniform3f(
             program,
@@ -219,6 +243,12 @@ export class MapSurfaceLayer {
 
         this.gl.useProgram(program);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
         this.bindings.setUniform1f(program, "u_edgeExtent", 1 + strokeWidth * 5);
         this.bindings.setUniform1f(program, "u_strokeWidth", strokeWidth);
         this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);

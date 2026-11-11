@@ -20,11 +20,11 @@
 
     &--close {
         width: 0px;
-        
+
         .search__input {
             cursor: pointer;
         }
-        
+
         .panel--bottom,
         .search__icon-close {
             pointer-events: none;
