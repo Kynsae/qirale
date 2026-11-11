@@ -11,6 +11,7 @@
     transition: modal(width);
 
     &--inline {
+        width: 260px;
         position: absolute;
         z-index: 1;
         display: flex;
@@ -19,13 +20,14 @@
 
     &--close {
         width: 0px;
-
+        
         .search__input {
             cursor: pointer;
         }
-
+        
         .panel--bottom,
         .search__icon-close {
+            pointer-events: none;
             transition-delay: 0s;
             transform: translateX(-50%);
             opacity: 0;
@@ -40,11 +42,11 @@
     background-color: var(--surface-050);
     border: 1px solid var(--surface-300);
     backdrop-filter: blur(10px);
+    box-sizing: border-box;
 
     &--top {
         display: flex;
         align-items: center;
-        width: 100%;
     }
 
     &--bottom {

@@ -21,6 +21,8 @@ export interface MapCameraView {
     width: number;
     height: number;
     pixelRatio: number;
+    centerOffsetX: number;
+    centerOffsetY: number;
     centerLongitude: number;
     centerLatitude: number;
     centerLatitudeDegrees: number;
@@ -50,6 +52,8 @@ export class MapCamera {
     private width = 0;
     private height = 0;
     private pixelRatio = 1;
+    private centerOffsetX = 0;
+    private centerOffsetY = 0;
     private mapScalePixels = 0;
     private globeRadiusPixels = 0;
 
@@ -70,10 +74,18 @@ export class MapCamera {
         return this.targetZoom !== null;
     }
 
-    resize(width: number, height: number, pixelRatio: number): void {
+    resize(
+        width: number,
+        height: number,
+        pixelRatio: number,
+        centerOffsetX = 0,
+        centerOffsetY = 0
+    ): void {
         this.width = width;
         this.height = height;
         this.pixelRatio = pixelRatio;
+        this.centerOffsetX = centerOffsetX;
+        this.centerOffsetY = centerOffsetY;
         this.zoom = clamp(this.zoom, this.minimumZoom(), this.maximumZoom());
         if (this.targetZoom !== null) {
             this.targetZoom = clamp(this.targetZoom, this.minimumZoom(), this.maximumZoom());
@@ -183,6 +195,8 @@ export class MapCamera {
             width: this.width,
             height: this.height,
             pixelRatio: this.pixelRatio,
+            centerOffsetX: this.centerOffsetX,
+            centerOffsetY: this.centerOffsetY,
             centerLongitude,
             centerLatitude,
             centerLatitudeDegrees: this.centerLatitudeDegrees,
@@ -217,12 +231,16 @@ export class MapCamera {
         const bounds = this.canvas.getBoundingClientRect();
         const pixelRatioX = this.width / Math.max(bounds.width, 1);
         const pixelRatioY = this.height / Math.max(bounds.height, 1);
+        const boundsCenterX = bounds.left + bounds.width / 2;
+        const boundsCenterY = bounds.top + bounds.height / 2;
         const focusX =
-            ((clientX ?? bounds.left + bounds.width / 2) - (bounds.left + bounds.width / 2)) *
-            pixelRatioX;
+            ((clientX ?? boundsCenterX + this.centerOffsetX / pixelRatioX) - boundsCenterX) *
+                pixelRatioX -
+            this.centerOffsetX;
         const focusY =
-            (bounds.top + bounds.height / 2 - (clientY ?? bounds.top + bounds.height / 2)) *
-            pixelRatioY;
+            (boundsCenterY - (clientY ?? boundsCenterY - this.centerOffsetY / pixelRatioY)) *
+                pixelRatioY -
+            this.centerOffsetY;
 
         if (this.modeValue === "mercator") {
             const focusLongitude =
@@ -282,8 +300,10 @@ export class MapCamera {
         const bounds = this.canvas.getBoundingClientRect();
         const pixelRatioX = this.width / Math.max(bounds.width, 1);
         const pixelRatioY = this.height / Math.max(bounds.height, 1);
-        const offsetX = (clientX - (bounds.left + bounds.width / 2)) * pixelRatioX;
-        const offsetY = (bounds.top + bounds.height / 2 - clientY) * pixelRatioY;
+        const offsetX =
+            (clientX - (bounds.left + bounds.width / 2)) * pixelRatioX - this.centerOffsetX;
+        const offsetY =
+            (bounds.top + bounds.height / 2 - clientY) * pixelRatioY - this.centerOffsetY;
         return offsetX ** 2 + offsetY ** 2 <= this.globeRadiusPixels ** 2;
     }
 
@@ -300,13 +320,15 @@ export class MapCamera {
     }
 
     private clampMercatorCenterY(centerY: number): number {
-        const visibleHalfHeight = this.height / (2 * this.mapScalePixels);
+        const visibleHalfHeight =
+            (this.height / 2 + Math.abs(this.centerOffsetY)) / this.mapScalePixels;
         const maxCenterY = Math.max(0, MERCATOR_LIMIT - visibleHalfHeight);
         return clamp(centerY, -maxCenterY, maxCenterY);
     }
 
     private visibleMercatorWrapOffsets(centerLongitude: number): number[] {
-        const visibleHalfWidth = this.width / (2 * this.mapScalePixels);
+        const visibleHalfWidth =
+            (this.width / 2 + Math.abs(this.centerOffsetX)) / this.mapScalePixels;
         const firstWrap =
             Math.floor((centerLongitude - visibleHalfWidth - Math.PI) / (2 * Math.PI)) + 1;
         const lastWrap =

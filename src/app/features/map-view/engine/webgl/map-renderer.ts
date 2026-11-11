@@ -69,6 +69,7 @@ export class MapRenderer {
     /** DEPENDENCIES */
     constructor(
         private readonly canvas: HTMLCanvasElement,
+        private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
         onSatelliteClick: (catalogIndex: number | null) => void
     ) {
@@ -122,6 +123,7 @@ export class MapRenderer {
         if (typeof ResizeObserver !== "undefined") {
             this.resizeObserver = new ResizeObserver(() => this.resize());
             this.resizeObserver.observe(this.canvas);
+            if (this.viewport) this.resizeObserver.observe(this.viewport);
         } else {
             window.addEventListener("resize", this.resize);
         }
@@ -202,12 +204,23 @@ export class MapRenderer {
         const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
         const width = Math.max(1, Math.round(bounds.width * pixelRatio));
         const height = Math.max(1, Math.round(bounds.height * pixelRatio));
+        const viewportBounds = this.viewport?.getBoundingClientRect();
+        const centerOffsetX = viewportBounds
+            ? (viewportBounds.left + viewportBounds.width / 2 - (bounds.left + bounds.width / 2)) *
+              (width / Math.max(bounds.width, 1))
+            : 0;
+        const centerOffsetY = viewportBounds
+            ? (bounds.top + bounds.height / 2 - (viewportBounds.top + viewportBounds.height / 2)) *
+              (height / Math.max(bounds.height, 1))
+            : 0;
+        const roundedCenterOffsetX = Math.round(centerOffsetX);
+        const roundedCenterOffsetY = Math.round(centerOffsetY);
         if (this.canvas.width !== width || this.canvas.height !== height) {
             this.canvas.width = width;
             this.canvas.height = height;
         }
 
-        this.camera.resize(width, height, pixelRatio);
+        this.camera.resize(width, height, pixelRatio, roundedCenterOffsetX, roundedCenterOffsetY);
         this.gl.viewport(0, 0, width, height);
         this.resizeSceneFramebuffer(width, height);
     };
@@ -326,7 +339,7 @@ export class MapRenderer {
 
         if (this.baseSceneDirty) {
             this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.sceneFramebuffer);
-            this.gl.viewport(0, 0, view.width, view.height);
+            this.gl.viewport(view.centerOffsetX, view.centerOffsetY, view.width, view.height);
             this.gl.clearColor(...BACKGROUND_COLOR);
             this.gl.clear(this.gl.COLOR_BUFFER_BIT);
             this.surfaceLayer.draw(view, this.dayNightEnabled, this.sunDirection);
@@ -334,12 +347,14 @@ export class MapRenderer {
         }
 
         this.drawCachedBaseScene();
+        this.gl.viewport(view.centerOffsetX, view.centerOffsetY, view.width, view.height);
         this.satelliteLayer.drawOrbit(view, time);
         this.satelliteLayer.drawMarkers(view);
     }
 
     private drawCachedBaseScene(): void {
         this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+        this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
         this.gl.disable(this.gl.BLEND);
         this.gl.useProgram(this.sceneBlitProgram);
         this.gl.activeTexture(this.gl.TEXTURE0);

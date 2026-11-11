@@ -523,8 +523,14 @@ export class SatelliteLayer {
                     viewZ >= Math.sqrt(Math.max(0, 1 - projectedRadiusSquared)) - 0.0001;
                 if (!outsideEarthSilhouette && !inFrontOfEarth) continue;
 
-                screenX = (viewX * view.globeScaleX * view.width) / 2 + view.width / 2;
-                screenY = view.height / 2 - (viewY * view.globeScaleY * view.height) / 2;
+                screenX =
+                    (viewX * view.globeScaleX * view.width) / 2 +
+                    view.width / 2 +
+                    view.centerOffsetX;
+                screenY =
+                    view.height / 2 -
+                    (viewY * view.globeScaleY * view.height) / 2 -
+                    view.centerOffsetY;
             } else {
                 const mapX =
                     this.satellitePositions[offset + 3] * (1 - progress) +
@@ -540,10 +546,13 @@ export class SatelliteLayer {
                     const relativeLongitude = mapX + wrapOffset - view.centerLongitude;
                     if (Math.abs(relativeLongitude) > Math.PI + 0.000001) continue;
                     const wrappedX =
-                        (relativeLongitude * view.mapScaleX * view.width) / 2 + view.width / 2;
+                        (relativeLongitude * view.mapScaleX * view.width) / 2 +
+                        view.width / 2 +
+                        view.centerOffsetX;
                     const wrappedY =
                         view.height / 2 -
-                        ((mapY - view.centerMercatorY) * view.mapScaleY * view.height) / 2;
+                        ((mapY - view.centerMercatorY) * view.mapScaleY * view.height) / 2 -
+                        view.centerOffsetY;
                     const wrapDistanceSquared =
                         ((wrappedX - pointerX) / pixelRatioX) ** 2 +
                         ((wrappedY - pointerY) / pixelRatioY) ** 2;

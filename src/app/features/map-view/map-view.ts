@@ -21,6 +21,7 @@ import { SatellitePositionStore } from "./state/satellite-position.store";
 })
 export class MapView implements AfterViewInit, OnDestroy {
     /** SERVICES */
+    private readonly host = inject(ElementRef<HTMLElement>);
     private readonly mapAssets = inject(MapAssetsData);
     private readonly satelliteCatalog = inject(SatelliteCatalogStore);
     private readonly satellitePositions = inject(SatellitePositionStore);
@@ -57,6 +58,7 @@ export class MapView implements AfterViewInit, OnDestroy {
         try {
             this.renderer = new MapRenderer(
                 this.mapCanvas().nativeElement,
+                this.host.nativeElement.parentElement,
                 (message) => {
                     this.status.set(message);
                 },
