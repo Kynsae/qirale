@@ -1,12 +1,8 @@
 @use "transitions" as *;
 
 .container {
-    position: fixed;
-    top: var(--space-md);
-    left: var(--space-md);
-
     width: 260px;
-    height: calc(100% - var(--space-md) * 2);
+    height: 100%;
 
     display: flex;
     flex-direction: column;
@@ -15,12 +11,14 @@
     transition: modal(width);
 
     &--inline {
+        position: absolute;
+        z-index: 1;
         display: flex;
         gap: var(--space-xs);
     }
 
     &--close {
-        width: 180px;
+        width: 0px;
 
         .search__input {
             cursor: pointer;
@@ -55,6 +53,7 @@
 
         display: flex;
         flex-direction: column;
+        margin-top: calc(1lh + var(--space-sm) * 3);
 
         transition: modal(transform, opacity);
         transition-delay: 0.1s;
