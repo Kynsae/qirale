@@ -136,11 +136,11 @@
         &--solid {
             background-color: transparent;
             border: 1px solid var(--surface-200);
-            padding: var(--space-sm);
-            color: var(--surface-800);
+            // color: var(--surface-800);
         }
 
         &--active {
+            color: var(--surface-800);
             background-color: var(--surface-100);
         }
 

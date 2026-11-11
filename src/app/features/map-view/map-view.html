@@ -1,15 +1,7 @@
-<main class="viewer" aria-label="Map viewer">
-    <canvas
-        #mapCanvas
-        class="viewer__canvas"
-        [attr.aria-label]="
-            mode() === 'globe'
-                ? 'World map. Drag to rotate and scroll to zoom the globe.'
-                : 'World map. Drag to pan and scroll to zoom the Mercator map.'
-        "
-    ></canvas>
+<canvas #mapCanvas class="map-view"></canvas>
 
-    <!-- <button
+<!-- <main class="viewer">
+  <button
     class="viewer__mode-switch"
     type="button"
     [attr.aria-pressed]="mode() === 'mercator'"
@@ -38,5 +30,5 @@
 
   @if (status()) {
     <p class="viewer__status" role="status">{{ status() }}</p>
-  } -->
-</main>
+  }
+</main> -->

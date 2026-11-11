@@ -1,20 +1,22 @@
 @use "transitions" as *;
 
 .container {
-    position: fixed;
+    position: relative;
 
-    top: var(--space-md);
-    bottom: var(--space-md);
-    right: var(--space-md);
+    width: 0;
+    height: 100%;
 
-    width: 260px;
+    transition: modal(transform, width, opacity);
 
-    transition: modal(transform, opacity);
+    pointer-events: none;
+    transform: translateX(50%);
+    opacity: 0;
 
-    &--hide {
-        pointer-events: none;
-        transform: translateX(50%);
-        opacity: 0;
+    &--show {
+        width: 260px;
+        pointer-events: all;
+        transform: translateX(0%);
+        opacity: 1;
     }
 }
 

@@ -119,6 +119,10 @@ export class SearchPanel {
         return this.selectedValues(group).length === group.options.length;
     }
 
+    protected isGroupActive(group: FilterGroup): boolean {
+        return this.selectedValues(group).length > 0;
+    }
+
     protected isGroupPartial(group: FilterGroup): boolean {
         const selectedCount = this.selectedValues(group).length;
         return selectedCount > 0 && selectedCount < group.options.length;

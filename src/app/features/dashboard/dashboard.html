@@ -1,7 +1,9 @@
 <div class="interface">
-    <app-map-view></app-map-view>
-
     <app-search-panel></app-search-panel>
-
+    
+    <div class="viewport">
+        <app-map-view></app-map-view>
+    </div>
+    
     <app-sat-panel [satellite]="activeSatellite()"></app-sat-panel>
 </div>

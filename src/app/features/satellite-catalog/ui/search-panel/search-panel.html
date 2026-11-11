@@ -40,7 +40,7 @@
                 @for (filter of filterGroups; track filter.key) {
                     <details class="box">
                         <summary
-                            [class.box__header--active]="isGroupChecked(filter)"
+                            [class.box__header--active]="isGroupActive(filter)"
                             class="box__header box__header--solid"
                         >
                             <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />

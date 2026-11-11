@@ -36,7 +36,6 @@ export class MapInputController {
         this.pointerVelocityX = 0;
         this.pointerVelocityY = 0;
         this.canvas.setPointerCapture(event.pointerId);
-        this.canvas.classList.add("is-dragging");
         event.preventDefault();
     };
 
@@ -71,7 +70,6 @@ export class MapInputController {
 
         const wasClick = wasActivePointer && event.type === "pointerup" && !this.pointerMoved;
         this.dragPointerId = null;
-        this.canvas.classList.remove("is-dragging");
 
         if (wasClick) this.onClick(event.clientX, event.clientY);
 
