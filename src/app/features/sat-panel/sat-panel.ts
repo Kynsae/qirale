@@ -36,7 +36,10 @@ export class SatPanel {
         }
     });
 
-    protected readonly isOpen = computed(() => this.satellite() !== null);
+    protected readonly isOpen = linkedSignal<Satellite | null, boolean>({
+        source: this.satellite,
+        computation: (satellite) => satellite !== null
+    });
 
     public readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
@@ -48,7 +51,8 @@ export class SatPanel {
                 items: [
                     {
                         name: "aos",
-                        description: "Time the satellite rises above the horizon.",
+                        description:
+                            "Acquisition Of Signal - Time the satellite rises above the horizon.",
                         value: "08:21",
                         unit: "UTC"
                     },
@@ -60,7 +64,7 @@ export class SatPanel {
                     },
                     {
                         name: "los",
-                        description: "Time the satellite drops below the horizon.",
+                        description: "Loss Of Signal - Time the satellite drops below the horizon.",
                         value: "09:34",
                         unit: "UTC"
                     }
@@ -72,18 +76,18 @@ export class SatPanel {
                 items: [
                     {
                         name: "latitude",
-                        description: "North–south position in degrees.",
+                        description: "North-south position in degrees.",
                         value: "41.841082",
                         unit: "DEG"
                     },
                     {
                         name: "longitude",
-                        description: "East–west position in degrees.",
+                        description: "East-west position in degrees.",
                         value: "32.126587",
                         unit: "DEG"
                     },
                     {
-                        name: "azimut",
+                        name: "azimuth",
                         description: "Direction to the satellite along the horizon.",
                         value: "43.5",
                         unit: "DEG"
@@ -96,7 +100,7 @@ export class SatPanel {
                     },
                     {
                         name: "speed",
-                        description: "Satellite's current speed.",
+                        description: "Satellite's orbital speed.",
                         value: "1498",
                         unit: "KM/h"
                     },
@@ -148,7 +152,8 @@ export class SatPanel {
                     {
                         name: "period",
                         description: "Time taken to complete one orbit.",
-                        value: satellite?.period
+                        value: satellite?.period,
+                        unit: "MIN"
                     },
                     {
                         name: "periapsis",
@@ -222,11 +227,15 @@ export class SatPanel {
                     },
                     {
                         name: "bstar",
-                        description: "Orbital drag term used to model atmospheric resistance.",
+                        description: "SGP4 parameter used to model atmospheric resistance.",
                         value: satellite?.bstar
-                    },
+                    }
                 ]
             }
         ];
     });
+
+    protected close(): void {
+        this.isOpen.set(false);
+    }
 }

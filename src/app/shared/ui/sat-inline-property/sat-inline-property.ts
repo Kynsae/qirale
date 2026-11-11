@@ -29,11 +29,7 @@ export class SatInlineProperty {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 
         this.timeout = setTimeout(() => {
-            this.tooltipManager.open(
-                this.property().description,
-                rect,
-                TooltipAlignment.LEFT
-            );
+            this.tooltipManager.open(this.property().description, rect, TooltipAlignment.LEFT);
         }, this.TOOLTIP_SHOW_TIMEOUT_MS);
     }
 

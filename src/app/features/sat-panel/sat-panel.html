@@ -3,7 +3,11 @@
         <app-svg-viewer class="icon-xs control__icon" icon="expand" />
         <app-svg-viewer class="icon-xs control__icon" icon="bookmark" />
 
-        <app-svg-viewer class="icon-xs control__icon control__icon--close" icon="close" />
+        <app-svg-viewer
+            (click)="close()"
+            class="icon-xs control__icon control__icon--close"
+            icon="close"
+        />
     </div>
 
     <div class="panel">
@@ -16,23 +20,29 @@
         <div class="section">
             <p class="sat__name">{{ _satellite()?.name }}</p>
 
-            <app-sat-inline-property [property]="{
-                name: 'country',
-                description: 'Country associated with the satellite.',
-                value: _satellite()?.countryCode
-            }"/>
+            <app-sat-inline-property
+                [property]="{
+                    name: 'country',
+                    description: 'Country associated with the satellite.',
+                    value: _satellite()?.countryCode
+                }"
+            />
 
-            <app-sat-inline-property [property]="{
-                name: 'network',
-                description: 'Satellite network or operator.',
-                value: _satellite()?.network
-            }"/>
+            <app-sat-inline-property
+                [property]="{
+                    name: 'network',
+                    description: 'Satellite network or operator.',
+                    value: _satellite()?.network
+                }"
+            />
 
-            <app-sat-inline-property [property]="{
-                name: 'type',
-                description: 'Classification of the satellite.',
-                value: _satellite()?.type
-            }"/>
+            <app-sat-inline-property
+                [property]="{
+                    name: 'type',
+                    description: 'Classification of the satellite.',
+                    value: _satellite()?.type
+                }"
+            />
         </div>
 
         @for (menu of MENUS(); track $index) {
@@ -45,12 +55,12 @@
                     {{ menu.name }}
                 </div>
 
-                @if(menu.name == "next pass") {
+                @if (menu.name == "next pass") {
                     <app-time-slider></app-time-slider>
                 }
 
                 @for (item of menu.items; track $index) {
-                    <app-sat-inline-property [property]="item"/>
+                    <app-sat-inline-property [property]="item" />
                 }
             </div>
         }

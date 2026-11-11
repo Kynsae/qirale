@@ -1,12 +1,13 @@
 import { Service, computed, effect, inject, signal } from "@angular/core";
 import type { OrbitalRegime } from "../domain/orbital-regimes.data";
 import type { SatelliteNetwork } from "../domain/satellite-networks.data";
+import type { SatelliteType } from "../domain/satellite-types.data";
 import type { Satellite } from "../domain/satellite.model";
 import { SatelliteCatalogData } from "../data-access/satellite-catalog.data";
 
 export interface SatelliteFilters {
     networks: readonly SatelliteNetwork[];
-    objectTypes: readonly number[];
+    objectTypes: readonly SatelliteType[];
     orbitalRegimes: readonly OrbitalRegime[];
 }
 

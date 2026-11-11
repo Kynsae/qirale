@@ -1,28 +1,32 @@
 <div
     [class.container--hide]="!isOpen()"
-    [class]="config()?.align"
-    [style.left.px]="config()?.x"
-    [style.top.px]="config()?.y"
-    [style.height.px]="config()?.align === 'left' ? config()?.anchorHeight : null"
-    class="container"
+    [class]="'container container--' + alignment()"
+    [style.left.px]="layout()?.left"
+    [style.top.px]="layout()?.top"
+    [style.height.px]="layout()?.height"
 >
-    <div class="tooltip-body">
-        <div class="content">
+    <div [class]="'tooltip-body tooltip-body--' + alignment()">
+        <div [class]="'content content--' + alignment()">
             <p>{{ config()?.text }}</p>
         </div>
 
-        <div class="cap">
-            <div class="cap__block cap__start"></div>
+        <div [class]="'cap cap--' + alignment()">
+            <div [class]="'cap__block cap__start cap__block--' + alignment() + '-start'"></div>
 
-            <div class="arrow">
-                <svg class="arrow__icon" width="10" height="18">
-                    <path class="arrow__icon-fill" d="M2.44 2.23A1.5 1.5 0 0 1 2 1.17v15.66c0-.4.16-.78.44-1.06l5-5a2.5 2.5 0 0 0 0-3.54z"/>
-                    <path class="arrow__icon-stroke" d="M1.5 0v1.17a2 2 0 0 0 .59 1.42l5 5a2 2 0 0 1 0 2.82l-5 5a2 2 0 0 0-.59 1.42V18"/>
+            <div [class]="'arrow arrow--' + alignment()">
+                <svg [class]="'arrow__icon arrow__icon--' + alignment()" width="10" height="18">
+                    <path
+                        class="arrow__icon-fill"
+                        d="M2.44 2.23A1.5 1.5 0 0 1 2 1.17v15.66c0-.4.16-.78.44-1.06l5-5a2.5 2.5 0 0 0 0-3.54z"
+                    />
+                    <path
+                        class="arrow__icon-stroke"
+                        d="M1.5 0v1.17a2 2 0 0 0 .59 1.42l5 5a2 2 0 0 1 0 2.82l-5 5a2 2 0 0 0-.59 1.42V18"
+                    />
                 </svg>
             </div>
 
-            <div class="cap__block cap__end"></div>
+            <div [class]="'cap__block cap__end cap__block--' + alignment() + '-end'"></div>
         </div>
     </div>
-
 </div>

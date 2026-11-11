@@ -5,7 +5,10 @@
         <div class="slider__marker"></div>
 
         <div class="slider__bar">
-            <div class="slider__bar slider__bar-progress" [style.width.%]="cursorPercentage()"></div>
+            <div
+                class="slider__bar slider__bar-progress"
+                [style.width.%]="cursorPercentage()"
+            ></div>
             <div class="slider__cursor" [style.left.%]="cursorPercentage()"></div>
         </div>
 

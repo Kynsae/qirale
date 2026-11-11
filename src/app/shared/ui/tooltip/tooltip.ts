@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
 import { TooltipAlignment, TooltipManager } from "./tooltip-manager";
 
 @Component({
@@ -14,4 +14,30 @@ export class Tooltip {
     /** SIGNALS */
     protected readonly config = this.tooltipManager.config.asReadonly();
     protected readonly isOpen = this.tooltipManager.isOpen.asReadonly();
+    protected readonly TooltipAlignment = TooltipAlignment;
+    protected readonly alignment = computed(() => this.config()?.align ?? TooltipAlignment.LEFT);
+    protected readonly layout = computed(() => {
+        const config = this.config();
+
+        if (!config) {
+            return null;
+        }
+
+        const sidePlacement =
+            config.align === TooltipAlignment.LEFT || config.align === TooltipAlignment.RIGHT;
+        const centeredPlacement =
+            config.align === TooltipAlignment.TOP || config.align === TooltipAlignment.BOTTOM;
+
+        return {
+            left:
+                config.x +
+                (config.align === TooltipAlignment.RIGHT
+                    ? config.anchorWidth
+                    : centeredPlacement
+                      ? config.anchorWidth / 2
+                      : 0),
+            top: config.y + (config.align === TooltipAlignment.BOTTOM ? config.anchorHeight : 0),
+            height: sidePlacement ? config.anchorHeight : null
+        };
+    });
 }

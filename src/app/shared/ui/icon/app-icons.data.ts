@@ -101,7 +101,7 @@ export const APP_ICONS = {
             d: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
             fill: "currentColor"
         }
-    ],
+    ]
 } satisfies Record<string, SVGPath[]>;
 
 export type AppIconName = keyof typeof APP_ICONS;

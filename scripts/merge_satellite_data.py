@@ -17,12 +17,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "public" / "data"
 LOGGER = logging.getLogger(__name__)
 COSPAR_ID_PATTERN = re.compile(r"^(?P<year>\d{4})-(?P<launch_piece>\d{3}[A-Z]{1,3})$")
-OBJECT_TYPE_CODES = {
-    "PAYLOAD": "0",
-    "ROCKET BODY": "1",
-    "DEBRIS": "2",
-    "UNKNOWN": "3",
-    "OTHER": "4",
+OBJECT_TYPE_NAMES = {
+    "PAYLOAD": "PAYLOAD",
+    "ROCKET BODY": "ROCKET BODY",
+    "DEBRIS": "DEBRIS",
+    "UNKNOWN": "UNKNOWN",
+    "OTHER": "OTHER",
 }
 NETWORK_RULES = (
     (re.compile(r"\b(?:GPS|NAVSTAR)\b", re.IGNORECASE), "GPS"),
@@ -111,9 +111,9 @@ def bstar_value(value: str | None) -> str:
     return formatted.rstrip("0").rstrip(".")
 
 
-def object_type_code(*values: str | None) -> str:
+def object_type_name(*values: str | None) -> str:
     object_type = first_value(*values).upper()
-    return OBJECT_TYPE_CODES.get(object_type, OBJECT_TYPE_CODES["UNKNOWN"])
+    return OBJECT_TYPE_NAMES.get(object_type, OBJECT_TYPE_NAMES["UNKNOWN"])
 
 
 def network_name(name: str) -> str:
@@ -154,7 +154,7 @@ def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
     return {
         "COSPAR_ID": compact_cospar_id(object_id, launch_date),
         "NORAD_ID": first_value(gp.get("NORAD_CAT_ID"), satcat.get("NORAD_CAT_ID")),
-        "TYPE": object_type_code(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
+        "TYPE": object_type_name(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
         "NAME": name,
         "NETWORK": network_name(name),
         "COUNTRY_CODE": first_value(gp.get("COUNTRY_CODE"), satcat.get("COUNTRY")),

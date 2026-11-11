@@ -1,6 +1,7 @@
 import type { Satellite } from "../domain/satellite.model";
 import { classifyOrbitalRegime } from "../domain/orbital-regime";
 import { SATELLITE_NETWORKS, type SatelliteNetwork } from "../domain/satellite-networks.data";
+import { SATELLITE_TYPES, type SatelliteType } from "../domain/satellite-types.data";
 
 /** CONSTANTS */
 const SATELLITE_COLUMNS = [
@@ -27,6 +28,7 @@ const SATELLITE_COLUMNS = [
     "PERIAPSIS"
 ] as const;
 const SATELLITE_NETWORK_NAMES = new Set<string>(Object.values(SATELLITE_NETWORKS));
+const SATELLITE_TYPE_NAMES = new Set<string>(Object.values(SATELLITE_TYPES));
 
 export function parseSatelliteCsv(csvData: string): Satellite[] {
     const [headerRow, ...dataRows] = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
@@ -64,10 +66,7 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             return parsed;
         };
         const network = networkValue(get("NETWORK"), csvRowNumber);
-        const type = number("TYPE");
-        if (type === null) {
-            throw new Error(`Satellite CSV row ${csvRowNumber} has no object type.`);
-        }
+        const type = satelliteTypeValue(get("TYPE"), csvRowNumber);
 
         const launchDate = get("LAUNCH_DATE");
         const name = get("NAME");
@@ -105,6 +104,11 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
 function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
     if (SATELLITE_NETWORK_NAMES.has(value)) return value as SatelliteNetwork;
     throw new Error(`Invalid network in satellite CSV row ${csvRowNumber}: "${value}".`);
+}
+
+function satelliteTypeValue(value: string, csvRowNumber: number): SatelliteType {
+    if (SATELLITE_TYPE_NAMES.has(value)) return value as SatelliteType;
+    throw new Error(`Invalid object type in satellite CSV row ${csvRowNumber}: "${value}".`);
 }
 
 function expandCosparId(id: string, launchDate: string): string {

@@ -5,10 +5,11 @@ import { VirtualScroll } from "../../../../shared/ui/virtual-scroll/virtual-scro
 import { SatelliteCatalogStore, type SatelliteFilters } from "../../state/satellite-catalog.store";
 import { ORBITAL_REGIMES, type OrbitalRegime } from "../../domain/orbital-regimes.data";
 import { SATELLITE_NETWORKS, type SatelliteNetwork } from "../../domain/satellite-networks.data";
+import { SATELLITE_TYPES, type SatelliteType } from "../../domain/satellite-types.data";
 import { SatelliteItem } from "../satellite-item/satellite-item";
 import type { Satellite } from "../../domain/satellite.model";
 
-type FilterValue = SatelliteNetwork | number | OrbitalRegime;
+type FilterValue = SatelliteNetwork | SatelliteType | OrbitalRegime;
 type FilterGroup =
     | {
           label: string;
@@ -18,7 +19,7 @@ type FilterGroup =
     | {
           label: string;
           key: "objectTypes";
-          options: readonly { label: string; value: number }[];
+          options: readonly { label: string; value: SatelliteType }[];
       }
     | {
           label: string;
@@ -44,13 +45,10 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
     {
         label: "object type",
         key: "objectTypes",
-        options: [
-            { label: "payload", value: 0 },
-            { label: "rocket body", value: 1 },
-            { label: "debris", value: 2 },
-            { label: "unknown", value: 3 },
-            { label: "other", value: 4 }
-        ]
+        options: Object.values(SATELLITE_TYPES).map((type) => ({
+            label: type.toLowerCase(),
+            value: type
+        }))
     },
     {
         label: "orbital regimes",

@@ -1,15 +1,11 @@
-<div
-    class="entry"
->
-    <p 
-        (mouseenter)="onMouseEnter($event)"
-        (mouseleave)="onMouseLeave()" 
-        class="entry__label"
-    >
+<div class="entry">
+    <p (mouseenter)="onMouseEnter($event)" (mouseleave)="onMouseLeave()" class="entry__label">
         {{ property().name }}
     </p>
 
-    <p class="entry__value">{{ property().value }}</p>
+    <p class="entry__value">{{ property().value || "NULL" }}</p>
 
-    <p class="entry__unit">{{ property()?.unit }}</p>
+    @if (property()?.unit) {
+        <p class="entry__unit">{{ property()?.unit }}</p>
+    }
 </div>
