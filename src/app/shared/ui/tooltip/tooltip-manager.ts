@@ -8,11 +8,11 @@ export enum TooltipAlignment {
 }
 
 interface TooltipConfig {
+    text: string;
     x: number;
     y: number;
     anchorHeight: number;
     align: TooltipAlignment;
-    text: string;
 }
 
 @Service()
@@ -28,8 +28,15 @@ export class TooltipManager {
 	 * @param align - Alignment relative to the anchor position.
 	 * @param anchorHeight - Height of the element the tooltip is anchored to.
 	 */
-    public open(text: string, x: number, y: number, align: TooltipAlignment, anchorHeight: number): void {
-        this.config.set({ x, y, align, anchorHeight, text });
+    public open(text: string, rect: DOMRect, align: TooltipAlignment): void {
+        this.config.set({ 
+            text, 
+            x: rect.left,
+            y: rect.top,
+            anchorHeight: rect.height,
+            align
+        });
+        
         this.isOpen.set(true);
     }
 

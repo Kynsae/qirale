@@ -13,6 +13,7 @@ interface Menu {
 
 export interface MenuItem {
     name: string;
+    description: string;
     value: number | string | null | undefined;
     unit?: string;
 }
@@ -47,16 +48,19 @@ export class SatPanel {
                 items: [
                     {
                         name: "aos",
+                        description: "Time the satellite rises above the horizon.",
                         value: "08:21",
                         unit: "UTC"
                     },
                     {
                         name: "peak",
+                        description: "Time the satellite reaches its highest point in the sky.",
                         value: "08:35",
                         unit: "UTC"
                     },
                     {
                         name: "los",
+                        description: "Time the satellite drops below the horizon.",
                         value: "09:34",
                         unit: "UTC"
                     }
@@ -68,31 +72,37 @@ export class SatPanel {
                 items: [
                     {
                         name: "latitude",
+                        description: "North–south position in degrees.",
                         value: "41.841082",
                         unit: "DEG"
                     },
                     {
                         name: "longitude",
+                        description: "East–west position in degrees.",
                         value: "32.126587",
                         unit: "DEG"
                     },
                     {
                         name: "azimut",
+                        description: "Direction to the satellite along the horizon.",
                         value: "43.5",
                         unit: "DEG"
                     },
                     {
                         name: "elevation",
+                        description: "Angle of the satellite above the horizon.",
                         value: "32.9",
                         unit: "DEG"
                     },
                     {
                         name: "speed",
+                        description: "Satellite's current speed.",
                         value: "1498",
                         unit: "KM/h"
                     },
                     {
                         name: "altitude",
+                        description: "Satellite's height above Earth's surface.",
                         value: "459.7",
                         unit: "KM"
                     }
@@ -104,20 +114,24 @@ export class SatPanel {
                 items: [
                     {
                         name: "callsign",
+                        description: "Radio identifier used to contact the satellite.",
                         value: "PLQ9"
                     },
                     {
                         name: "uplink",
+                        description: "Frequency used to transmit signals to the satellite.",
                         value: "145.900",
                         unit: "MHz"
                     },
                     {
                         name: "downlink",
+                        description: "Frequency used by the satellite to transmit signals back.",
                         value: "432.300",
                         unit: "MHz"
                     },
                     {
                         name: "mode",
+                        description: "Radio transmission mode.",
                         value: "FM"
                     }
                 ]
@@ -128,29 +142,35 @@ export class SatPanel {
                 items: [
                     {
                         name: "orbital_regime",
+                        description: "Category of orbit based on its altitude and shape.",
                         value: satellite?.orbitalRegime
                     },
                     {
                         name: "period",
+                        description: "Time taken to complete one orbit.",
                         value: satellite?.period
                     },
                     {
                         name: "periapsis",
+                        description: "Lowest altitude in the orbit.",
                         value: satellite?.periapsis,
                         unit: "KM"
                     },
                     {
                         name: "apoapsis",
+                        description: "Highest altitude in the orbit.",
                         value: satellite?.apoapsis,
                         unit: "KM"
                     },
                     {
                         name: "inclination",
+                        description: "Angle of the orbit relative to Earth's equator.",
                         value: satellite?.inclination,
                         unit: "DEG"
                     },
                     {
                         name: "eccentricity",
+                        description: "How much the orbit differs from a circle.",
                         value: satellite?.eccentricity
                     }
                 ]
@@ -161,18 +181,22 @@ export class SatPanel {
                 items: [
                     {
                         name: "cospar_id",
+                        description: "International identifier assigned to the space object.",
                         value: satellite?.id
                     },
                     {
                         name: "norad_id",
+                        description: "Catalog number assigned by NORAD.",
                         value: satellite?.noradId
                     },
                     {
                         name: "launch_date",
+                        description: "Date the satellite was launched.",
                         value: satellite?.launchDate
                     },
                     {
                         name: "launch_site",
+                        description: "Location from which the satellite was launched.",
                         value: satellite?.launchSite
                     }
                 ]
@@ -183,18 +207,22 @@ export class SatPanel {
                 items: [
                     {
                         name: "mean_anomaly",
+                        description: "Orbital angle used to locate the satellite at its epoch.",
                         value: satellite?.meanAnomaly
                     },
                     {
                         name: "mean_motion",
+                        description: "Number of orbits completed per day.",
                         value: satellite?.meanMotion
                     },
                     {
                         name: "revolution",
+                        description: "Orbit count at the element set's reference time.",
                         value: satellite?.revAtEpoch
                     },
                     {
                         name: "bstar",
+                        description: "Orbital drag term used to model atmospheric resistance.",
                         value: satellite?.bstar
                     },
                 ]

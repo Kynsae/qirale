@@ -18,16 +18,19 @@
 
             <app-sat-inline-property [property]="{
                 name: 'country',
+                description: 'Country associated with the satellite.',
                 value: _satellite()?.countryCode
             }"/>
 
             <app-sat-inline-property [property]="{
                 name: 'network',
+                description: 'Satellite network or operator.',
                 value: _satellite()?.network
             }"/>
 
             <app-sat-inline-property [property]="{
                 name: 'type',
+                description: 'Classification of the satellite.',
                 value: _satellite()?.type
             }"/>
         </div>
