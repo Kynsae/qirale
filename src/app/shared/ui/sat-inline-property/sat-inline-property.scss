@@ -8,13 +8,6 @@
     &:hover {
         background-color: var(--surface-200);
     }
-
-    &__helper {
-        position: fixed;
-        background-color: red;
-        left: -10px;
-        z-index: 100;
-    }
     
     &__label {
         color: var(--surface-500);

@@ -1,9 +1,10 @@
 import { Component } from "@angular/core";
-import { RouterOutlet } from "@angular/router";
+import { Dashboard } from "./features/dashboard/dashboard";
+import { Tooltip } from "./shared/ui/tooltip/tooltip";
 
 @Component({
     selector: "app-root",
-    imports: [RouterOutlet],
+    imports: [Dashboard, Tooltip],
     styleUrl: "./app.scss",
     templateUrl: "./app.html"
 })
