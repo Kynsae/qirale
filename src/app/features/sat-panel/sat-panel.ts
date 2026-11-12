@@ -1,9 +1,10 @@
-import { Component, computed, input, linkedSignal } from "@angular/core";
+import { Component, computed, inject, input, linkedSignal } from "@angular/core";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { Satellite } from "../satellite-catalog/domain/satellite.model";
 import { AppIconName } from "../../shared/ui/icon/app-icons.data";
 import { TimeSlider } from "../../shared/ui/time-slider/time-slider";
 import { SatInlineProperty } from "../../shared/ui/sat-inline-property/sat-inline-property";
+import { SatViewManager } from "../sat-model-view/sat-view-manager";
 
 interface Menu {
     name: string;
@@ -25,6 +26,9 @@ export interface MenuItem {
     templateUrl: "./sat-panel.html"
 })
 export class SatPanel {
+    /** SERVICES */
+    private readonly satViewManager = inject(SatViewManager);
+
     /** INPUTS */
     public readonly satellite = input<Satellite | null>(null);
 
@@ -234,6 +238,10 @@ export class SatPanel {
             }
         ];
     });
+
+    protected openSatView(): void {
+        this.satViewManager.isOpen.set(true);
+    }
 
     protected close(): void {
         this.isOpen.set(false);

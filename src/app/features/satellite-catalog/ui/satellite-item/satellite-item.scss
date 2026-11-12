@@ -4,8 +4,15 @@
 
 .container {
     box-sizing: border-box;
+    display: block;
+    width: 100%;
     padding: var(--space-sm);
+    border: 0;
     border-bottom: 1px solid var(--surface-200);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: transparent;
     cursor: pointer;
     overflow: hidden;
 
@@ -15,7 +22,13 @@
         background-color: var(--surface-200);
     }
 
+    &:focus-visible {
+        outline: 2px solid var(--surface-500);
+        outline-offset: -2px;
+    }
+
     &__name {
+        display: block;
         font-size: 14px;
         margin-bottom: 5px;
         overflow: hidden;

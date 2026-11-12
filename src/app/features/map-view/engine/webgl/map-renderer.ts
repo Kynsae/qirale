@@ -1,10 +1,15 @@
 import type { MapAssets } from "../assets/map-assets.model";
 import type { MapViewMode } from "../../models/map-view-mode";
-import type { SatelliteOrbit, SatellitePositionSnapshot } from "../orbit/satellite-position.model";
+import {
+    SATELLITE_POSITION_STRIDE,
+    type SatelliteOrbit,
+    type SatellitePositionSnapshot
+} from "../orbit/satellite-position.model";
 import { calculateSunDirection } from "../geometry/sun-direction";
+import { latitudeFromMercatorY } from "../geometry/projection";
 import { MapInputController } from "../input/map-input-controller";
 import { createShaderProgram } from "./shader-program";
-import { MapCamera } from "./map-camera";
+import { clamp, MapCamera, type GlobePoint } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { SatelliteLayer } from "./satellite-layer";
 import { WebGLBindings } from "./webgl-bindings";
@@ -59,6 +64,9 @@ export class MapRenderer {
     private animationFrame = 0;
     private readonly sunRefreshTimer: number;
     private isDestroyed = false;
+    private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
+    private readonly positionIndexByCatalogIndex = new Map<number, number>();
+    private centeredSatelliteCatalogIndex: number | null = null;
 
     /** CONTEXT EVENT HANDLERS */
     private readonly onContextLost = (event: Event): void => {
@@ -146,11 +154,31 @@ export class MapRenderer {
 
     setSatellitePositions(snapshot: SatellitePositionSnapshot | null): void {
         if (this.isDestroyed) return;
+        this.satellitePositionSnapshot = snapshot;
+        this.positionIndexByCatalogIndex.clear();
+        snapshot?.catalogIndices?.forEach((catalogIndex, positionIndex) => {
+            this.positionIndexByCatalogIndex.set(catalogIndex, positionIndex);
+        });
         this.satelliteLayer.setPositions(snapshot);
     }
 
     setActiveSatelliteCatalogIndex(catalogIndex: number | null): void {
         this.satelliteLayer.setActiveCatalogIndex(catalogIndex);
+    }
+
+    centerOnSatellite(catalogIndex: number, snapshot: SatellitePositionSnapshot): boolean {
+        if (snapshot !== this.satellitePositionSnapshot) this.setSatellitePositions(snapshot);
+        const position = this.getSatelliteCenterPosition(catalogIndex, snapshot);
+        if (!position) return false;
+
+        this.inputController.stopInertia();
+        this.camera.centerOnLocation(
+            position.longitude,
+            latitudeFromMercatorY(position.mercatorY),
+            position.globePosition
+        );
+        this.centeredSatelliteCatalogIndex = this.camera.isCenterAnimating ? catalogIndex : null;
+        return true;
     }
 
     setSelectedOrbit(orbit: SatelliteOrbit | null): void {
@@ -318,11 +346,28 @@ export class MapRenderer {
         if (this.isDestroyed) return;
 
         const zoomWasActive = this.camera.isZoomAnimating;
+        const centerWasActive = this.camera.isCenterAnimating;
+        if (centerWasActive && this.centeredSatelliteCatalogIndex !== null) {
+            const snapshot = this.satellitePositionSnapshot;
+            const position = snapshot
+                ? this.getSatelliteCenterPosition(this.centeredSatelliteCatalogIndex, snapshot)
+                : null;
+            if (position) {
+                this.camera.updateCenterTarget(
+                    position.longitude,
+                    latitudeFromMercatorY(position.mercatorY),
+                    position.globePosition
+                );
+            }
+        }
         this.camera.advanceZoom(time);
-        if (zoomWasActive) this.baseSceneDirty = true;
+        this.camera.advanceCenter(time);
+        if (zoomWasActive || centerWasActive) this.baseSceneDirty = true;
+        if (!this.camera.isCenterAnimating) this.centeredSatelliteCatalogIndex = null;
         this.draw(time);
         if (
             this.camera.isZoomAnimating ||
+            this.camera.isCenterAnimating ||
             (this.satelliteLayer.hasSatellites &&
                 this.surfaceLayer.isReady &&
                 this.satelliteLayer.isReady) ||
@@ -331,6 +376,52 @@ export class MapRenderer {
             this.scheduleFrame();
         }
     };
+
+    private getSatelliteCenterPosition(
+        catalogIndex: number,
+        snapshot: SatellitePositionSnapshot
+    ): {
+        longitude: number;
+        mercatorY: number;
+        globePosition: GlobePoint;
+    } | null {
+        const satelliteCount = snapshot.positions.length / SATELLITE_POSITION_STRIDE;
+        const positionIndex = snapshot.catalogIndices
+            ? this.positionIndexByCatalogIndex.get(catalogIndex)
+            : catalogIndex < satelliteCount
+              ? catalogIndex
+              : undefined;
+        if (positionIndex === undefined || positionIndex >= satelliteCount) return null;
+
+        const progress = clamp(
+            (Date.now() - snapshot.sampleTime) / Math.max(snapshot.sampleDurationMs, 1),
+            0,
+            1
+        );
+        const offset = positionIndex * SATELLITE_POSITION_STRIDE;
+        const interpolate = (startOffset: number, endOffset: number): number =>
+            snapshot.positions[offset + startOffset] * (1 - progress) +
+            snapshot.positions[offset + endOffset] * progress;
+        const position = {
+            longitude: interpolate(3, 8),
+            mercatorY: interpolate(4, 9),
+            globePosition: {
+                x: interpolate(0, 5),
+                y: interpolate(1, 6),
+                z: interpolate(2, 7)
+            }
+        };
+        if (
+            !Number.isFinite(position.longitude) ||
+            !Number.isFinite(position.mercatorY) ||
+            !Number.isFinite(position.globePosition.x) ||
+            !Number.isFinite(position.globePosition.y) ||
+            !Number.isFinite(position.globePosition.z)
+        ) {
+            return null;
+        }
+        return position;
+    }
 
     private draw(time: number): void {
         if (!this.surfaceLayer.isReady || !this.satelliteLayer.isReady) return;

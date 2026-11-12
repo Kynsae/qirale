@@ -1,13 +1,13 @@
-<div class="container">
-    <p class="container__name">{{ satellite().name }}</p>
+<button (click)="selected.emit(satellite())" class="container" type="button">
+    <span class="container__name">{{ satellite().name }}</span>
 
-    <div class="container__property">
-        <p class="container__property-label">NETWORK</p>
-        <p class="container__property-value">{{ satellite().network }}</p>
-    </div>
+    <span class="container__property">
+        <span class="container__property-label">NETWORK</span>
+        <span class="container__property-value">{{ satellite().network }}</span>
+    </span>
 
-    <div class="container__property">
-        <p class="container__property-label">TYPE</p>
-        <p class="container__property-value">{{ satellite().type }}</p>
-    </div>
-</div>
+    <span class="container__property">
+        <span class="container__property-label">TYPE</span>
+        <span class="container__property-value">{{ satellite().type }}</span>
+    </span>
+</button>

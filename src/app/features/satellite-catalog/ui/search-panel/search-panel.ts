@@ -8,6 +8,7 @@ import { SATELLITE_NETWORKS, type SatelliteNetwork } from "../../domain/satellit
 import { SATELLITE_TYPES, type SatelliteType } from "../../domain/satellite-types.data";
 import { SatelliteItem } from "../satellite-item/satellite-item";
 import type { Satellite } from "../../domain/satellite.model";
+import { SatellitePositionStore } from "../../../map-view/state/satellite-position.store";
 
 type FilterValue = SatelliteNetwork | SatelliteType | OrbitalRegime;
 type FilterGroup =
@@ -74,6 +75,7 @@ const SORT_OPTIONS: readonly SortOption[] = [
 export class SearchPanel {
     /** SERVICES */
     protected readonly catalog = inject(SatelliteCatalogStore);
+    private readonly satellitePositions = inject(SatellitePositionStore);
 
     /** CONSTANTS */
     protected readonly filterGroups = FILTER_GROUPS;
@@ -101,6 +103,15 @@ export class SearchPanel {
 
     protected onSearchInput(event: Event): void {
         this.catalog.setSearchQuery((event.target as HTMLInputElement).value);
+    }
+
+    protected onSatelliteSelected(satellite: Satellite): void {
+        const catalogIndex = this.catalog
+            .satellites()
+            .findIndex((catalogSatellite) => catalogSatellite.id === satellite.id);
+        if (catalogIndex < 0 || !this.satellitePositions.selectSatellite(catalogIndex)) return;
+
+        this.satellitePositions.requestCenterOnSatellite(catalogIndex);
     }
 
     protected openPanel(): void {

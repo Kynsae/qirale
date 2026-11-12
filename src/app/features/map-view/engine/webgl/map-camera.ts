@@ -9,6 +9,7 @@ const MAX_GLOBE_ZOOM = 10;
 const MAX_MAP_ZOOM = 10;
 const ZOOM_SMOOTHING_TIME_MS = 140;
 const ZOOM_SETTLE_THRESHOLD = 0.001;
+const CENTER_ANIMATION_DURATION_MS = 650;
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
 const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
 const GLOBE_ZOOM_POLE_STABILITY = 0.1;
@@ -51,6 +52,11 @@ export class MapCamera {
     private zoomAnchorY?: number;
     private zoomUsesGlobeAnchor = false;
     private zoomLastTime = 0;
+    private targetCenterLongitude: number | null = null;
+    private targetCenterLatitude: number | null = null;
+    private centerStartLongitude = 0;
+    private centerStartLatitude = 0;
+    private centerAnimationStartedAt: number | null = null;
     private width = 0;
     private height = 0;
     private pixelRatio = 1;
@@ -74,6 +80,10 @@ export class MapCamera {
 
     get isZoomAnimating(): boolean {
         return this.targetZoom !== null;
+    }
+
+    get isCenterAnimating(): boolean {
+        return this.targetCenterLongitude !== null && this.targetCenterLatitude !== null;
     }
 
     resize(
@@ -108,7 +118,63 @@ export class MapCamera {
         this.onInvalidate();
     }
 
+    centerOnLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+        this.targetZoom = null;
+        this.zoomLastTime = 0;
+        this.zoomAnchorX = undefined;
+        this.zoomAnchorY = undefined;
+        this.zoomUsesGlobeAnchor = false;
+        this.startCenterAnimation(this.resolveCenterTarget(longitude, latitude, globePosition));
+        this.onInvalidate();
+    }
+
+    updateCenterTarget(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+        if (!this.isCenterAnimating) return;
+        const target = this.resolveCenterTarget(
+            longitude,
+            latitude,
+            globePosition,
+            this.centerStartLongitude
+        );
+        this.targetCenterLongitude = nearestEquivalentAngle(
+            target.longitude,
+            this.centerStartLongitude
+        );
+        this.targetCenterLatitude = target.latitude;
+    }
+
+    advanceCenter(time: number): void {
+        const targetLongitude = this.targetCenterLongitude;
+        const targetLatitude = this.targetCenterLatitude;
+        if (targetLongitude === null || targetLatitude === null) return;
+
+        this.centerAnimationStartedAt ??= time;
+        const progress = clamp(
+            (time - this.centerAnimationStartedAt) / CENTER_ANIMATION_DURATION_MS,
+            0,
+            1
+        );
+        const easedProgress = progress * progress * (3 - 2 * progress);
+        const longitude =
+            this.centerStartLongitude +
+            normalizeRadians(targetLongitude - this.centerStartLongitude) * easedProgress;
+        const latitude =
+            this.centerStartLatitude + (targetLatitude - this.centerStartLatitude) * easedProgress;
+
+        this.centerLongitudeDegrees = wrapLongitude((longitude * 180) / Math.PI);
+        this.centerLatitudeDegrees = latitude;
+        if (this.modeValue === "mercator") this.constrainMercatorCenter();
+
+        if (progress === 1) {
+            this.centerLongitudeDegrees = wrapLongitude((targetLongitude * 180) / Math.PI);
+            this.centerLatitudeDegrees = targetLatitude;
+            if (this.modeValue === "mercator") this.constrainMercatorCenter();
+            this.cancelCenterAnimation();
+        }
+    }
+
     pan(deltaX: number, deltaY: number): void {
+        this.cancelCenterAnimation();
         const bounds = this.canvas.getBoundingClientRect();
         const pixelRatioX = this.width / Math.max(bounds.width, 1);
         const pixelRatioY = this.height / Math.max(bounds.height, 1);
@@ -142,6 +208,7 @@ export class MapCamera {
     }
 
     zoomBy(factor: number, clientX?: number, clientY?: number): void {
+        this.cancelCenterAnimation();
         const currentTarget = this.targetZoom ?? this.zoom;
         const nextZoom = clamp(currentTarget * factor, this.minimumZoom(), this.maximumZoom());
         if (nextZoom === currentTarget) return;
@@ -219,6 +286,72 @@ export class MapCamera {
 
     private minimumZoom(): number {
         return this.modeValue === "globe" ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM;
+    }
+
+    private startCenterAnimation(target: CenterTarget): void {
+        this.centerStartLongitude = (this.centerLongitudeDegrees * Math.PI) / 180;
+        this.centerStartLatitude = this.centerLatitudeDegrees;
+        const targetLongitude = nearestEquivalentAngle(target.longitude, this.centerStartLongitude);
+        const targetLatitude = target.latitude;
+        this.targetCenterLongitude = targetLongitude;
+        this.targetCenterLatitude = targetLatitude;
+        this.centerAnimationStartedAt = null;
+
+        if (this.reducedMotionQuery.matches) {
+            this.centerLongitudeDegrees = wrapLongitude((targetLongitude * 180) / Math.PI);
+            this.centerLatitudeDegrees = targetLatitude;
+            if (this.modeValue === "mercator") this.constrainMercatorCenter();
+            this.cancelCenterAnimation();
+        }
+    }
+
+    private resolveCenterTarget(
+        longitude: number,
+        latitude: number,
+        globePosition?: GlobePoint,
+        referenceLongitude = (this.centerLongitudeDegrees * Math.PI) / 180
+    ): CenterTarget {
+        if (this.modeValue === "globe") {
+            const latitudeRadians = (latitude * Math.PI) / 180;
+            const point = globePosition ?? {
+                x: Math.cos(latitudeRadians) * Math.sin(longitude),
+                y: Math.sin(latitudeRadians),
+                z: Math.cos(latitudeRadians) * Math.cos(longitude)
+            };
+            const length = Math.hypot(point.x, point.y, point.z);
+            const normalizedPoint =
+                Number.isFinite(length) && length > 1e-8
+                    ? { x: point.x / length, y: point.y / length, z: point.z / length }
+                    : {
+                          x: Math.cos(latitudeRadians) * Math.sin(longitude),
+                          y: Math.sin(latitudeRadians),
+                          z: Math.cos(latitudeRadians) * Math.cos(longitude)
+                      };
+            const horizontalLength = Math.hypot(normalizedPoint.x, normalizedPoint.z);
+            return {
+                longitude:
+                    horizontalLength < 1e-8
+                        ? referenceLongitude
+                        : nearestEquivalentAngle(
+                              Math.atan2(normalizedPoint.x, normalizedPoint.z),
+                              referenceLongitude
+                          ),
+                latitude: (Math.atan2(normalizedPoint.y, horizontalLength) * 180) / Math.PI
+            };
+        }
+
+        const wrappedLongitude = (wrapLongitude((longitude * 180) / Math.PI) * Math.PI) / 180;
+        const latitudeY = this.clampMercatorCenterY(mercatorY(clamp(latitude, -85, 85)));
+        return {
+            longitude: nearestEquivalentAngle(wrappedLongitude, referenceLongitude),
+            latitude: latitudeFromMercatorY(latitudeY)
+        };
+    }
+
+    private cancelCenterAnimation(): void {
+        this.targetCenterLongitude = null;
+        this.targetCenterLatitude = null;
+        this.centerAnimationStartedAt = null;
     }
 
     private maximumZoom(): number {
@@ -341,6 +474,11 @@ export class MapCamera {
         for (let wrap = firstWrap; wrap <= lastWrap; wrap += 1) offsets.push(wrap * 2 * Math.PI);
         return offsets;
     }
+}
+
+interface CenterTarget {
+    longitude: number;
+    latitude: number;
 }
 
 export interface GlobePoint {

@@ -1,0 +1,20 @@
+@use "transitions" as *;
+
+.container {
+    position: fixed;
+    width: 100vw;
+    height: 100vh;
+    background-color: black;
+
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.9);
+
+    transition: modal(opacity, transform);
+
+    &--show {
+        opacity: 1;
+        pointer-events: all;
+        transform: scale(1.0);
+    }
+}

@@ -138,7 +138,10 @@
                 [trackBy]="trackSatellite"
             >
                 <ng-template let-satellite>
-                    <app-satellite-item [satellite]="satellite" />
+                    <app-satellite-item
+                        (selected)="onSatelliteSelected($event)"
+                        [satellite]="satellite"
+                    />
                 </ng-template>
             </app-virtual-scroll>
         </div>

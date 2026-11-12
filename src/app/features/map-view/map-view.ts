@@ -30,6 +30,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     protected readonly mode = signal<MapViewMode>("globe");
     protected readonly dayNightEnabled = signal(false);
     protected readonly status = signal("Loading map data…");
+    private readonly rendererReady = signal(false);
 
     /** VIEW QUERIES */
     private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>("mapCanvas");
@@ -51,6 +52,15 @@ export class MapView implements AfterViewInit, OnDestroy {
         effect(() => {
             const activeCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
             this.renderer?.setActiveSatelliteCatalogIndex(activeCatalogIndex);
+        });
+        effect(() => {
+            const request = this.satellitePositions.centerRequest();
+            const positions = this.satellitePositions.positions();
+            if (!request || !positions || !this.rendererReady() || !this.renderer) return;
+
+            if (this.renderer.centerOnSatellite(request.catalogIndex, positions)) {
+                this.satellitePositions.completeCenterRequest(request.requestId);
+            }
         });
     }
 
@@ -78,6 +88,7 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setActiveSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()
             );
+            this.rendererReady.set(true);
             void this.mapAssets
                 .load()
                 .then((assets) => {
