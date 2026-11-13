@@ -3,9 +3,12 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": []
+    "types": [],
+    "paths": {
+      // npm's prestart/prebuild hooks compile the workspace ESM and declarations first.
+      "@satview/line-art": ["./packages/line-art/dist/index"],
+      "@satview/glb-loader": ["./packages/glb-loader/dist/index"]
+    }
   },
-  "include": [
-    "src/**/*.ts"
-  ]
+  "include": ["src/**/*.ts"]
 }

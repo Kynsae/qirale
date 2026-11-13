@@ -3,9 +3,17 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "prestart": "npm run build:packages",
     "start": "ng serve",
+    "prebuild": "npm run build:packages",
     "build": "ng build",
+    "prewatch": "npm run build:packages",
     "watch": "ng build --watch --configuration development",
+    "build:line-art": "npm run build --workspace=@satview/line-art",
+    "build:glb-loader": "npm run build --workspace=@satview/glb-loader",
+    "build:packages": "npm run build:line-art && npm run build:glb-loader",
+    "test:line-art": "npm test --workspace=@satview/line-art",
+    "test:glb-loader": "npm test --workspace=@satview/glb-loader",
     "format:check": "npx prettier --check \"src\"",
     "format": "npx prettier --write \"src\""
   },
@@ -24,8 +32,13 @@
     ]
   },
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "packageManager": "npm@12.2.0",
   "dependencies": {
+    "@satview/line-art": "0.1.0",
+    "@satview/glb-loader": "0.1.0",
     "@angular/common": "^22.2.0",
     "@angular/compiler": "^22.2.0",
     "@angular/core": "^22.2.0",

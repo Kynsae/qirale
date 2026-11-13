@@ -5,6 +5,8 @@
 /tmp
 /out-tsc
 /bazel-out
+/packages/line-art/dist/
+/packages/glb-loader/dist/
 
 # Node
 /node_modules

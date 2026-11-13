@@ -32,6 +32,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "**/*",
+                "input": "packages/glb-loader/assets/draco",
+                "output": "data/draco"
               }
             ],
             "styles": ["src/styles.scss"]

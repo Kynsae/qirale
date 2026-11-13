@@ -1,0 +1,474 @@
+import type { MeshGeometry } from "@satview/glb-loader";
+import { DEFAULT_LINE_ART_OPTIONS, LineArtEffect, type LineArtMesh } from "@satview/line-art";
+import { OrbitCamera } from "./orbit-camera";
+import { MODEL_FRAGMENT_SHADER, MODEL_VERTEX_SHADER } from "./model-shaders";
+import { ModelDepthTarget } from "./model-depth-target";
+import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
+import { createLineArtFrame } from "./line-art-frame";
+import { createOrbitGuideSegments } from "./orbit-guide-geometry";
+import { OrbitGuideRenderer } from "./orbit-guide-renderer";
+import { createProgram } from "./webgl-program";
+
+const MAX_PIXEL_RATIO = 3;
+const MIN_PIXEL_RATIO = 2;
+const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
+
+interface GpuMesh {
+    positionBuffer: WebGLBuffer;
+    indexBuffer: WebGLBuffer;
+    indexCount: number;
+}
+
+interface ModelBounds {
+    minX: number;
+    minY: number;
+    minZ: number;
+    maxX: number;
+    maxY: number;
+    maxZ: number;
+}
+
+type Vector3 = [number, number, number];
+
+/** Owns WebGL resources and draws mesh geometry for the current camera state. */
+export class WebGLModelRenderer {
+    private readonly gl: WebGL2RenderingContext;
+    private readonly program: WebGLProgram;
+    private readonly meshes: GpuMesh[] = [];
+    private readonly resizeObserver?: ResizeObserver;
+    private lineArt?: LineArtEffect;
+    private orbitGuide?: OrbitGuideRenderer;
+    private depthTarget?: ModelDepthTarget;
+    private creaseThresholdDegrees = DEFAULT_LINE_ART_OPTIONS.creaseThresholdDegrees;
+    private readonly scale: number;
+    private readonly positionLocation: number;
+    private readonly uniformCenter: WebGLUniformLocation;
+    private readonly uniformScale: WebGLUniformLocation;
+    private readonly uniformYaw: WebGLUniformLocation;
+    private readonly uniformPitch: WebGLUniformLocation;
+    private readonly uniformDistance: WebGLUniformLocation;
+    private readonly uniformAspect: WebGLUniformLocation;
+    private readonly uniformZoom: WebGLUniformLocation;
+    private isDestroyed = false;
+
+    private readonly onContextLost = (event: Event): void => {
+        event.preventDefault();
+        this.onError("The 3D model stopped because the WebGL2 context was lost.");
+    };
+
+    private readonly resize = (): void => {
+        if (this.isDestroyed) return;
+        const pixelRatio = getRenderPixelRatio();
+        const width = Math.max(1, Math.round(this.canvas.clientWidth * pixelRatio));
+        const height = Math.max(1, Math.round(this.canvas.clientHeight * pixelRatio));
+        if (this.canvas.width === width && this.canvas.height === height) return;
+        this.canvas.width = width;
+        this.canvas.height = height;
+        this.depthTarget?.resize(width, height);
+        this.render();
+    };
+
+    constructor(
+        private readonly canvas: HTMLCanvasElement,
+        private readonly geometry: MeshGeometry[],
+        private readonly camera: OrbitCamera,
+        private readonly onError: (message: string) => void
+    ) {
+        if (geometry.length === 0) throw new Error("The GLB contains no triangle meshes.");
+        const bounds = getBounds(geometry);
+        const center: Vector3 = [
+            (bounds.minX + bounds.maxX) * 0.5,
+            (bounds.minY + bounds.maxY) * 0.5,
+            (bounds.minZ + bounds.maxZ) * 0.5
+        ];
+        camera.setHomeCenter(center);
+        this.scale =
+            1 /
+            Math.max(
+                Math.hypot(
+                    bounds.maxX - bounds.minX,
+                    bounds.maxY - bounds.minY,
+                    bounds.maxZ - bounds.minZ
+                ) * 0.5,
+                0.001
+            );
+
+        const context = canvas.getContext("webgl2", {
+            alpha: false,
+            // The offscreen target is single-sampled; shader coverage antialiases strokes.
+            antialias: false,
+            depth: true,
+            stencil: false
+        });
+        if (!context) throw new Error("WebGL2 is unavailable in this browser.");
+        this.gl = context;
+        this.program = createProgram(
+            context,
+            MODEL_VERTEX_SHADER,
+            MODEL_FRAGMENT_SHADER,
+            "the model shader program"
+        );
+        try {
+            this.positionLocation = this.requireAttribute("a_position");
+            this.uniformCenter = this.requireUniform("u_center");
+            this.uniformScale = this.requireUniform("u_scale");
+            this.uniformYaw = this.requireUniform("u_yaw");
+            this.uniformPitch = this.requireUniform("u_pitch");
+            this.uniformDistance = this.requireUniform("u_distance");
+            this.uniformAspect = this.requireUniform("u_aspect");
+            this.uniformZoom = this.requireUniform("u_zoom");
+            for (const mesh of geometry) this.meshes.push(this.createMesh(mesh));
+            const lineArtMeshes: LineArtMesh[] = geometry.map((mesh) => {
+                const positions = mesh.attributes["POSITION"];
+                if (!positions || positions.itemSize !== 3) {
+                    throw new Error("A decoded mesh is missing three-component positions.");
+                }
+                return { positions: positions.values, indices: mesh.indices };
+            });
+            this.lineArt = new LineArtEffect(context, lineArtMeshes);
+            const guideRadius =
+                Math.hypot((bounds.maxX - bounds.minX) * 0.5, (bounds.maxZ - bounds.minZ) * 0.5) *
+                2.2;
+            const guideBaseline = bounds.minY - (bounds.maxY - bounds.minY) * 0.005;
+            const guideAnchor: Vector3 = [center[0], guideBaseline, center[2]];
+            const aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 1;
+            const fit = Math.min(aspect, 1);
+            const guideScreenCenter: [number, number] = [
+                0,
+                ((guideBaseline - center[1]) * Math.cos(camera.pitch) * this.scale * fit) /
+                    (BASE_ORTHOGRAPHIC_HALF_HEIGHT * camera.zoom) +
+                    GUIDE_SCREEN_VERTICAL_OFFSET_NDC
+            ];
+            this.orbitGuide = new OrbitGuideRenderer(
+                context,
+                createOrbitGuideSegments(center[0], guideBaseline, center[2], guideRadius),
+                guideAnchor,
+                guideScreenCenter
+            );
+            this.depthTarget = new ModelDepthTarget(
+                context,
+                Math.max(1, canvas.width),
+                Math.max(1, canvas.height)
+            );
+        } catch (error) {
+            this.destroy();
+            throw error;
+        }
+
+        context.enable(context.DEPTH_TEST);
+        context.disable(context.CULL_FACE);
+        context.clearColor(0, 0, 0, 1);
+        canvas.addEventListener("webglcontextlost", this.onContextLost);
+        if (typeof ResizeObserver !== "undefined") {
+            this.resizeObserver = new ResizeObserver(this.resize);
+            this.resizeObserver.observe(canvas);
+        } else {
+            window.addEventListener("resize", this.resize);
+        }
+        this.resize();
+        this.render();
+    }
+
+    render(): void {
+        if (this.isDestroyed || !this.lineArt || !this.orbitGuide || !this.depthTarget) return;
+        const gl = this.gl;
+        gl.colorMask(true, true, true, true);
+        this.depthTarget.begin(this.canvas.width, this.canvas.height);
+        gl.enable(gl.DEPTH_TEST);
+        gl.useProgram(this.program);
+        gl.uniform3fv(this.uniformCenter, this.camera.center);
+        gl.uniform1f(this.uniformScale, this.scale);
+        gl.uniform1f(this.uniformYaw, this.camera.yaw);
+        gl.uniform1f(this.uniformPitch, this.camera.pitch);
+        gl.uniform1f(this.uniformDistance, this.camera.distance);
+        gl.uniform1f(this.uniformAspect, this.canvas.width / this.canvas.height);
+        gl.uniform1f(this.uniformZoom, this.camera.zoom);
+
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        for (const mesh of this.meshes) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positionBuffer);
+            gl.enableVertexAttribArray(this.positionLocation);
+            gl.vertexAttribPointer(this.positionLocation, 3, gl.FLOAT, false, 0, 0);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
+            gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_INT, 0);
+        }
+        gl.disable(gl.BLEND);
+        this.depthTarget.present();
+        const viewportWidth = this.canvas.width;
+        const viewportHeight = this.canvas.height;
+        const pixelRatio = getRenderPixelRatio();
+        this.lineArt.render(
+            createLineArtFrame(
+                this.camera,
+                this.camera.center,
+                this.scale,
+                viewportWidth,
+                viewportHeight,
+                pixelRatio,
+                this.depthTarget.depthTexture
+            )
+        );
+        this.orbitGuide.render(
+            this.camera,
+            this.camera.center,
+            this.scale,
+            viewportWidth / viewportHeight,
+            viewportWidth,
+            viewportHeight,
+            pixelRatio,
+            this.depthTarget.depthTexture
+        );
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+    }
+
+    pick(clientX: number, clientY: number): Vector3 | undefined {
+        const rect = this.canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return undefined;
+
+        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+        const aspect = rect.width / rect.height;
+        const fit = Math.min(aspect, 1);
+        const halfHeight = BASE_ORTHOGRAPHIC_HALF_HEIGHT * this.camera.zoom;
+        const rayOriginView: Vector3 = [
+            (ndcX * halfHeight * aspect) / fit,
+            (ndcY * halfHeight) / fit,
+            this.camera.distance
+        ];
+        const rayDirectionView: Vector3 = [0, 0, -1];
+        const cameraOffset = inverseRotate(rayOriginView, this.camera.yaw, this.camera.pitch);
+        const rayDirection = inverseRotate(
+            rayDirectionView,
+            this.camera.yaw,
+            this.camera.pitch
+        ).map((value) => value / this.scale) as Vector3;
+        const rayOrigin: Vector3 = [
+            this.camera.center[0]! + cameraOffset[0] / this.scale,
+            this.camera.center[1]! + cameraOffset[1] / this.scale,
+            this.camera.center[2]! + cameraOffset[2] / this.scale
+        ];
+
+        let closestDistance = Infinity;
+        let closestPoint: Vector3 | undefined;
+        for (const mesh of this.geometry) {
+            const positions = mesh.attributes["POSITION"]?.values;
+            if (!positions) continue;
+            for (let i = 0; i < mesh.indices.length; i += 3) {
+                const indexA = mesh.indices[i];
+                const indexB = mesh.indices[i + 1];
+                const indexC = mesh.indices[i + 2];
+                if (indexA === undefined || indexB === undefined || indexC === undefined) continue;
+
+                const point = intersectRayTriangle(
+                    rayOrigin,
+                    rayDirection,
+                    positions,
+                    indexA,
+                    indexB,
+                    indexC
+                );
+                if (!point || point.distance >= closestDistance) continue;
+                closestDistance = point.distance;
+                closestPoint = point.position;
+            }
+        }
+        return closestPoint;
+    }
+
+    destroy(): void {
+        if (this.isDestroyed) return;
+        this.isDestroyed = true;
+        this.resizeObserver?.disconnect();
+        if (!this.resizeObserver) window.removeEventListener("resize", this.resize);
+        this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
+        this.lineArt?.dispose();
+        this.orbitGuide?.destroy();
+        this.depthTarget?.destroy();
+        for (const mesh of this.meshes) {
+            this.gl.deleteBuffer(mesh.positionBuffer);
+            this.gl.deleteBuffer(mesh.indexBuffer);
+        }
+        this.gl.deleteProgram(this.program);
+    }
+
+    setCreaseThresholdDegrees(degrees: number): void {
+        if (!Number.isFinite(degrees)) return;
+        this.creaseThresholdDegrees = Math.max(0, Math.min(180, degrees));
+        this.lineArt?.setOptions({ creaseThresholdDegrees: this.creaseThresholdDegrees });
+        this.render();
+    }
+
+    private createMesh(mesh: MeshGeometry): GpuMesh {
+        const positions = mesh.attributes["POSITION"];
+        if (!positions || positions.itemSize !== 3 || positions.values.length === 0) {
+            throw new Error("A decoded mesh has invalid position data.");
+        }
+        if (mesh.indices.length === 0 || mesh.indices.length % 3 !== 0) {
+            throw new Error("A decoded mesh has invalid triangle indices.");
+        }
+
+        const buffers: WebGLBuffer[] = [];
+        try {
+            const positionBuffer = this.createBuffer(
+                this.gl.ARRAY_BUFFER,
+                positions.values,
+                buffers
+            );
+            const indexBuffer = this.createBuffer(
+                this.gl.ELEMENT_ARRAY_BUFFER,
+                mesh.indices,
+                buffers
+            );
+            return { positionBuffer, indexBuffer, indexCount: mesh.indices.length };
+        } catch (error) {
+            for (const buffer of buffers) this.gl.deleteBuffer(buffer);
+            throw error;
+        }
+    }
+
+    private createBuffer(
+        target: number,
+        data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>,
+        ownedBuffers: WebGLBuffer[]
+    ): WebGLBuffer {
+        const buffer = this.gl.createBuffer();
+        if (!buffer) throw new Error("Could not allocate model geometry on the GPU.");
+        ownedBuffers.push(buffer);
+        this.gl.bindBuffer(target, buffer);
+        this.gl.bufferData(target, data, this.gl.STATIC_DRAW);
+        return buffer;
+    }
+
+    private requireAttribute(name: string): number {
+        const location = this.gl.getAttribLocation(this.program, name);
+        if (location < 0) throw new Error(`The model shader is missing ${name}.`);
+        return location;
+    }
+
+    private requireUniform(name: string): WebGLUniformLocation {
+        const location = this.gl.getUniformLocation(this.program, name);
+        if (!location) throw new Error(`The model shader is missing ${name}.`);
+        return location;
+    }
+}
+
+function inverseRotate(vector: Vector3, yaw: number, pitch: number): Vector3 {
+    const afterPitch: Vector3 = [
+        vector[0],
+        Math.cos(pitch) * vector[1] - Math.sin(pitch) * vector[2],
+        Math.sin(pitch) * vector[1] + Math.cos(pitch) * vector[2]
+    ];
+    return [
+        Math.cos(yaw) * afterPitch[0] + Math.sin(yaw) * afterPitch[2],
+        afterPitch[1],
+        -Math.sin(yaw) * afterPitch[0] + Math.cos(yaw) * afterPitch[2]
+    ];
+}
+
+function intersectRayTriangle(
+    origin: Vector3,
+    direction: Vector3,
+    positions: Float32Array<ArrayBuffer>,
+    indexA: number,
+    indexB: number,
+    indexC: number
+): { distance: number; position: Vector3 } | undefined {
+    const offsetA = indexA * 3;
+    const offsetB = indexB * 3;
+    const offsetC = indexC * 3;
+    const ax = positions[offsetA];
+    const ay = positions[offsetA + 1];
+    const az = positions[offsetA + 2];
+    const bx = positions[offsetB];
+    const by = positions[offsetB + 1];
+    const bz = positions[offsetB + 2];
+    const cx = positions[offsetC];
+    const cy = positions[offsetC + 1];
+    const cz = positions[offsetC + 2];
+    if (
+        ax === undefined ||
+        ay === undefined ||
+        az === undefined ||
+        bx === undefined ||
+        by === undefined ||
+        bz === undefined ||
+        cx === undefined ||
+        cy === undefined ||
+        cz === undefined
+    ) {
+        return undefined;
+    }
+
+    const edge1: Vector3 = [bx - ax, by - ay, bz - az];
+    const edge2: Vector3 = [cx - ax, cy - ay, cz - az];
+    const pVector = cross(direction, edge2);
+    const determinant = dot(edge1, pVector);
+    if (Math.abs(determinant) < 1e-8) return undefined;
+
+    const inverseDeterminant = 1 / determinant;
+    const tVector: Vector3 = [origin[0] - ax, origin[1] - ay, origin[2] - az];
+    const u = dot(tVector, pVector) * inverseDeterminant;
+    if (u < 0 || u > 1) return undefined;
+
+    const qVector = cross(tVector, edge1);
+    const v = dot(direction, qVector) * inverseDeterminant;
+    if (v < 0 || u + v > 1) return undefined;
+
+    const distance = dot(edge2, qVector) * inverseDeterminant;
+    if (distance <= 0) return undefined;
+    return {
+        distance,
+        position: [
+            origin[0] + direction[0] * distance,
+            origin[1] + direction[1] * distance,
+            origin[2] + direction[2] * distance
+        ]
+    };
+}
+
+function cross(a: Vector3, b: Vector3): Vector3 {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+function dot(a: Vector3, b: Vector3): number {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function getRenderPixelRatio(): number {
+    const devicePixelRatio = window.devicePixelRatio || 1;
+    return Math.min(Math.max(devicePixelRatio * 1.25, MIN_PIXEL_RATIO), MAX_PIXEL_RATIO);
+}
+
+function getBounds(meshes: MeshGeometry[]): ModelBounds {
+    const bounds: ModelBounds = {
+        minX: Infinity,
+        minY: Infinity,
+        minZ: Infinity,
+        maxX: -Infinity,
+        maxY: -Infinity,
+        maxZ: -Infinity
+    };
+
+    for (const mesh of meshes) {
+        const positions = mesh.attributes["POSITION"];
+        if (!positions || positions.itemSize !== 3) {
+            throw new Error("A decoded mesh is missing three-component positions.");
+        }
+        for (let i = 0; i < positions.values.length; i += positions.itemSize) {
+            const x = positions.values[i];
+            const y = positions.values[i + 1];
+            const z = positions.values[i + 2];
+            if (x === undefined || y === undefined || z === undefined) continue;
+            bounds.minX = Math.min(bounds.minX, x);
+            bounds.minY = Math.min(bounds.minY, y);
+            bounds.minZ = Math.min(bounds.minZ, z);
+            bounds.maxX = Math.max(bounds.maxX, x);
+            bounds.maxY = Math.max(bounds.maxY, y);
+            bounds.maxZ = Math.max(bounds.maxZ, z);
+        }
+    }
+    if (!Number.isFinite(bounds.minX)) throw new Error("The decoded model has no vertices.");
+    return bounds;
+}

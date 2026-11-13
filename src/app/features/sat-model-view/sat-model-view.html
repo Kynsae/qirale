@@ -1,6 +1,15 @@
-<div
-    class="container"
-    [class.container--show]="isOpen()"
->
-    <p>hello word</p>
+<div class="container" [class.container--show]="isOpen()">
+    @if (isOpen()) {
+        <app-glb-model-viewer [src]="modelSource" />
+
+        <button
+            class="container__close"
+            type="button"
+            aria-label="Close satellite model viewer"
+            title="Close"
+            (click)="close()"
+        >
+            <span aria-hidden="true">×</span>
+        </button>
+    }
 </div>

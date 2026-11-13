@@ -1,0 +1,92 @@
+:host {
+    position: absolute;
+    inset: 0;
+    display: block;
+}
+
+.glb-model-viewer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: #000;
+
+    &__canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+        outline: none;
+
+        &:active {
+            cursor: grabbing;
+        }
+
+        &:focus-visible {
+            outline: 1px solid rgb(255 255 255 / 70%);
+            outline-offset: -5px;
+        }
+    }
+
+    &__message {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        max-width: min(32rem, calc(100vw - 3rem));
+        margin: 0;
+        color: #f4f6fa;
+        font:
+            500 0.95rem/1.5 system-ui,
+            sans-serif;
+        text-align: center;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+
+        &--error {
+            color: #ffb4ab;
+        }
+    }
+
+    &__hint {
+        position: absolute;
+        top: 1.25rem;
+        left: 1.5rem;
+        max-width: min(34rem, calc(100vw - 3rem));
+        margin: 0;
+        color: rgb(255 255 255 / 60%);
+        font:
+            400 0.75rem/1.4 system-ui,
+            sans-serif;
+        pointer-events: none;
+    }
+
+    &__crease-control {
+        position: absolute;
+        right: 1.5rem;
+        bottom: 1.25rem;
+        display: grid;
+        gap: 0.4rem;
+        width: min(13rem, calc(100vw - 3rem));
+        color: rgb(255 255 255 / 78%);
+        font:
+            400 0.75rem/1.4 system-ui,
+            sans-serif;
+    }
+
+    &__crease-label {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    &__crease-control input {
+        width: 100%;
+        margin: 0;
+        accent-color: #fff;
+        cursor: pointer;
+    }
+
+    &__crease-help {
+        color: rgb(255 255 255 / 48%);
+        font-size: 0.6875rem;
+    }
+}

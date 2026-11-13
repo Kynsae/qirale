@@ -2,8 +2,11 @@
 
 .container {
     position: fixed;
+    inset: 0;
     width: 100vw;
     height: 100vh;
+    z-index: 10;
+    overflow: hidden;
     background-color: black;
 
     opacity: 0;
@@ -15,6 +18,34 @@
     &--show {
         opacity: 1;
         pointer-events: all;
-        transform: scale(1.0);
+        transform: scale(1);
+    }
+
+    &__close {
+        position: absolute;
+        z-index: 1;
+        top: 1.25rem;
+        right: 1.25rem;
+        display: grid;
+        width: 2.75rem;
+        height: 2.75rem;
+        place-items: center;
+        border: 1px solid rgb(255 255 255 / 28%);
+        border-radius: 50%;
+        background: rgb(0 0 0 / 55%);
+        color: #fff;
+        font:
+            300 2rem/1 system-ui,
+            sans-serif;
+        cursor: pointer;
+
+        &:hover {
+            background: rgb(255 255 255 / 14%);
+        }
+
+        &:focus-visible {
+            outline: 2px solid #fff;
+            outline-offset: 3px;
+        }
     }
 }
