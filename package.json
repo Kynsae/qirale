@@ -12,8 +12,6 @@
     "build:line-art": "npm run build --workspace=@satview/line-art",
     "build:glb-loader": "npm run build --workspace=@satview/glb-loader",
     "build:packages": "npm run build:line-art && npm run build:glb-loader",
-    "test:line-art": "npm test --workspace=@satview/line-art",
-    "test:glb-loader": "npm test --workspace=@satview/glb-loader",
     "format:check": "npx prettier --check \"src\"",
     "format": "npx prettier --write \"src\""
   },

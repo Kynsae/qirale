@@ -21,7 +21,6 @@ Run `npm start` to start the Angular development server, then open `http://local
 Run `npm run build` to create a production build in `dist/`.
 
 Both reusable packages build automatically before `npm start`, `npm run build`, and `npm run watch`.
-Run `npm run test:line-art` and `npm run test:glb-loader` for their dependency-free Node tests.
 Their APIs and local usage instructions are documented in each package's README.
 
 ## Data sources

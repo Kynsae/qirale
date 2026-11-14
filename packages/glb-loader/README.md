@@ -89,7 +89,6 @@ From the repository root:
 
 ```sh
 npm run build:glb-loader
-npm run test:glb-loader
 npm run build
 npm pack --dry-run --workspace=@satview/glb-loader
 ```

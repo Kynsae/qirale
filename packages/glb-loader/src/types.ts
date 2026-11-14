@@ -10,7 +10,7 @@ export interface MeshGeometry {
     indices: Uint32Array<ArrayBuffer>;
 }
 
-/** Decoder contract used by the loader; applications can inject an implementation for testing. */
+/** Decoder contract used by the loader; applications can provide their own implementation. */
 export interface DracoMeshDecoder {
     decode(compressedData: Uint8Array, attributeIds: Record<string, number>): Promise<MeshGeometry>;
 }

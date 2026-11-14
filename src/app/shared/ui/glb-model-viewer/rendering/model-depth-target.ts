@@ -20,7 +20,7 @@ void main() {
   outColor = vec4(texture(u_colorTexture, v_uv).rgb, 1.0);
 }`;
 
-/** Owns the offscreen color/depth buffers used to test line visibility. */
+/** Owns the offscreen color/depth buffers used to determine line visibility. */
 export class ModelDepthTarget {
     private readonly framebuffer: WebGLFramebuffer;
     private readonly colorTexture: WebGLTexture;

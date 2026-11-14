@@ -194,7 +194,6 @@ From the repository root:
 
 ```sh
 npm run build:line-art
-npm run test:line-art
 npm run build
 npm pack --dry-run --workspace=@satview/line-art
 ```
