@@ -15,13 +15,24 @@ export function normalizeOptions(
     current: Readonly<LineArtOptions>,
     update: LineArtOptionsUpdate
 ): LineArtOptions {
-    const color = update.color ?? current.color;
+    if (!update || typeof update !== "object") {
+        throw new TypeError("Options update must be an object.");
+    }
+    const color = update.color === undefined ? current.color : update.color;
+    if (!Array.isArray(color) || color.length !== 3) {
+        throw new TypeError("color must contain exactly three normalized RGB components.");
+    }
     const options: LineArtOptions = {
-        creaseThresholdDegrees: update.creaseThresholdDegrees ?? current.creaseThresholdDegrees,
+        creaseThresholdDegrees:
+            update.creaseThresholdDegrees === undefined
+                ? current.creaseThresholdDegrees
+                : update.creaseThresholdDegrees,
         color: [color[0], color[1], color[2]],
-        lineWidth: update.lineWidth ?? current.lineWidth,
-        visibleOpacity: update.visibleOpacity ?? current.visibleOpacity,
-        occludedOpacity: update.occludedOpacity ?? current.occludedOpacity
+        lineWidth: update.lineWidth === undefined ? current.lineWidth : update.lineWidth,
+        visibleOpacity:
+            update.visibleOpacity === undefined ? current.visibleOpacity : update.visibleOpacity,
+        occludedOpacity:
+            update.occludedOpacity === undefined ? current.occludedOpacity : update.occludedOpacity
     };
     if (
         !Number.isFinite(options.creaseThresholdDegrees) ||
@@ -35,9 +46,6 @@ export function normalizeOptions(
     }
     validateOpacity("visibleOpacity", options.visibleOpacity);
     validateOpacity("occludedOpacity", options.occludedOpacity);
-    if (!Array.isArray(options.color) || options.color.length !== 3) {
-        throw new TypeError("color must contain exactly three normalized RGB components.");
-    }
     for (const component of options.color) {
         if (!Number.isFinite(component) || component < 0 || component > 1) {
             throw new RangeError("Color components must be between 0 and 1.");

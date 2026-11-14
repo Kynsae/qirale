@@ -20,15 +20,34 @@ export class GlbLoader {
     private readonly decoder: DracoMeshDecoder;
 
     constructor(options: GlbLoaderOptions = {}) {
-        this.decoder =
-            options.decoder ?? new DracoDecoder(options.decoderBaseUrl ?? defaultDecoderBaseUrl());
+        if (!options || typeof options !== "object") {
+            throw new TypeError("GLB loader options must be an object.");
+        }
+        if (options.decoder !== undefined) {
+            if (!options.decoder || typeof options.decoder.decode !== "function") {
+                throw new TypeError("A custom Draco decoder must provide decode().");
+            }
+            this.decoder = options.decoder;
+        } else {
+            const decoderBaseUrl =
+                options.decoderBaseUrl === undefined
+                    ? defaultDecoderBaseUrl()
+                    : options.decoderBaseUrl;
+            if (typeof decoderBaseUrl !== "string" && !(decoderBaseUrl instanceof URL)) {
+                throw new TypeError("decoderBaseUrl must be a string or URL.");
+            }
+            this.decoder = new DracoDecoder(decoderBaseUrl);
+        }
     }
 
     /** Fetches a GLB URL and decodes its mesh primitives. Relative URLs use the host's base URL. */
     async load(source: string | URL, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
         this.throwIfAborted(options.signal);
-        const requestOptions: RequestInit = options.signal ? { signal: options.signal } : {};
-        const response = await fetch(source, requestOptions);
+        if (typeof fetch !== "function") throw new Error("The browser Fetch API is required.");
+        const response = await fetch(
+            source,
+            options.signal ? { signal: options.signal } : undefined
+        );
         if (!response.ok) {
             throw new Error(`Could not load the model (HTTP ${response.status}).`);
         }
@@ -40,14 +59,24 @@ export class GlbLoader {
     async parse(buffer: ArrayBuffer, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
         this.throwIfAborted(options.signal);
         const glb = this.parser.parse(buffer);
-        const primitives = (glb.document.meshes ?? []).flatMap((mesh) => mesh.primitives ?? []);
-        if (primitives.length === 0) throw new Error("The GLB contains no mesh primitives.");
+        const meshes = glb.document.meshes;
+        if (!Array.isArray(meshes) || meshes.length === 0) {
+            throw new Error("The GLB contains no mesh primitives.");
+        }
 
         const geometries: MeshGeometry[] = [];
-        for (const [index, primitive] of primitives.entries()) {
-            this.throwIfAborted(options.signal);
-            geometries.push(await this.loadPrimitive(glb, primitive, index));
-            this.throwIfAborted(options.signal);
+        let primitiveIndex = 0;
+        for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
+            const mesh = meshes[meshIndex]!;
+            if (!mesh || !Array.isArray(mesh.primitives) || mesh.primitives.length === 0) {
+                throw new Error(`Mesh ${meshIndex + 1} has no primitives.`);
+            }
+            for (const primitive of mesh.primitives) {
+                this.throwIfAborted(options.signal);
+                geometries.push(await this.loadPrimitive(glb, primitive, primitiveIndex));
+                primitiveIndex += 1;
+                this.throwIfAborted(options.signal);
+            }
         }
         return geometries;
     }
@@ -57,14 +86,35 @@ export class GlbLoader {
         primitive: GltfPrimitive,
         index: number
     ): Promise<MeshGeometry> {
-        if ((primitive.mode ?? TRIANGLES_PRIMITIVE_MODE) !== TRIANGLES_PRIMITIVE_MODE) {
+        if (!primitive || typeof primitive !== "object") {
+            throw new Error(`Mesh primitive ${index + 1} is invalid.`);
+        }
+        const mode = primitive.mode === undefined ? TRIANGLES_PRIMITIVE_MODE : primitive.mode;
+        if (mode !== TRIANGLES_PRIMITIVE_MODE) {
             throw new Error(`Mesh primitive ${index + 1} is not a triangle list.`);
         }
         const extension = primitive.extensions?.[DRACO_EXTENSION_NAME];
-        if (!extension?.attributes || typeof extension.bufferView !== "number") {
+        if (
+            !extension?.attributes ||
+            typeof extension.attributes !== "object" ||
+            Array.isArray(extension.attributes) ||
+            typeof extension.bufferView !== "number"
+        ) {
             throw new Error(
                 `Mesh primitive ${index + 1} is not Draco-compressed or has an invalid extension.`
             );
+        }
+        let hasAttributes = false;
+        for (const semantic in extension.attributes) {
+            if (!Object.hasOwn(extension.attributes, semantic)) continue;
+            hasAttributes = true;
+            const uniqueId = extension.attributes[semantic];
+            if (typeof uniqueId !== "number" || !Number.isInteger(uniqueId) || uniqueId < 0) {
+                throw new Error(`Mesh primitive ${index + 1} has an invalid Draco attribute ID.`);
+            }
+        }
+        if (!hasAttributes) {
+            throw new Error(`Mesh primitive ${index + 1} has no Draco attributes.`);
         }
 
         const compressedData = this.parser.getBufferViewData(glb, extension.bufferView);
@@ -79,16 +129,27 @@ export class GlbLoader {
         decoded: MeshGeometry,
         primitiveIndex: number
     ): void {
-        if (!decoded || !decoded.attributes || !(decoded.indices instanceof Uint32Array)) {
+        if (
+            !decoded ||
+            !decoded.attributes ||
+            typeof decoded.attributes !== "object" ||
+            Array.isArray(decoded.attributes) ||
+            !(decoded.indices instanceof Uint32Array)
+        ) {
             throw new Error(
                 `Mesh primitive ${primitiveIndex + 1} decoded to invalid geometry data.`
             );
         }
-        for (const [semantic, attribute] of Object.entries(decoded.attributes)) {
+        for (const semantic in decoded.attributes) {
+            if (!Object.hasOwn(decoded.attributes, semantic)) continue;
+            const attribute = decoded.attributes[semantic]!;
             if (
+                !attribute ||
+                typeof attribute !== "object" ||
                 !(attribute.values instanceof Float32Array) ||
                 !Number.isInteger(attribute.itemSize) ||
-                attribute.itemSize <= 0 ||
+                attribute.itemSize < 1 ||
+                attribute.itemSize > 4 ||
                 attribute.values.length % attribute.itemSize !== 0
             ) {
                 throw new Error(
@@ -97,8 +158,8 @@ export class GlbLoader {
             }
             const accessorIndex = primitive.attributes?.[semantic];
             const accessor =
-                typeof accessorIndex === "number"
-                    ? glb.document.accessors?.[accessorIndex]
+                Number.isInteger(accessorIndex) && accessorIndex! >= 0
+                    ? glb.document.accessors?.[accessorIndex!]
                     : undefined;
             if (!accessor || accessor.count !== attribute.values.length / attribute.itemSize) {
                 throw new Error(
@@ -107,12 +168,17 @@ export class GlbLoader {
             }
         }
 
-        if (typeof primitive.indices !== "number") {
+        const indexAccessorIndex = primitive.indices;
+        if (
+            typeof indexAccessorIndex !== "number" ||
+            !Number.isInteger(indexAccessorIndex) ||
+            indexAccessorIndex < 0
+        ) {
             throw new Error(
                 `Mesh primitive ${primitiveIndex + 1} does not declare triangle indices.`
             );
         }
-        const indexAccessor = glb.document.accessors?.[primitive.indices];
+        const indexAccessor = glb.document.accessors?.[indexAccessorIndex];
         if (!indexAccessor || indexAccessor.count !== decoded.indices.length) {
             throw new Error(
                 `Decoded indices for mesh primitive ${primitiveIndex + 1} do not match its glTF accessor.`
@@ -134,61 +200,53 @@ function ensureRenderableGeometry(decoded: MeshGeometry, index: number): MeshGeo
     if (!positions || positions.itemSize !== 3 || positions.values.length === 0) {
         throw new Error(`Mesh primitive ${index + 1} is missing three-component positions.`);
     }
-    if (
-        !(decoded.indices instanceof Uint32Array) ||
-        decoded.indices.length === 0 ||
-        decoded.indices.length % 3 !== 0
-    ) {
+    if (decoded.indices.length === 0 || decoded.indices.length % 3 !== 0) {
         throw new Error(`Mesh primitive ${index + 1} has invalid triangle indices.`);
     }
-    for (const value of decoded.indices) {
+    for (let i = 0; i < decoded.indices.length; i++) {
+        const value = decoded.indices[i]!;
         if (value >= positions.values.length / positions.itemSize) {
             throw new Error(`Mesh primitive ${index + 1} contains an out-of-range vertex index.`);
         }
     }
+    for (let i = 0; i < positions.values.length; i++) {
+        if (!Number.isFinite(positions.values[i])) {
+            throw new Error(`Mesh primitive ${index + 1} contains a non-finite position.`);
+        }
+    }
 
-    const attributes = { ...decoded.attributes };
-    const normals = attributes["NORMAL"];
+    const normals = decoded.attributes["NORMAL"];
     if (normals && normals.itemSize !== 3) {
         throw new Error(`Mesh primitive ${index + 1} has invalid vertex normals.`);
     }
-    if (!normals) attributes["NORMAL"] = createVertexNormals(positions, decoded.indices);
-
-    return { attributes, indices: decoded.indices };
+    if (normals) return decoded;
+    return {
+        indices: decoded.indices,
+        attributes: {
+            ...decoded.attributes,
+            NORMAL: createVertexNormals(positions, decoded.indices)
+        }
+    };
 }
 
 function createVertexNormals(positions: MeshAttribute, indices: Uint32Array): MeshAttribute {
     const normals = new Float32Array(positions.values.length);
     for (let i = 0; i < indices.length; i += 3) {
-        const indexA = indices[i];
-        const indexB = indices[i + 1];
-        const indexC = indices[i + 2];
-        if (indexA === undefined || indexB === undefined || indexC === undefined) continue;
+        const indexA = indices[i]!;
+        const indexB = indices[i + 1]!;
+        const indexC = indices[i + 2]!;
         const ia = indexA * 3;
         const ib = indexB * 3;
         const ic = indexC * 3;
-        const ax = positions.values[ia];
-        const ay = positions.values[ia + 1];
-        const az = positions.values[ia + 2];
-        const bx = positions.values[ib];
-        const by = positions.values[ib + 1];
-        const bz = positions.values[ib + 2];
-        const cx = positions.values[ic];
-        const cy = positions.values[ic + 1];
-        const cz = positions.values[ic + 2];
-        if (
-            ax === undefined ||
-            ay === undefined ||
-            az === undefined ||
-            bx === undefined ||
-            by === undefined ||
-            bz === undefined ||
-            cx === undefined ||
-            cy === undefined ||
-            cz === undefined
-        ) {
-            continue;
-        }
+        const ax = positions.values[ia]!;
+        const ay = positions.values[ia + 1]!;
+        const az = positions.values[ia + 2]!;
+        const bx = positions.values[ib]!;
+        const by = positions.values[ib + 1]!;
+        const bz = positions.values[ib + 2]!;
+        const cx = positions.values[ic]!;
+        const cy = positions.values[ic + 1]!;
+        const cz = positions.values[ic + 2]!;
 
         const abx = bx - ax;
         const aby = by - ay;
@@ -205,19 +263,22 @@ function createVertexNormals(positions: MeshAttribute, indices: Uint32Array): Me
     }
 
     for (let i = 0; i < normals.length; i += 3) {
-        const x = normals[i] ?? 0;
-        const y = normals[i + 1] ?? 0;
-        const z = normals[i + 2] ?? 0;
-        const length = Math.hypot(x, y, z) || 1;
-        normals[i] = x / length;
-        normals[i + 1] = y / length;
-        normals[i + 2] = z / length;
+        const x = normals[i]!;
+        const y = normals[i + 1]!;
+        const z = normals[i + 2]!;
+        const length = Math.hypot(x, y, z);
+        if (!Number.isFinite(length)) throw new Error("Generated vertex normals are invalid.");
+        if (length > 0) {
+            normals[i] = x / length;
+            normals[i + 1] = y / length;
+            normals[i + 2] = z / length;
+        }
     }
     return { itemSize: 3, values: normals };
 }
 
 function addVector(target: Float32Array, offset: number, x: number, y: number, z: number): void {
-    target[offset] = (target[offset] ?? 0) + x;
-    target[offset + 1] = (target[offset + 1] ?? 0) + y;
-    target[offset + 2] = (target[offset + 2] ?? 0) + z;
+    target[offset] = target[offset]! + x;
+    target[offset + 1] = target[offset + 1]! + y;
+    target[offset + 2] = target[offset + 2]! + z;
 }

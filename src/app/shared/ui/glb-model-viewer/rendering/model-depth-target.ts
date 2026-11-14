@@ -144,40 +144,17 @@ export class ModelDepthTarget {
 
     present(): void {
         const gl = this.gl;
-        const activeTexture = gl.getParameter(gl.ACTIVE_TEXTURE) as number;
-        gl.activeTexture(gl.TEXTURE0);
-        const texture0 = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
-        const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
-        const vertexArray = gl.getParameter(
-            gl.VERTEX_ARRAY_BINDING
-        ) as WebGLVertexArrayObject | null;
-        const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
-        const depthTest = gl.isEnabled(gl.DEPTH_TEST);
-        const depthWriteMask = gl.getParameter(gl.DEPTH_WRITEMASK) as boolean;
-        const blend = gl.isEnabled(gl.BLEND);
-
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, this.width, this.height);
         gl.disable(gl.DEPTH_TEST);
         gl.depthMask(false);
         gl.disable(gl.BLEND);
-        gl.useProgram(this.presentationProgram ?? null);
-        gl.bindVertexArray(this.presentationVertexArray ?? null);
+        gl.useProgram(this.presentationProgram!);
+        gl.bindVertexArray(this.presentationVertexArray!);
+        gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.colorTexture);
-        gl.uniform1i(this.presentationTextureLocation ?? null, 0);
+        gl.uniform1i(this.presentationTextureLocation!, 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-        gl.useProgram(program);
-        gl.bindVertexArray(vertexArray);
-        gl.bindTexture(gl.TEXTURE_2D, texture0);
-        gl.activeTexture(activeTexture);
-        gl.viewport(viewport[0] ?? 0, viewport[1] ?? 0, viewport[2] ?? 0, viewport[3] ?? 0);
-        if (depthTest) gl.enable(gl.DEPTH_TEST);
-        else gl.disable(gl.DEPTH_TEST);
-        gl.depthMask(depthWriteMask);
-        if (blend) gl.enable(gl.BLEND);
-        else gl.disable(gl.BLEND);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
     destroy(): void {

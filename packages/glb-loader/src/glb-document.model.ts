@@ -8,9 +8,14 @@ export interface GltfAccessor {
 }
 
 export interface GltfBufferView {
-    buffer?: number;
+    buffer: number;
     byteOffset?: number;
-    byteLength?: number;
+    byteLength: number;
+}
+
+export interface GltfBuffer {
+    byteLength: number;
+    uri?: string;
 }
 
 export interface DracoPrimitiveExtension {
@@ -31,7 +36,7 @@ export interface GltfDocument {
     asset?: { version?: string };
     extensionsUsed?: string[];
     extensionsRequired?: string[];
-    buffers?: Array<{ byteLength?: number }>;
+    buffers?: GltfBuffer[];
     bufferViews?: GltfBufferView[];
     accessors?: GltfAccessor[];
     meshes?: Array<{ primitives?: GltfPrimitive[] }>;

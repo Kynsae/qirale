@@ -9,10 +9,10 @@ export interface EdgeGeometry {
 }
 
 interface EdgeAdjacency {
-    start: [number, number, number];
-    end: [number, number, number];
+    startIndex: number;
+    endIndex: number;
     normalA: [number, number, number];
-    normalB?: [number, number, number];
+    normalB: [number, number, number];
     faceCount: number;
 }
 
@@ -25,9 +25,14 @@ export function buildEdgeGeometry(mesh: LineArtMesh): EdgeGeometry {
     const vertexIdByPosition = new Map<string, number>();
     let nextVertexId = 0;
     for (let i = 0; i < vertexCount; i++) {
-        const point = readPoint(mesh.positions, i);
-        if (!point) throw new Error("The mesh contains incomplete position data.");
-        const key = point.join(",");
+        const offset = i * 3;
+        const x = mesh.positions[offset]!;
+        const y = mesh.positions[offset + 1]!;
+        const z = mesh.positions[offset + 2]!;
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+            throw new RangeError("Mesh positions must be finite.");
+        }
+        const key = `${x},${y},${z}`;
         let id = vertexIdByPosition.get(key);
         if (id === undefined) {
             id = nextVertexId++;
@@ -38,67 +43,67 @@ export function buildEdgeGeometry(mesh: LineArtMesh): EdgeGeometry {
 
     const edges = new Map<string, EdgeAdjacency>();
     for (let i = 0; i < mesh.indices.length; i += 3) {
-        const indexA = mesh.indices[i];
-        const indexB = mesh.indices[i + 1];
-        const indexC = mesh.indices[i + 2];
-        if (indexA === undefined || indexB === undefined || indexC === undefined) continue;
+        const indexA = mesh.indices[i]!;
+        const indexB = mesh.indices[i + 1]!;
+        const indexC = mesh.indices[i + 2]!;
+        if (indexA >= vertexCount || indexB >= vertexCount || indexC >= vertexCount) {
+            throw new RangeError(
+                `Triangle ${i / 3} contains an index outside the positions array.`
+            );
+        }
 
-        const pointA = readPoint(mesh.positions, indexA);
-        const pointB = readPoint(mesh.positions, indexB);
-        const pointC = readPoint(mesh.positions, indexC);
-        if (!pointA || !pointB || !pointC) continue;
-        const normal = calculateFaceNormal(pointA, pointB, pointC);
-        if (!normal) continue;
+        const normal = calculateFaceNormal(mesh.positions, indexA, indexB, indexC, i / 3);
 
-        addEdge(indexA, indexB, pointA, pointB, normal);
-        addEdge(indexB, indexC, pointB, pointC, normal);
-        addEdge(indexC, indexA, pointC, pointA, normal);
+        addEdge(indexA, indexB, normal);
+        addEdge(indexB, indexC, normal);
+        addEdge(indexC, indexA, normal);
     }
 
-    const values: number[] = [];
+    const instances = new Float32Array(edges.size * EDGE_INSTANCE_FLOATS);
+    let offset = 0;
     for (const edge of edges.values()) {
         const isBoundary = edge.faceCount !== 2;
-        const normalB = edge.normalB ?? edge.normalA;
-        const creaseAngleDegrees = isBoundary
+        writePoint(mesh.positions, edge.startIndex, instances, offset);
+        writePoint(mesh.positions, edge.endIndex, instances, offset + 3);
+        instances.set(edge.normalA, offset + 6);
+        instances.set(edge.normalB, offset + 9);
+        instances[offset + 12] = isBoundary
             ? 0
-            : measureCreaseAngleDegrees(edge.normalA, normalB);
-        values.push(
-            ...edge.start,
-            ...edge.end,
-            ...edge.normalA,
-            ...normalB,
-            creaseAngleDegrees,
-            isBoundary ? 1 : 0
-        );
+            : measureCreaseAngleDegrees(edge.normalA, edge.normalB);
+        instances[offset + 13] = isBoundary ? 1 : 0;
+        offset += EDGE_INSTANCE_FLOATS;
     }
+    if (edges.size === 0) throw new RangeError("The mesh contains no non-degenerate edges.");
 
     return {
-        instances: new Float32Array(values),
-        edgeCount: values.length / EDGE_INSTANCE_FLOATS
+        instances,
+        edgeCount: edges.size
     };
 
     function addEdge(
         startIndex: number,
         endIndex: number,
-        start: [number, number, number],
-        end: [number, number, number],
         faceNormal: [number, number, number]
     ): void {
-        const canonicalStart = canonicalVertexIds[startIndex];
-        const canonicalEnd = canonicalVertexIds[endIndex];
-        if (canonicalStart === undefined || canonicalEnd === undefined) return;
-        if (canonicalStart === canonicalEnd) return;
+        const canonicalStart = canonicalVertexIds[startIndex]!;
+        const canonicalEnd = canonicalVertexIds[endIndex]!;
 
         const first = Math.min(canonicalStart, canonicalEnd);
         const second = Math.max(canonicalStart, canonicalEnd);
         const key = `${first}:${second}`;
         const edge = edges.get(key);
         if (edge) {
+            if (edge.faceCount === 1) edge.normalB = faceNormal;
             edge.faceCount += 1;
-            if (!edge.normalB) edge.normalB = faceNormal;
             return;
         }
-        edges.set(key, { start, end, normalA: faceNormal, faceCount: 1 });
+        edges.set(key, {
+            startIndex,
+            endIndex,
+            normalA: faceNormal,
+            normalB: faceNormal,
+            faceCount: 1
+        });
     }
 }
 
@@ -108,6 +113,7 @@ export function meetsCreaseThreshold(angleDegrees: number, thresholdDegrees: num
 }
 
 function validateMesh(mesh: LineArtMesh): void {
+    if (!mesh || typeof mesh !== "object") throw new TypeError("A line-art mesh is required.");
     if (!(mesh.positions instanceof Float32Array) || mesh.positions.length === 0) {
         throw new TypeError("Mesh positions must be a non-empty Float32Array.");
     }
@@ -120,23 +126,18 @@ function validateMesh(mesh: LineArtMesh): void {
     if (mesh.indices.length === 0 || mesh.indices.length % 3 !== 0) {
         throw new RangeError("Mesh indices must contain complete, non-empty triangles.");
     }
-    for (const value of mesh.positions) {
-        if (!Number.isFinite(value)) throw new RangeError("Mesh positions must be finite.");
-    }
-    const vertexCount = mesh.positions.length / 3;
-    for (const index of mesh.indices) {
-        if (index >= vertexCount)
-            throw new RangeError("A mesh index is outside the positions array.");
-    }
 }
 
-function readPoint(positions: Float32Array, index: number): [number, number, number] | undefined {
-    const offset = index * 3;
-    const x = positions[offset];
-    const y = positions[offset + 1];
-    const z = positions[offset + 2];
-    if (x === undefined || y === undefined || z === undefined) return undefined;
-    return [x, y, z];
+function writePoint(
+    positions: Float32Array,
+    index: number,
+    output: Float32Array,
+    offset: number
+): void {
+    const positionOffset = index * 3;
+    output[offset] = positions[positionOffset]!;
+    output[offset + 1] = positions[positionOffset + 1]!;
+    output[offset + 2] = positions[positionOffset + 2]!;
 }
 
 function measureCreaseAngleDegrees(
@@ -148,21 +149,31 @@ function measureCreaseAngleDegrees(
 }
 
 function calculateFaceNormal(
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number]
-): [number, number, number] | undefined {
-    const abX = b[0] - a[0];
-    const abY = b[1] - a[1];
-    const abZ = b[2] - a[2];
-    const acX = c[0] - a[0];
-    const acY = c[1] - a[1];
-    const acZ = c[2] - a[2];
+    positions: Float32Array,
+    indexA: number,
+    indexB: number,
+    indexC: number,
+    triangleIndex: number
+): [number, number, number] {
+    const offsetA = indexA * 3;
+    const offsetB = indexB * 3;
+    const offsetC = indexC * 3;
+    const ax = positions[offsetA]!;
+    const ay = positions[offsetA + 1]!;
+    const az = positions[offsetA + 2]!;
+    const abX = positions[offsetB]! - ax;
+    const abY = positions[offsetB + 1]! - ay;
+    const abZ = positions[offsetB + 2]! - az;
+    const acX = positions[offsetC]! - ax;
+    const acY = positions[offsetC + 1]! - ay;
+    const acZ = positions[offsetC + 2]! - az;
     const x = abY * acZ - abZ * acY;
     const y = abZ * acX - abX * acZ;
     const z = abX * acY - abY * acX;
     const length = Math.hypot(x, y, z);
-    if (length < 1e-12) return undefined;
+    if (!Number.isFinite(length) || length < 1e-12) {
+        throw new RangeError(`Triangle ${triangleIndex} has a degenerate or invalid face normal.`);
+    }
     return [x / length, y / length, z / length];
 }
 

@@ -50,9 +50,14 @@ effect.render(frame);
 effect.dispose();
 ```
 
-`LineArtMesh.positions` contains model-local XYZ values. Indices must describe non-empty triangles
-and use `Uint16Array` or `Uint32Array`. Mesh boundaries and view silhouettes are always eligible for
-strokes. The crease threshold only controls shared edges with two adjacent faces.
+`render(frame)` saves and restores the WebGL state it changes. A host that owns and manages the
+context can skip those state queries with `render(frame, { preserveState: false })`; the host must
+then establish the state required by its next render pass.
+
+`LineArtMesh.positions` contains model-local XYZ values. Indices must describe non-empty,
+non-degenerate triangles and use `Uint16Array` or `Uint32Array`. Mesh boundaries and view silhouettes
+are always eligible for strokes. The crease threshold only controls shared edges with two adjacent
+faces.
 
 ### Options
 
@@ -78,9 +83,9 @@ Each call to `render(frame)` takes:
 - `depthTexture`: the host-owned `WebGLTexture` containing this frame's scene depth.
 
 Draw the opaque scene and populate its depth texture first. Then bind the color target to receive
-strokes and call `effect.render(frame)`. The effect does not write depth. It saves and restores the
-WebGL state it changes, including program, vertex array, texture unit zero, viewport, depth testing,
-depth writes, and blending.
+strokes and call `effect.render(frame)`. The effect does not write depth. By default it saves and
+restores the WebGL state it changes, including program, vertex array, texture unit zero, viewport,
+depth testing, depth writes, and blending.
 
 The depth texture must:
 
@@ -178,9 +183,10 @@ drawing its opaque scene.
 
 Create one effect for a mesh set, reuse it across frames, update style with `setOptions()`, and call
 `dispose()` when that mesh set is no longer rendered. Construction validates mesh arrays and
-compiles WebGL2 shaders. Invalid mesh data, unsupported context state, GPU allocation failures,
-invalid frame values, and invalid options throw errors for the host to handle. Calls after disposal
-throw an error. The host should recreate the effect after a WebGL context restoration.
+compiles WebGL2 shaders. Invalid mesh data, degenerate face normals, unsupported context state, GPU
+allocation failures, invalid frame values, and invalid options throw errors for the host to handle.
+Calls after disposal throw an error. The host should recreate the effect after a WebGL context
+restoration.
 
 ## Development
 

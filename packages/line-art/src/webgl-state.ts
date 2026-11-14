@@ -24,7 +24,7 @@ export function captureWebGLState(gl: WebGL2RenderingContext): () => void {
         gl.useProgram(program);
         gl.bindVertexArray(vertexArray);
         gl.bindBuffer(gl.ARRAY_BUFFER, arrayBuffer);
-        gl.viewport(viewport[0] ?? 0, viewport[1] ?? 0, viewport[2] ?? 0, viewport[3] ?? 0);
+        gl.viewport(viewport[0]!, viewport[1]!, viewport[2]!, viewport[3]!);
 
         if (depthTest) gl.enable(gl.DEPTH_TEST);
         else gl.disable(gl.DEPTH_TEST);

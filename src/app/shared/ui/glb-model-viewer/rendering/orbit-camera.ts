@@ -53,11 +53,9 @@ export class OrbitCamera {
     }
 
     setHomeCenter(center: [number, number, number]): void {
-        for (let axis = 0; axis < 3; axis++) {
-            this.homeCenter[axis] = center[axis] ?? 0;
-            this.centerValue[axis] = center[axis] ?? 0;
-            this.targetCenter[axis] = center[axis] ?? 0;
-        }
+        this.homeCenter.set(center);
+        this.centerValue.set(center);
+        this.targetCenter.set(center);
     }
 
     rotate(deltaYaw: number, deltaPitch: number): void {
@@ -74,7 +72,7 @@ export class OrbitCamera {
     }
 
     focusOn(center: [number, number, number]): void {
-        for (let axis = 0; axis < 3; axis++) this.targetCenter[axis] = center[axis] ?? 0;
+        this.targetCenter.set(center);
     }
 
     reset(): void {
@@ -118,12 +116,12 @@ export class OrbitCamera {
         }
 
         for (let axis = 0; axis < 3; axis++) {
-            const current = this.centerValue[axis] ?? 0;
-            const target = this.targetCenter[axis] ?? 0;
+            const current = this.centerValue[axis]!;
+            const target = this.targetCenter[axis]!;
             if (Math.abs(current - target) <= SETTLED_EPSILON) continue;
             this.centerValue[axis] = current + (target - current) * focusAlpha;
             changed = true;
-            if (Math.abs((this.centerValue[axis] ?? 0) - target) <= SETTLED_EPSILON) {
+            if (Math.abs(this.centerValue[axis]! - target) <= SETTLED_EPSILON) {
                 this.centerValue[axis] = target;
             }
         }

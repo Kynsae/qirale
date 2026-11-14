@@ -4,14 +4,14 @@ import { OrbitCamera } from "./orbit-camera";
 import { MODEL_FRAGMENT_SHADER, MODEL_VERTEX_SHADER } from "./model-shaders";
 import { ModelDepthTarget } from "./model-depth-target";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
-import { createLineArtFrame } from "./line-art-frame";
+import { createLineArtFrame, createLineArtFrameScratch } from "./line-art-frame";
 import { createOrbitGuideSegments } from "./orbit-guide-geometry";
 import { OrbitGuideRenderer } from "./orbit-guide-renderer";
 import { createProgram } from "./webgl-program";
 
-const MAX_PIXEL_RATIO = 3;
-const MIN_PIXEL_RATIO = 2;
+const RENDER_PIXEL_RATIO = 2;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
+const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
 
 interface GpuMesh {
     positionBuffer: WebGLBuffer;
@@ -35,6 +35,7 @@ export class WebGLModelRenderer {
     private readonly gl: WebGL2RenderingContext;
     private readonly program: WebGLProgram;
     private readonly meshes: GpuMesh[] = [];
+    private readonly lineArtFrameScratch = createLineArtFrameScratch();
     private readonly resizeObserver?: ResizeObserver;
     private lineArt?: LineArtEffect;
     private orbitGuide?: OrbitGuideRenderer;
@@ -56,15 +57,19 @@ export class WebGLModelRenderer {
         this.onError("The 3D model stopped because the WebGL2 context was lost.");
     };
 
-    private readonly resize = (): void => {
-        if (this.isDestroyed) return;
-        const pixelRatio = getRenderPixelRatio();
-        const width = Math.max(1, Math.round(this.canvas.clientWidth * pixelRatio));
-        const height = Math.max(1, Math.round(this.canvas.clientHeight * pixelRatio));
-        if (this.canvas.width === width && this.canvas.height === height) return;
+    private resizeCanvasToDisplaySize(): boolean {
+        const width = Math.max(1, Math.round(this.canvas.clientWidth * RENDER_PIXEL_RATIO));
+        const height = Math.max(1, Math.round(this.canvas.clientHeight * RENDER_PIXEL_RATIO));
+        if (this.canvas.width === width && this.canvas.height === height) return false;
         this.canvas.width = width;
         this.canvas.height = height;
-        this.depthTarget?.resize(width, height);
+        return true;
+    }
+
+    private readonly resize = (): void => {
+        if (this.isDestroyed) return;
+        if (!this.resizeCanvasToDisplaySize()) return;
+        this.depthTarget?.resize(this.canvas.width, this.canvas.height);
         this.render();
     };
 
@@ -74,6 +79,9 @@ export class WebGLModelRenderer {
         private readonly camera: OrbitCamera,
         private readonly onError: (message: string) => void
     ) {
+        if (typeof ResizeObserver === "undefined") {
+            throw new Error("The model viewer requires ResizeObserver.");
+        }
         if (geometry.length === 0) throw new Error("The GLB contains no triangle meshes.");
         const bounds = getBounds(geometry);
         const center: Vector3 = [
@@ -145,11 +153,14 @@ export class WebGLModelRenderer {
                 guideAnchor,
                 guideScreenCenter
             );
+            this.resizeCanvasToDisplaySize();
             this.depthTarget = new ModelDepthTarget(
                 context,
                 Math.max(1, canvas.width),
                 Math.max(1, canvas.height)
             );
+            this.resizeObserver = new ResizeObserver(this.resize);
+            this.resizeObserver.observe(canvas);
         } catch (error) {
             this.destroy();
             throw error;
@@ -159,20 +170,17 @@ export class WebGLModelRenderer {
         context.disable(context.CULL_FACE);
         context.clearColor(0, 0, 0, 1);
         canvas.addEventListener("webglcontextlost", this.onContextLost);
-        if (typeof ResizeObserver !== "undefined") {
-            this.resizeObserver = new ResizeObserver(this.resize);
-            this.resizeObserver.observe(canvas);
-        } else {
-            window.addEventListener("resize", this.resize);
-        }
-        this.resize();
         this.render();
     }
 
     render(): void {
-        if (this.isDestroyed || !this.lineArt || !this.orbitGuide || !this.depthTarget) return;
+        if (this.isDestroyed) return;
+        if (!this.lineArt || !this.orbitGuide || !this.depthTarget) {
+            throw new Error("The model renderer is missing a required render resource.");
+        }
         const gl = this.gl;
         gl.colorMask(true, true, true, true);
+        gl.depthMask(true);
         this.depthTarget.begin(this.canvas.width, this.canvas.height);
         gl.enable(gl.DEPTH_TEST);
         gl.useProgram(this.program);
@@ -197,7 +205,7 @@ export class WebGLModelRenderer {
         this.depthTarget.present();
         const viewportWidth = this.canvas.width;
         const viewportHeight = this.canvas.height;
-        const pixelRatio = getRenderPixelRatio();
+        const pixelRatio = RENDER_PIXEL_RATIO;
         this.lineArt.render(
             createLineArtFrame(
                 this.camera,
@@ -206,8 +214,10 @@ export class WebGLModelRenderer {
                 viewportWidth,
                 viewportHeight,
                 pixelRatio,
-                this.depthTarget.depthTexture
-            )
+                this.depthTarget.depthTexture,
+                this.lineArtFrameScratch
+            ),
+            LINE_ART_RENDER_OPTIONS
         );
         this.orbitGuide.render(
             this.camera,
@@ -253,13 +263,11 @@ export class WebGLModelRenderer {
         let closestDistance = Infinity;
         let closestPoint: Vector3 | undefined;
         for (const mesh of this.geometry) {
-            const positions = mesh.attributes["POSITION"]?.values;
-            if (!positions) continue;
+            const positions = mesh.attributes["POSITION"]!.values;
             for (let i = 0; i < mesh.indices.length; i += 3) {
-                const indexA = mesh.indices[i];
-                const indexB = mesh.indices[i + 1];
-                const indexC = mesh.indices[i + 2];
-                if (indexA === undefined || indexB === undefined || indexC === undefined) continue;
+                const indexA = mesh.indices[i]!;
+                const indexB = mesh.indices[i + 1]!;
+                const indexC = mesh.indices[i + 2]!;
 
                 const point = intersectRayTriangle(
                     rayOrigin,
@@ -281,7 +289,6 @@ export class WebGLModelRenderer {
         if (this.isDestroyed) return;
         this.isDestroyed = true;
         this.resizeObserver?.disconnect();
-        if (!this.resizeObserver) window.removeEventListener("resize", this.resize);
         this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
         this.lineArt?.dispose();
         this.orbitGuide?.destroy();
@@ -307,6 +314,10 @@ export class WebGLModelRenderer {
         }
         if (mesh.indices.length === 0 || mesh.indices.length % 3 !== 0) {
             throw new Error("A decoded mesh has invalid triangle indices.");
+        }
+        const vertexCount = positions.values.length / positions.itemSize;
+        for (const index of mesh.indices) {
+            if (index >= vertexCount) throw new Error("A decoded mesh has an out-of-range index.");
         }
 
         const buffers: WebGLBuffer[] = [];
@@ -387,28 +398,14 @@ function intersectRayTriangle(
     const cx = positions[offsetC];
     const cy = positions[offsetC + 1];
     const cz = positions[offsetC + 2];
-    if (
-        ax === undefined ||
-        ay === undefined ||
-        az === undefined ||
-        bx === undefined ||
-        by === undefined ||
-        bz === undefined ||
-        cx === undefined ||
-        cy === undefined ||
-        cz === undefined
-    ) {
-        return undefined;
-    }
-
-    const edge1: Vector3 = [bx - ax, by - ay, bz - az];
-    const edge2: Vector3 = [cx - ax, cy - ay, cz - az];
+    const edge1: Vector3 = [bx! - ax!, by! - ay!, bz! - az!];
+    const edge2: Vector3 = [cx! - ax!, cy! - ay!, cz! - az!];
     const pVector = cross(direction, edge2);
     const determinant = dot(edge1, pVector);
     if (Math.abs(determinant) < 1e-8) return undefined;
 
     const inverseDeterminant = 1 / determinant;
-    const tVector: Vector3 = [origin[0] - ax, origin[1] - ay, origin[2] - az];
+    const tVector: Vector3 = [origin[0] - ax!, origin[1] - ay!, origin[2] - az!];
     const u = dot(tVector, pVector) * inverseDeterminant;
     if (u < 0 || u > 1) return undefined;
 
@@ -436,11 +433,6 @@ function dot(a: Vector3, b: Vector3): number {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-function getRenderPixelRatio(): number {
-    const devicePixelRatio = window.devicePixelRatio || 1;
-    return Math.min(Math.max(devicePixelRatio * 1.25, MIN_PIXEL_RATIO), MAX_PIXEL_RATIO);
-}
-
 function getBounds(meshes: MeshGeometry[]): ModelBounds {
     const bounds: ModelBounds = {
         minX: Infinity,
@@ -456,11 +448,13 @@ function getBounds(meshes: MeshGeometry[]): ModelBounds {
         if (!positions || positions.itemSize !== 3) {
             throw new Error("A decoded mesh is missing three-component positions.");
         }
+        if (positions.values.length === 0 || positions.values.length % 3 !== 0) {
+            throw new Error("A decoded mesh has an incomplete vertex.");
+        }
         for (let i = 0; i < positions.values.length; i += positions.itemSize) {
-            const x = positions.values[i];
-            const y = positions.values[i + 1];
-            const z = positions.values[i + 2];
-            if (x === undefined || y === undefined || z === undefined) continue;
+            const x = positions.values[i]!;
+            const y = positions.values[i + 1]!;
+            const z = positions.values[i + 2]!;
             bounds.minX = Math.min(bounds.minX, x);
             bounds.minY = Math.min(bounds.minY, y);
             bounds.minZ = Math.min(bounds.minZ, z);

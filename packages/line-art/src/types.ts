@@ -22,6 +22,12 @@ export interface LineArtOptions {
 
 export type LineArtOptionsUpdate = Partial<LineArtOptions>;
 
+/** Controls whether a render call restores the WebGL state it changes. */
+export interface LineArtRenderOptions {
+    /** Defaults to true. Set false when the host owns and manages the WebGL context state. */
+    preserveState?: boolean;
+}
+
 /** Per-frame transforms and host-owned depth data needed to render the effect. */
 export interface LineArtFrame {
     /** Column-major projection * view * model matrix (16 floats). */

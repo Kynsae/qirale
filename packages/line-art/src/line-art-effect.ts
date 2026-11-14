@@ -2,7 +2,13 @@ import { buildEdgeGeometry, EDGE_INSTANCE_FLOATS, type EdgeGeometry } from "./ed
 import { LINE_ART_FRAGMENT_SHADER, LINE_ART_VERTEX_SHADER } from "./shaders.js";
 import { captureWebGLState } from "./webgl-state.js";
 import { DEFAULT_LINE_ART_OPTIONS, normalizeOptions } from "./options.js";
-import type { LineArtFrame, LineArtMesh, LineArtOptions, LineArtOptionsUpdate } from "./types.js";
+import type {
+    LineArtFrame,
+    LineArtMesh,
+    LineArtOptions,
+    LineArtOptionsUpdate,
+    LineArtRenderOptions
+} from "./types.js";
 
 const BYTES_PER_FLOAT = Float32Array.BYTES_PER_ELEMENT;
 
@@ -44,7 +50,16 @@ export class LineArtEffect {
         meshes: readonly LineArtMesh[],
         options: LineArtOptionsUpdate = {}
     ) {
+        if (
+            !gl ||
+            typeof gl.isContextLost !== "function" ||
+            typeof gl.drawArraysInstanced !== "function" ||
+            typeof gl.createVertexArray !== "function"
+        ) {
+            throw new TypeError("A WebGL2 context with instanced drawing support is required.");
+        }
         if (gl.isContextLost()) throw new Error("The WebGL2 context is lost.");
+        if (!Array.isArray(meshes)) throw new TypeError("Meshes must be provided as an array.");
         if (meshes.length === 0) throw new RangeError("At least one mesh is required.");
         this.options = normalizeOptions(DEFAULT_LINE_ART_OPTIONS, options);
 
@@ -53,11 +68,7 @@ export class LineArtEffect {
             this.program = createProgram(gl, LINE_ART_VERTEX_SHADER, LINE_ART_FRAGMENT_SHADER);
             this.locations = getProgramLocations(gl, this.program);
             for (const mesh of meshes) {
-                const gpuMesh = this.createGpuMesh(buildEdgeGeometry(mesh));
-                if (gpuMesh) this.gpuMeshes.push(gpuMesh);
-            }
-            if (this.gpuMeshes.length === 0) {
-                throw new RangeError("The meshes do not contain any non-degenerate edges.");
+                this.gpuMeshes.push(this.createGpuMesh(buildEdgeGeometry(mesh)));
             }
         } catch (error) {
             this.releaseResources();
@@ -74,11 +85,17 @@ export class LineArtEffect {
     }
 
     /** Draws strokes into the currently bound color target using the host's scene depth. */
-    render(frame: LineArtFrame): void {
+    render(frame: LineArtFrame, options?: LineArtRenderOptions): void {
         this.assertActive();
+        if (options !== undefined && (!options || typeof options !== "object")) {
+            throw new TypeError("Render options must be an object.");
+        }
+        if (options?.preserveState !== undefined && typeof options.preserveState !== "boolean") {
+            throw new TypeError("preserveState must be a boolean.");
+        }
         validateFrame(frame);
         const gl = this.gl;
-        const restoreState = captureWebGLState(gl);
+        const restoreState = options?.preserveState === false ? undefined : captureWebGLState(gl);
         try {
             gl.viewport(0, 0, frame.viewportWidth, frame.viewportHeight);
             gl.useProgram(this.program);
@@ -116,7 +133,7 @@ export class LineArtEffect {
                 gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mesh.instanceCount);
             }
         } finally {
-            restoreState();
+            restoreState?.();
         }
     }
 
@@ -127,8 +144,7 @@ export class LineArtEffect {
         this.releaseResources();
     }
 
-    private createGpuMesh(geometry: EdgeGeometry): GpuEdgeMesh | undefined {
-        if (geometry.edgeCount === 0) return undefined;
+    private createGpuMesh(geometry: EdgeGeometry): GpuEdgeMesh {
         const gl = this.gl;
         const vertexArray = gl.createVertexArray();
         if (!vertexArray) throw new Error("Could not allocate line-art vertex data.");
@@ -188,10 +204,11 @@ export class LineArtEffect {
 }
 
 function validateFrame(frame: LineArtFrame): void {
-    if (frame.clipFromModel.length !== 16) {
+    if (!frame || typeof frame !== "object") throw new TypeError("A render frame is required.");
+    if (!(frame.clipFromModel instanceof Float32Array) || frame.clipFromModel.length !== 16) {
         throw new RangeError("clipFromModel must contain 16 column-major matrix values.");
     }
-    if (frame.normalFromModel.length !== 9) {
+    if (!(frame.normalFromModel instanceof Float32Array) || frame.normalFromModel.length !== 9) {
         throw new RangeError("normalFromModel must contain 9 column-major matrix values.");
     }
     for (const value of frame.clipFromModel) {

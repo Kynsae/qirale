@@ -86,14 +86,30 @@ export class DracoDecoder implements DracoMeshDecoder {
             if (!status.ok()) {
                 throw new Error(`Draco could not decode the mesh: ${status.error_msg()}`);
             }
+            const pointCount = mesh.num_points();
+            if (!Number.isInteger(pointCount) || pointCount <= 0) {
+                throw new Error("Draco decoded a mesh with no points.");
+            }
+            const faceCount = mesh.num_faces();
+            if (!Number.isInteger(faceCount) || faceCount <= 0) {
+                throw new Error("Draco decoded a mesh with no triangles.");
+            }
 
             const attributes: MeshGeometry["attributes"] = {};
-            for (const [semantic, uniqueId] of Object.entries(attributeIds)) {
-                attributes[semantic] = readAttribute(module, decoder, mesh, uniqueId, semantic);
+            for (const semantic in attributeIds) {
+                if (!Object.hasOwn(attributeIds, semantic)) continue;
+                attributes[semantic] = readAttribute(
+                    module,
+                    decoder,
+                    mesh,
+                    pointCount,
+                    attributeIds[semantic]!,
+                    semantic
+                );
             }
             return {
                 attributes,
-                indices: readIndices(module, decoder, mesh)
+                indices: readIndices(module, decoder, mesh, faceCount)
             };
         } finally {
             module.destroy(mesh);
@@ -118,6 +134,7 @@ function readAttribute(
     module: DracoModule,
     decoder: DracoDecoderApi,
     mesh: DracoMesh,
+    pointCount: number,
     uniqueId: number,
     semantic: string
 ): MeshAttribute {
@@ -128,8 +145,11 @@ function readAttribute(
         throw new Error(`The Draco stream contains an invalid ${semantic} attribute.`);
     }
 
-    const valueCount = mesh.num_points() * itemSize;
+    const valueCount = pointCount * itemSize;
     const byteLength = valueCount * Float32Array.BYTES_PER_ELEMENT;
+    if (!Number.isSafeInteger(byteLength)) {
+        throw new RangeError(`The decoded ${semantic} attribute is too large.`);
+    }
     const pointer = module._malloc(byteLength);
     if (!pointer) throw new Error(`Could not allocate memory for ${semantic}.`);
     try {
@@ -155,10 +175,13 @@ function readAttribute(
 function readIndices(
     module: DracoModule,
     decoder: DracoDecoderApi,
-    mesh: DracoMesh
+    mesh: DracoMesh,
+    faceCount: number
 ): Uint32Array<ArrayBuffer> {
-    const indexCount = mesh.num_faces() * 3;
+    const indexCount = faceCount * 3;
     const byteLength = indexCount * Uint32Array.BYTES_PER_ELEMENT;
+    if (!Number.isSafeInteger(byteLength))
+        throw new RangeError("The decoded indices are too large.");
     const pointer = module._malloc(byteLength);
     if (!pointer) throw new Error("Could not allocate the decoded mesh indices.");
     try {
@@ -196,6 +219,11 @@ function loadDecoderScript(scriptUrl: URL): Promise<void> {
     if (typeof document === "undefined") {
         return Promise.reject(new Error("The local Draco decoder requires a browser environment."));
     }
+    if (!document.head) {
+        return Promise.reject(
+            new Error("The Draco decoder requires document.head to load its script.")
+        );
+    }
 
     const key = scriptUrl.href;
     const cached = decoderScriptPromises.get(key);
@@ -211,7 +239,7 @@ function loadDecoderScript(scriptUrl: URL): Promise<void> {
             script.remove();
             reject(new Error(`Could not load the Draco decoder script at ${key}.`));
         };
-        (document.head ?? document.documentElement).append(script);
+        document.head.append(script);
     }).catch((error: unknown) => {
         decoderScriptPromises.delete(key);
         throw error;

@@ -9,5 +9,6 @@ export type {
     LineArtFrame,
     LineArtMesh,
     LineArtOptions,
-    LineArtOptionsUpdate
+    LineArtOptionsUpdate,
+    LineArtRenderOptions
 } from "./types.js";
