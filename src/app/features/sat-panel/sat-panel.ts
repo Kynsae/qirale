@@ -201,7 +201,7 @@ export class SatPanel {
                     {
                         name: "launch_date",
                         description: "Date the satellite was launched.",
-                        value: satellite?.launchDate
+                        value: this.formatDate(satellite?.launchDate)
                     },
                     {
                         name: "launch_site",
@@ -238,6 +238,31 @@ export class SatPanel {
             }
         ];
     });
+
+    protected formatDate(date?: string): string | null {
+        if (!date) return null;
+
+        const dateString = date.padStart(8, "0");
+        const year = dateString.slice(0, 4);
+        const month = Number(dateString.slice(4, 6));
+        const day = dateString.slice(6, 8);
+        const monthNames = [
+            "JAN",
+            "FEB",
+            "MAR",
+            "APR",
+            "MAY",
+            "JUN",
+            "JUL",
+            "AUG",
+            "SEP",
+            "OCT",
+            "NOV",
+            "DEC"
+        ];
+
+        return `${day} ${monthNames[month - 1]} ${year}`;
+    }
 
     protected openSatView(): void {
         this.satViewManager.isOpen.set(true);

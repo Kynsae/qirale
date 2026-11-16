@@ -12,6 +12,11 @@
         min-height: 0;
         overflow: auto;
         overscroll-behavior-y: auto;
+
+        &--external {
+            height: auto;
+            overflow: visible;
+        }
     }
 
     &__content {

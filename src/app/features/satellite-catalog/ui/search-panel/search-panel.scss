@@ -44,6 +44,10 @@
     backdrop-filter: blur(10px);
     box-sizing: border-box;
 
+    &__separator {
+        flex: none;
+    }
+
     &--top {
         display: flex;
         align-items: center;
@@ -52,6 +56,9 @@
     &--bottom {
         height: 100%;
         min-height: 0;
+        overflow-y: auto;
+        position: relative;
+        z-index: 1;
 
         display: flex;
         flex-direction: column;
@@ -124,6 +131,22 @@
 }
 
 .box {
+    &::details-content {
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        overflow: clip;
+        transition:
+            modal(grid-template-rows),
+            opacity 150ms ease-in-out,
+            content-visibility 0.3s allow-discrete;
+    }
+
+    &[open]::details-content {
+        grid-template-rows: 1fr;
+        opacity: 1;
+    }
+
     &__header {
         display: flex;
         align-items: center;
@@ -138,6 +161,13 @@
             background-color: transparent;
             border: 1px solid var(--surface-200);
             // color: var(--surface-800);
+        }
+
+        &--sticky {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background-color: var(--surface-050);
         }
 
         &--active {
@@ -158,11 +188,15 @@
         display: flex;
         flex-direction: column;
         gap: 5px;
-        padding: var(--space-sm);
+        padding-inline: var(--space-sm);
         padding-top: 0;
+        min-height: 0;
+
+        transition: main(padding);
 
         &--child {
-            padding: var(--space-sm);
+            padding-inline: var(--space-sm);
+            padding-block: 0;
         }
     }
 
@@ -194,12 +228,26 @@
         > .box__header > .box__icon {
             transform: rotate(0deg);
         }
+
+        > .box__content {
+            padding-bottom: var(--space-sm);
+        }
+
+        > .box__content--child {
+            padding-top: var(--space-sm);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .box::details-content {
+        transition: none;
     }
 }
 
 .satellites {
     display: flex;
-    flex: 1;
+    flex: none;
     flex-direction: column;
     min-height: 0;
 
@@ -209,6 +257,13 @@
 
         color: var(--surface-500);
         padding: var(--space-sm);
+
+        &--sticky {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background-color: var(--surface-050);
+        }
     }
 
     &__count-label {
@@ -216,8 +271,7 @@
     }
 
     &__list {
-        flex: 1;
-        min-height: 0;
+        flex: none;
     }
 }
 
@@ -244,7 +298,7 @@
     &__arrow-top,
     &__arrow-bottom {
         opacity: 0.35;
-        transition: opacity 0.15s ease;
+        transition: main(opacity);
     }
 
     &__arrow-bottom {

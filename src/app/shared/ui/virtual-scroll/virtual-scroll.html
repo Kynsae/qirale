@@ -1,4 +1,8 @@
-<div #viewport class="virtual-scroll__viewport" (scroll)="onScroll($event)">
+<div
+    #viewport
+    class="virtual-scroll__viewport"
+    [class.virtual-scroll__viewport--external]="scrollContainer() !== undefined"
+>
     <div #content class="virtual-scroll__content">
         @let range = virtualRange();
 

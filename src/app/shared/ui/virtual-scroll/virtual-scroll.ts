@@ -30,6 +30,7 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
     /** INPUTS */
     readonly items = input.required<readonly T[]>();
     readonly trackBy = input<(item: T) => unknown>((item) => item);
+    readonly scrollContainer = input<HTMLElement | undefined>(undefined);
 
     // Number of extra rows to render before and after the visible range.
     readonly overscan = input(2);
@@ -47,6 +48,11 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
 
     /** OBSERVERS AND CLEANUP */
     private resizeObserver?: ResizeObserver;
+    private disclosureObserver?: MutationObserver;
+    private scrollElement?: HTMLElement;
+
+    private readonly handleScroll = (): void => this.updateScrollMetrics();
+    private readonly handleLayoutTransition = (): void => this.updateScrollMetrics();
 
     /** COMPUTED SIGNALS */
     protected readonly virtualRange = computed<VirtualRange<T>>(() => {
@@ -79,25 +85,39 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
     public ngAfterViewInit(): void {
         const viewport = this.viewport().nativeElement;
         const content = this.content().nativeElement;
+        this.scrollElement = this.scrollContainer() ?? viewport;
+        this.scrollElement.addEventListener("scroll", this.handleScroll, { passive: true });
+
+        if (this.scrollContainer()) {
+            this.scrollElement.addEventListener("transitionend", this.handleLayoutTransition);
+            if (typeof MutationObserver !== "undefined") {
+                this.disclosureObserver = new MutationObserver(this.handleScroll);
+                this.disclosureObserver.observe(this.scrollElement, {
+                    attributes: true,
+                    attributeFilter: ["open"],
+                    subtree: true
+                });
+            }
+        }
 
         const updateLayoutMetrics = (): void => {
-            this.viewportHeight.set(viewport.clientHeight);
-
             const row = this.firstRow()?.nativeElement;
-            if (!row) return;
-
-            const bounds = row.getBoundingClientRect();
-            const itemSize = bounds.bottom - bounds.top;
-            if (Number.isFinite(itemSize) && itemSize > 0) {
-                this.measuredItemSize.set(itemSize);
-                this.resizeObserver?.observe(row);
+            if (row) {
+                const bounds = row.getBoundingClientRect();
+                const itemSize = bounds.bottom - bounds.top;
+                if (Number.isFinite(itemSize) && itemSize > 0) {
+                    this.measuredItemSize.set(itemSize);
+                    this.resizeObserver?.observe(row);
+                }
             }
+
+            this.updateScrollMetrics();
         };
 
         updateLayoutMetrics();
         if (typeof ResizeObserver !== "undefined") {
             this.resizeObserver = new ResizeObserver(updateLayoutMetrics);
-            this.resizeObserver.observe(viewport);
+            this.resizeObserver.observe(this.scrollElement);
             this.resizeObserver.observe(content);
             const row = this.firstRow()?.nativeElement;
             if (row) this.resizeObserver.observe(row);
@@ -105,19 +125,43 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
     }
 
     public ngOnDestroy(): void {
+        this.scrollElement?.removeEventListener("scroll", this.handleScroll);
+        this.scrollElement?.removeEventListener("transitionend", this.handleLayoutTransition);
+        this.disclosureObserver?.disconnect();
         this.resizeObserver?.disconnect();
+    }
+
+    private updateScrollMetrics(): void {
+        const scrollElement = this.scrollElement;
+        if (!scrollElement) return;
+
+        const itemSize = this.measuredItemSize();
+        if (!this.scrollContainer()) {
+            this.viewportHeight.set(scrollElement.clientHeight);
+            if (itemSize > 0) {
+                this.firstVisibleRow.set(Math.floor(scrollElement.scrollTop / itemSize));
+            }
+            return;
+        }
+
+        const viewport = this.viewport().nativeElement;
+        const listTop =
+            viewport.getBoundingClientRect().top -
+            scrollElement.getBoundingClientRect().top +
+            scrollElement.scrollTop;
+        const scrollTop = Math.max(0, scrollElement.scrollTop - listTop);
+        const visibleHeight = Math.max(
+            0,
+            scrollElement.clientHeight - Math.max(0, listTop - scrollElement.scrollTop)
+        );
+
+        this.viewportHeight.set(visibleHeight);
+        if (itemSize > 0) {
+            this.firstVisibleRow.set(Math.floor(scrollTop / itemSize));
+        }
     }
 
     protected trackItem(item: T): unknown {
         return this.trackBy()(item);
-    }
-
-    protected onScroll(event: Event): void {
-        const viewport = event.currentTarget as HTMLDivElement;
-        const itemSize = this.measuredItemSize();
-
-        if (itemSize > 0) {
-            this.firstVisibleRow.set(Math.floor(Math.max(0, viewport.scrollTop) / itemSize));
-        }
     }
 }

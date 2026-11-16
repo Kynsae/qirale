@@ -22,9 +22,9 @@
     </div>
 
     <!-- CONTENT -->
-    <div class="panel panel--bottom">
+    <div #panelScroll class="panel panel--bottom">
         <details class="box">
-            <summary class="box__header">
+            <summary class="box__header box__header--sticky">
                 <app-svg-viewer class="icon-xs" icon="filter" />
 
                 <p class="box__label">FILTER</p>
@@ -80,10 +80,10 @@
             </div>
         </details>
 
-        <div class="h-separator"></div>
+        <div class="h-separator panel__separator"></div>
 
         <details class="box">
-            <summary class="box__header">
+            <summary class="box__header box__header--sticky">
                 <app-svg-viewer class="icon-xs" icon="sort" />
 
                 <p class="box__label">SORT</p>
@@ -121,10 +121,10 @@
             </div>
         </details>
 
-        <div class="h-separator"></div>
+        <div class="h-separator panel__separator"></div>
 
         <div class="satellites">
-            <div class="satellites__header">
+            <div class="satellites__header satellites__header--sticky">
                 <app-svg-viewer class="icon-xs" icon="satellite" />
 
                 <p>RESULTS</p>
@@ -134,6 +134,7 @@
 
             <app-virtual-scroll
                 class="satellites__list"
+                [scrollContainer]="panelScroll"
                 [items]="catalog.searchResults()"
                 [trackBy]="trackSatellite"
             >

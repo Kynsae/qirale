@@ -41,6 +41,15 @@ export const APP_ICONS = {
             d: "M5 13v6h6m8-8V5h-6"
         }
     ],
+    focus: [
+        {
+            d: "M4 15q0 5 5 5m11-5q0 5-5 5m5-11q0-5-5-5M9 4Q4 4 4 9"
+        },
+        {
+            d: "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+            fill: "currentColor"
+        }
+    ],
     filter: [
         {
             d: "M3 7h18M6 12h12m-8 5h4"
