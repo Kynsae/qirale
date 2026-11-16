@@ -5,6 +5,7 @@ import { AppIconName } from "../../shared/ui/icon/app-icons.data";
 import { TimeSlider } from "../../shared/ui/time-slider/time-slider";
 import { SatInlineProperty } from "../../shared/ui/sat-inline-property/sat-inline-property";
 import { SatViewManager } from "../sat-model-view/sat-view-manager";
+import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
 
 interface Menu {
     name: string;
@@ -19,6 +20,12 @@ export interface MenuItem {
     unit?: string;
 }
 
+interface Action {
+    icon: AppIconName;
+    description: string;
+    trigger: any;
+}
+
 @Component({
     imports: [SVGViewer, TimeSlider, SatInlineProperty],
     selector: "app-sat-panel",
@@ -28,6 +35,7 @@ export interface MenuItem {
 export class SatPanel {
     /** SERVICES */
     private readonly satViewManager = inject(SatViewManager);
+    private readonly tooltipManager = inject(TooltipManager);
 
     /** INPUTS */
     public readonly satellite = input<Satellite | null>(null);
@@ -238,6 +246,32 @@ export class SatPanel {
             }
         ];
     });
+
+    public readonly ACTIONS: Action[] = [
+        {
+            icon: "expand",
+            description: "Show the satellite 3D model.",
+            trigger: () => this.openSatView()
+        },
+        {
+            icon: "focus",
+            description: "Follow the satellite along its orbit.",
+            trigger: () => this.trackSat()
+        }
+    ];
+
+    protected trackSat(): void {
+
+    }
+
+    protected onMouseEnter(event: MouseEvent, description: string): void {
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        this.tooltipManager.show(description, rect, TooltipAlignment.BOTTOM);
+    }
+
+    protected onMouseLeave(): void {
+        this.tooltipManager.hide();
+    }
 
     protected formatDate(date?: string): string | null {
         if (!date) return null;

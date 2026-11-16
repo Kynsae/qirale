@@ -9,7 +9,7 @@ import { calculateSunDirection } from "../geometry/sun-direction";
 import { latitudeFromMercatorY } from "../geometry/projection";
 import { MapInputController } from "../input/map-input-controller";
 import { createShaderProgram } from "./shader-program";
-import { clamp, MapCamera, type GlobePoint } from "./map-camera";
+import { clamp, MapCamera, type GlobePoint, type MapCameraView } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { SatelliteLayer } from "./satellite-layer";
 import { WebGLBindings } from "./webgl-bindings";
@@ -79,7 +79,8 @@ export class MapRenderer {
         private readonly canvas: HTMLCanvasElement,
         private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
-        onSatelliteClick: (catalogIndex: number | null) => void
+        onSatelliteClick: (catalogIndex: number | null) => void,
+        private readonly activeSatelliteLabel: HTMLElement
     ) {
         const context = canvas.getContext("webgl2", {
             alpha: false,
@@ -441,6 +442,28 @@ export class MapRenderer {
         this.gl.viewport(0, 0, view.width, view.height);
         this.satelliteLayer.drawOrbit(view, time);
         this.satelliteLayer.drawMarkers(view);
+        this.updateActiveSatelliteLabel(view);
+    }
+
+    private updateActiveSatelliteLabel(view: MapCameraView): void {
+        const position = this.satelliteLayer.getActiveScreenPosition(view);
+        const bounds = this.canvas.getBoundingClientRect();
+        if (
+            !position ||
+            position.x < 0 ||
+            position.x > view.width ||
+            position.y < 0 ||
+            position.y > view.height ||
+            bounds.width === 0 ||
+            bounds.height === 0
+        ) {
+            this.activeSatelliteLabel.style.visibility = "hidden";
+            return;
+        }
+
+        this.activeSatelliteLabel.style.left = `${bounds.left + (position.x / view.width) * bounds.width}px`;
+        this.activeSatelliteLabel.style.top = `${bounds.top + (position.y / view.height) * bounds.height}px`;
+        this.activeSatelliteLabel.style.visibility = "visible";
     }
 
     private drawCachedBaseScene(): void {

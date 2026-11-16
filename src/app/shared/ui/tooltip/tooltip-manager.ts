@@ -16,33 +16,47 @@ interface TooltipConfig {
     align: TooltipAlignment;
 }
 
+const TOOLTIP_SHOW_TIMEOUT_MS = 800;
+
 @Service()
 export class TooltipManager {
     public readonly config = signal<TooltipConfig | null>(null);
     public readonly isOpen = signal<boolean>(false);
+    private showTimeout: ReturnType<typeof setTimeout> | null = null;
 
     /**
-     * Opens the tooltip menu.
+     * Shows the tooltip after a short delay.
      * @param text - The message that will be displayed.
-     * @param x - Horizontal position in pixels.
-     * @param y - Top edge of the anchor in pixels.
+     * @param rect - The element the tooltip is anchored to.
      * @param align - Alignment relative to the anchor position.
-     * @param anchorHeight - Height of the element the tooltip is anchored to.
      */
-    public open(text: string, rect: DOMRect, align: TooltipAlignment): void {
-        this.config.set({
-            text,
-            x: rect.left,
-            y: rect.top,
-            anchorWidth: rect.width,
-            anchorHeight: rect.height,
-            align
-        });
+    public show(text: string, rect: DOMRect, align: TooltipAlignment): void {
+        this.clearShowTimeout();
 
-        this.isOpen.set(true);
+        this.showTimeout = setTimeout(() => {
+            this.config.set({
+                text,
+                x: rect.left,
+                y: rect.top,
+                anchorWidth: rect.width,
+                anchorHeight: rect.height,
+                align
+            });
+
+            this.isOpen.set(true);
+            this.showTimeout = null;
+        }, TOOLTIP_SHOW_TIMEOUT_MS);
     }
 
-    public close() {
+    public hide(): void {
+        this.clearShowTimeout();
         this.isOpen.set(false);
+    }
+
+    private clearShowTimeout(): void {
+        if (this.showTimeout !== null) {
+            clearTimeout(this.showTimeout);
+            this.showTimeout = null;
+        }
     }
 }

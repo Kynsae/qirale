@@ -1,4 +1,7 @@
 <canvas #mapCanvas class="map-view"></canvas>
+<div #activeSatelliteLabel class="map-view__active-satellite-label">
+    {{ selectedSatellite()?.name ?? "" }}
+</div>
 
 <!-- <main class="viewer">
   <button

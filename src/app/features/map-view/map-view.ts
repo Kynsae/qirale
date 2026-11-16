@@ -31,9 +31,12 @@ export class MapView implements AfterViewInit, OnDestroy {
     protected readonly dayNightEnabled = signal(false);
     protected readonly status = signal("Loading map data…");
     private readonly rendererReady = signal(false);
+    protected readonly selectedSatellite = this.satellitePositions.selectedSatellite;
 
     /** VIEW QUERIES */
     private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>("mapCanvas");
+    private readonly activeSatelliteLabel =
+        viewChild.required<ElementRef<HTMLDivElement>>("activeSatelliteLabel");
 
     /** RENDERER STATE */
     private renderer?: MapRenderer;
@@ -81,7 +84,8 @@ export class MapView implements AfterViewInit, OnDestroy {
                     const satellite = this.satelliteCatalog.satellites()[catalogIndex];
                     this.satellitePositions.selectSatellite(catalogIndex);
                     if (satellite) console.log("Satellite clicked:", satellite);
-                }
+                },
+                this.activeSatelliteLabel().nativeElement
             );
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());

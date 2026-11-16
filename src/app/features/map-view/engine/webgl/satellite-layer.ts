@@ -316,6 +316,96 @@ export class SatelliteLayer {
         this.onInvalidate();
     }
 
+    getActiveScreenPosition(view: MapCameraView): { x: number; y: number } | null {
+        if (this.activeSatelliteCatalogIndex === null) return null;
+        const satelliteIndex = this.satelliteCatalogIndices.indexOf(
+            this.activeSatelliteCatalogIndex
+        );
+        if (satelliteIndex < 0) return null;
+
+        const offset = satelliteIndex * SATELLITE_RENDER_STRIDE;
+        const progress = clamp(
+            (Date.now() - this.satelliteSampleTime) / Math.max(this.satelliteSampleDurationMs, 1),
+            0,
+            1
+        );
+
+        if (view.mode === "globe") {
+            const worldX =
+                this.satellitePositions[offset] * (1 - progress) +
+                this.satellitePositions[offset + 5] * progress;
+            const worldY =
+                this.satellitePositions[offset + 1] * (1 - progress) +
+                this.satellitePositions[offset + 6] * progress;
+            const worldZ =
+                this.satellitePositions[offset + 2] * (1 - progress) +
+                this.satellitePositions[offset + 7] * progress;
+            const rotation = view.rotation;
+            const viewX = rotation[0] * worldX + rotation[3] * worldY + rotation[6] * worldZ;
+            const viewY = rotation[1] * worldX + rotation[4] * worldY + rotation[7] * worldZ;
+            const viewZ = rotation[2] * worldX + rotation[5] * worldY + rotation[8] * worldZ;
+            const projectedRadiusSquared = viewX ** 2 + viewY ** 2;
+            const outsideEarthSilhouette = projectedRadiusSquared > 1;
+            const inFrontOfEarth =
+                viewZ >= Math.sqrt(Math.max(0, 1 - projectedRadiusSquared)) - 0.0001;
+            if (!outsideEarthSilhouette && !inFrontOfEarth) return null;
+
+            return {
+                x:
+                    (viewX * view.globeScaleX * view.width) / 2 +
+                    view.width / 2 +
+                    view.centerOffsetX,
+                y:
+                    view.height / 2 -
+                    (viewY * view.globeScaleY * view.height) / 2 -
+                    view.centerOffsetY
+            };
+        }
+
+        const mapX =
+            this.satellitePositions[offset + 3] * (1 - progress) +
+            this.satellitePositions[offset + 8] * progress;
+        const mapY =
+            this.satellitePositions[offset + 4] * (1 - progress) +
+            this.satellitePositions[offset + 9] * progress;
+        let screenPosition: { x: number; y: number } | null = null;
+        let closestCenterDistanceSquared = Number.POSITIVE_INFINITY;
+
+        for (const wrapOffset of view.wrapOffsets) {
+            const relativeLongitude = mapX + wrapOffset - view.centerLongitude;
+            if (Math.abs(relativeLongitude) > Math.PI + 0.000001) continue;
+
+            const candidate = {
+                x:
+                    (relativeLongitude * view.mapScaleX * view.width) / 2 +
+                    view.width / 2 +
+                    view.centerOffsetX,
+                y:
+                    view.height / 2 -
+                    ((mapY - view.centerMercatorY) * view.mapScaleY * view.height) / 2 -
+                    view.centerOffsetY
+            };
+            if (
+                candidate.x < 0 ||
+                candidate.x > view.width ||
+                candidate.y < 0 ||
+                candidate.y > view.height
+            ) {
+                continue;
+            }
+
+            const centerDistanceSquared =
+                (candidate.x - (view.width / 2 + view.centerOffsetX)) ** 2 +
+                (candidate.y - (view.height / 2 - view.centerOffsetY)) ** 2;
+            if (centerDistanceSquared < closestCenterDistanceSquared) {
+                screenPosition = candidate;
+                closestCenterDistanceSquared = centerDistanceSquared;
+            }
+        }
+
+        return screenPosition;
+    }
+
     clearPointerPosition(): void {
         this.pointerClientX = null;
         this.pointerClientY = null;

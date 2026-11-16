@@ -1,7 +1,14 @@
 <div class="container" [class.container--show]="isOpen()">
     <div class="control">
-        <app-svg-viewer (click)="openSatView()" class="icon-xs control__icon" icon="expand" />
-        <app-svg-viewer class="icon-xs control__icon" icon="focus" />
+        @for (action of ACTIONS; track $index) {
+            <app-svg-viewer 
+                (mouseenter)="onMouseEnter($event, action.description)" 
+                (mouseleave)="onMouseLeave()" 
+                (click)="action.trigger()" 
+                [icon]="action.icon" 
+                class="icon-xs control__icon" 
+            />
+        }
 
         <app-svg-viewer
             (click)="close()"
