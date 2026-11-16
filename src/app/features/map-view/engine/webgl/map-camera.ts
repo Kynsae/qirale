@@ -9,7 +9,7 @@ const MAX_GLOBE_ZOOM = 10;
 const MAX_MAP_ZOOM = 10;
 const ZOOM_SMOOTHING_TIME_MS = 140;
 const ZOOM_SETTLE_THRESHOLD = 0.001;
-const CENTER_ANIMATION_DURATION_MS = 650;
+const CENTER_ANIMATION_DURATION_MS = 1300;
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
 const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
 const GLOBE_ZOOM_POLE_STABILITY = 0.1;
@@ -154,7 +154,8 @@ export class MapCamera {
             0,
             1
         );
-        const easedProgress = progress * progress * (3 - 2 * progress);
+        const easedProgress =
+            progress * progress * progress * (progress * (progress * 6 - 15) + 10);
         const longitude =
             this.centerStartLongitude +
             normalizeRadians(targetLongitude - this.centerStartLongitude) * easedProgress;

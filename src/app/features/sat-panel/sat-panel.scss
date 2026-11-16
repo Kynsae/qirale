@@ -6,7 +6,7 @@
     width: 0;
     height: 100%;
 
-    transition: modal(transform, width, opacity);
+    transition: modal(transform, width, opacity, margin-left);
 
     pointer-events: none;
     transform: translateX(50%);
@@ -17,6 +17,7 @@
         pointer-events: all;
         transform: translateX(0%);
         opacity: 1;
+        margin-left: var(--space-sm);
     }
 }
 
