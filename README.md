@@ -23,8 +23,22 @@ Run `npm run build` to create a production build in `dist/`.
 Both reusable packages build automatically before `npm start`, `npm run build`, and `npm run watch`.
 Their APIs and local usage instructions are documented in each package's README.
 
-## Data sources
+## Data Sources
+
+The list of all our data used.
+
+### Space Track
+
+Satellites characteristics and orbital information.
 
 https://www.space-track.org/basicspacedata/query/class/satcat/format/csv
 
 https://www.space-track.org/basicspacedata/query/class/gp/format/csv
+
+### Natural Earth
+
+Geographic data used to make the mercator/spherical projection. No license.
+
+Map data, country borders:
+
+https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/50m/cultural/ne_50m_admin_0_countries.zip
