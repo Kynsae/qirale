@@ -4,7 +4,6 @@ import { ModalRef } from "../../services/modal-manager";
 import { Button } from "../../ui/button/button";
 import { SVGViewer } from "../../ui/icon/svg-viewer";
 import { TextInput } from "../../ui/text-input/text-input";
-import { UserLocationService } from "../../services/user-location.service";
 import { AppStatusManager } from "../../ui/status-pill/app-status-manager";
 import type { GPSCoordinates } from "../../models/gps-coordinates.model";
 
@@ -17,17 +16,21 @@ type ModalViews = "main" | "coordinate";
     templateUrl: "./location-request-modal.html"
 })
 export class LocationRequestModal {
+	/** CONSTANTS */
+	private readonly TIMEOUT_MS: number = 800;
+
 	/** SERVICES */
 	private readonly modalRef = inject<ModalRef<GPSCoordinates>>(ModalRef);
-	private readonly locationService = inject(UserLocationService);
 	private readonly appStatusManager = inject(AppStatusManager);
 
 	/** INPUTS */
 	public readonly isOpen = input.required<boolean>();
+	public readonly onAskLocation = input.required<() => Promise<GPSCoordinates>>();
+	public readonly onSetLocation = input.required<(value: string) => Promise<GPSCoordinates>>();
 
 	/** VARIABLES */
-	protected readonly isRequestingLocation = signal<boolean>(false);
-	protected readonly locationError = signal<string | null>(null);
+	protected readonly isAskingLocation = signal<boolean>(false);
+	protected readonly isSettingLocation = signal<boolean>(false);
 	protected readonly manualCoordinates = signal("");
 	protected readonly currentView = signal<ModalViews>("main");
 
@@ -39,38 +42,38 @@ export class LocationRequestModal {
 	}
 
 	protected switchView(view: ModalViews): void {
-		this.locationError.set(null);
 		this.currentView.set(view);
 	}
 
 	protected async askLocation(): Promise<void> {
-		if (this.isRequestingLocation()) return;
+		if (this.isAskingLocation()) return;
+		this.isAskingLocation.set(true);
 
-		this.locationError.set(null);
-		this.isRequestingLocation.set(true);
-
-		await new Promise(resolve => setTimeout(resolve, 500));
+		await new Promise(resolve => setTimeout(resolve, this.TIMEOUT_MS));
 
 		try {
-			const position = await this.locationService.setLocationFromBrowser();
+			const position = await this.onAskLocation()();
 			this.modalRef.close(position);
 		} catch {
 			this.appStatusManager.show({ type: "error", label: "Could not access your location. Try again." })
 		}
 
-		this.isRequestingLocation.set(false);
+		this.isAskingLocation.set(false);
 	}
 
-	protected confirmManualLocation(): void {
-		this.locationError.set(null);
+	protected async confirmManualLocation(): Promise<void> {
+		if (this.isSettingLocation()) return;
+		this.isSettingLocation.set(true);
+
+		await new Promise(resolve => setTimeout(resolve, this.TIMEOUT_MS));
 
 		try {
-			const position = this.locationService.setManualLocation(this.manualCoordinates());
+			const position = await this.onSetLocation()(this.manualCoordinates());
 			this.modalRef.close(position);
-		} catch (error) {
-			this.locationError.set(
-				error instanceof Error ? error.message : "Enter valid latitude and longitude coordinates."
-			);
+		} catch {
+			this.appStatusManager.show({type: "error", label: "Enter valid latitude and longitude coordinates."})
 		}
+
+		this.isSettingLocation.set(false);
 	}
 }

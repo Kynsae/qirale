@@ -17,7 +17,7 @@
 			</div>
 
 			<div class="button-container">
-				<app-button type="accent" (click)="askLocation()" [loading]="isRequestingLocation()">USE DEVICE LOCATION</app-button>
+				<app-button type="accent" (click)="askLocation()" [loading]="isAskingLocation()">USE DEVICE LOCATION</app-button>
 				<app-button type="secondary" (click)="switchView('coordinate')">ENTER MANUALLY</app-button>
 			</div>
 		</div>
@@ -30,7 +30,7 @@
 			[attr.inert]="currentView() == 'coordinate' ? null : ''"
 		>
 			<div class="modal__header modal__header--center">
-				<app-svg-viewer (click)="switchView('main')" class="modal__action-button" icon="arrow_top"/>
+				<app-svg-viewer (click)="switchView('main')" class="modal__action-button" icon="arrow_left"/>
 
 				<div class="modal__title">ENTER COORDINATES</div>
 				<p class="modal__description">MANUALLY ENTER YOUR GPS COORDINATES</p>
@@ -43,7 +43,7 @@
 			<div class="button-container">
 				<app-text-input placeholder="COORDINATES" [(value)]="manualCoordinates" />
 
-				<app-button type="accent" (click)="confirmManualLocation()">CONFIRM</app-button>
+				<app-button type="accent" (click)="confirmManualLocation()" [loading]="isSettingLocation()">CONFIRM</app-button>
 			</div>
 		</div>
 	</div>

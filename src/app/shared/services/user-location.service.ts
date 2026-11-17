@@ -1,7 +1,9 @@
 import { Service, inject, signal } from "@angular/core";
 import type { GPSCoordinates } from "../models/gps-coordinates.model";
 import { ModalManager } from "./modal-manager";
-import { LocationRequestModal } from "../modals/location-request-modal/location-request-modal";
+import {
+    LocationRequestModal
+} from "../modals/location-request-modal/location-request-modal";
 
 const STORAGE_KEY = "user-location";
 const ARRAY_COORDINATE_PATTERN =
@@ -28,9 +30,13 @@ export class UserLocationService {
      */
     public getPosition(): Promise<GPSCoordinates | null> {
         const position = this.location();
+        
         if (position) return Promise.resolve(position);
 
-        return this.modalManager.open<GPSCoordinates>(LocationRequestModal);
+        return this.modalManager.open(LocationRequestModal, {
+            onAskLocation: () => this.setLocationFromBrowser(),
+            onSetLocation: (value: string) => this.setManualLocation(value)
+        });
     }
 
     /**
@@ -38,7 +44,7 @@ export class UserLocationService {
      * @param value Coordinates in [latitude, longitude] order.
      * @returns The saved [latitude, longitude] tuple rounded to five decimal places.
      */
-    public setManualLocation(value: string): GPSCoordinates {
+    private setManualLocation(value: string): GPSCoordinates {
         return this.saveCoordinates(parseCoordinates(value));
     }
 
@@ -47,7 +53,7 @@ export class UserLocationService {
      * @returns The saved [latitude, longitude] tuple rounded to five decimal places.
      * @throws {null} If location access is denied, unavailable, or times out.
      */
-    public async setLocationFromBrowser(): Promise<GPSCoordinates> {
+    private async setLocationFromBrowser(): Promise<GPSCoordinates> {
         try {
             if (typeof navigator === "undefined" || !navigator.geolocation) {
                 throw null;
@@ -65,24 +71,13 @@ export class UserLocationService {
                 position.coords.latitude,
                 position.coords.longitude
             ];
+
             return this.saveCoordinates(coordinates);
         } catch {
             throw null;
         }
     }
-
-    /**
-     * Removes the saved location and clears the in-memory location state.
-     */
-    public clearLocation(): void {
-        try {
-            localStorage.removeItem(STORAGE_KEY);
-        } catch {
-            // Keep the in-memory location usable when browser storage is disabled.
-        }
-        this._location.set(null);
-    }
-
+    
     private saveCoordinates(coordinates: GPSCoordinates): GPSCoordinates {
         const normalized = normalizeCoordinates(coordinates[0], coordinates[1]);
         localStorage.setItem(STORAGE_KEY, serializeCoordinates(normalized));
