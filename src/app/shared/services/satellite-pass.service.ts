@@ -2,6 +2,7 @@ import { Service, inject } from "@angular/core";
 import {
     degreesToRadians,
     ecfToLookAngles,
+    eciToGeodetic,
     eciToEcf,
     gstime,
     json2satrec,
@@ -22,7 +23,12 @@ export interface SatellitePass {
     los: number;
 }
 
-/** Calculates satellite visibility and pass times for the user's saved location. */
+export interface SatelliteMetrics {
+    speedKmh: number;
+    altitudeKm: number;
+}
+
+/** Calculates satellite pass times and current orbital metrics. */
 @Service()
 export class SatellitePassService {
     private readonly locationService = inject(UserLocationService);
@@ -135,6 +141,36 @@ export class SatellitePassService {
         peakTime = this.findPeak(peakStart, peakEnd, elevationAt);
 
         return { aos, peak: peakTime, los };
+    }
+
+    /**
+     * Calculates a satellite's current speed and altitude from its propagated state.
+     * @param satellite Satellite orbital elements to propagate.
+     * @param atTime Unix timestamp in milliseconds to calculate at.
+     * @returns Speed in km/h and geodetic altitude in km, or null if propagation fails.
+     */
+    public calculateCurrentMetrics(
+        satellite: Satellite | null,
+        atTime = Date.now()
+    ): SatelliteMetrics | null {
+        if (!satellite) return null;
+
+        const satrec = this.createSatRec(satellite);
+        if (!satrec) return null;
+
+        const date = new Date(atTime);
+        const propagated = propagate(satrec, date, { communityDecayCheckEnabled: true });
+        if (!propagated?.position || !propagated.velocity) return null;
+
+        const speedKmPerSecond = Math.hypot(
+            propagated.velocity.x,
+            propagated.velocity.y,
+            propagated.velocity.z
+        );
+        const altitudeKm = eciToGeodetic(propagated.position, gstime(date)).height;
+        if (!Number.isFinite(speedKmPerSecond) || !Number.isFinite(altitudeKm)) return null;
+
+        return { speedKmh: speedKmPerSecond * 3600, altitudeKm };
     }
 
     private createSatRec(satellite: Satellite): SatRec | null {

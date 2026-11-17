@@ -77,6 +77,7 @@ export class SatPanel {
         const coordinates = this.locationService.location();
         const nextPass = this.nextPass();
         const now = this.currentTime();
+        const currentMetrics = this.satellitePassService.calculateCurrentMetrics(satellite, now);
         const visibleInMs = nextPass ? nextPass.aos - now : null;
         const durationMs = nextPass ? nextPass.los - nextPass.aos : null;
 
@@ -125,28 +126,30 @@ export class SatPanel {
                         value: coordinates?.[1].toFixed(5) ?? "—",
                         unit: "DEG"
                     },
-                    {
-                        name: "azimuth",
-                        description: "Direction to the satellite along the horizon.",
-                        value: "43.5",
-                        unit: "DEG"
-                    },
-                    {
-                        name: "elevation",
-                        description: "Angle of the satellite above the horizon.",
-                        value: "32.9",
-                        unit: "DEG"
-                    },
+                    // {
+                    //     name: "azimuth",
+                    //     description: "Direction to the satellite along the horizon.",
+                    //     value: "43.5",
+                    //     unit: "DEG"
+                    // },
+                    // {
+                    //     name: "elevation",
+                    //     description: "Angle of the satellite above the horizon.",
+                    //     value: "32.9",
+                    //     unit: "DEG"
+                    // },
                     {
                         name: "speed",
                         description: "Satellite's orbital speed.",
-                        value: "1498",
+                        value: currentMetrics
+                            ? Math.round(currentMetrics.speedKmh).toString()
+                            : "—",
                         unit: "KM/h"
                     },
                     {
                         name: "altitude",
                         description: "Satellite's height above Earth's surface.",
-                        value: "459.7",
+                        value: currentMetrics ? currentMetrics.altitudeKm.toFixed(1) : "—",
                         unit: "KM"
                     }
                 ]

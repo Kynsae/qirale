@@ -4,6 +4,7 @@
     display: flex;
     position: fixed;
     z-index: 100;
+    pointer-events: none;
 
     transition: main(opacity);
 
