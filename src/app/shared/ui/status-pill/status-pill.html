@@ -1,0 +1,16 @@
+<div
+	#pill
+	class="status-pill"
+	[class.status-pill--show]="isOpen()"
+	[class]="'status-pill--' + status()?.type"
+>
+	<app-svg-viewer class="status-pill__icon" icon="book"></app-svg-viewer>
+
+	{{ status()?.label }}
+
+	<app-svg-viewer
+		(click)="onClose()"
+		class="status-pill__close-button"
+		icon="close"
+	></app-svg-viewer>
+</div>

@@ -13,11 +13,11 @@
 			</div>
 
 			<div class="design">
-				<app-svg-viewer class="design__icon icon-md" [fill]="true" icon="cursor"/>
+				<app-svg-viewer class="design__icon" [fill]="true" icon="cursor"/>
 			</div>
 
 			<div class="button-container">
-				<app-button type="accent">USE DEVICE LOCATION</app-button>
+				<app-button type="accent" (click)="askLocation()" [loading]="isRequestingLocation()">USE DEVICE LOCATION</app-button>
 				<app-button type="secondary" (click)="switchView('coordinate')">ENTER MANUALLY</app-button>
 			</div>
 		</div>
@@ -29,7 +29,22 @@
 			[attr.aria-hidden]="currentView() == 'coordinate' ? null : 'true'"
 			[attr.inert]="currentView() == 'coordinate' ? null : ''"
 		>
-			<p>hello</p>
+			<div class="modal__header modal__header--center">
+				<app-svg-viewer (click)="switchView('main')" class="modal__action-button" icon="arrow_top"/>
+
+				<div class="modal__title">ENTER COORDINATES</div>
+				<p class="modal__description">MANUALLY ENTER YOUR GPS COORDINATES</p>
+			</div>
+
+			<div class="design">
+				<app-svg-viewer class="design__icon" [fill]="true" icon="compass"/>
+			</div>
+
+			<div class="button-container">
+				<app-text-input placeholder="COORDINATES" [(value)]="manualCoordinates" />
+
+				<app-button type="accent" (click)="confirmManualLocation()">CONFIRM</app-button>
+			</div>
 		</div>
 	</div>
 </app-base-modal>

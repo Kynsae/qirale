@@ -1,11 +1,4 @@
-export interface GPSCoordinates {
-    /**
-     * Positive values are north; negative values are south.
-     */
-    latitude: number;
-    
-    /**
-     * Positive values are east; negative values are west.
-     */
-    longitude: number;
-}
+/**
+ * Latitude and longitude in decimal degrees, rounded to five decimal places.
+ */
+export type GPSCoordinates = readonly [latitude: number, longitude: number];

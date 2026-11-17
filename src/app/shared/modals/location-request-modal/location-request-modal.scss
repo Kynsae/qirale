@@ -1,10 +1,10 @@
 @use "transitions" as *;
 
-$main-view-width: 400px;
-$main-view-height: 440px;
+$main-view-width: 340px;
+$main-view-height: 430px;
 
-$coordinate-view-width: 330px;
-$coordinate-view-height: 350px;
+$coordinate-view-width: 360px;
+$coordinate-view-height: 430px;
 
 .modal {
 	&__header {
@@ -16,7 +16,7 @@ $coordinate-view-height: 350px;
 	width: $main-view-width;
 	height: $main-view-height;
 
-	transition: main(width, height);
+	transition: modal(width, height);
 
 	&--small {
 		width: $coordinate-view-width;
@@ -30,10 +30,10 @@ $coordinate-view-height: 350px;
 	display: flex;
 	justify-content: space-between;
 	flex-direction: column;
-	padding: var(--space-sm);
+	padding: var(--space-md);
 	box-sizing: border-box;
 
-	transition: main(transform, opacity);
+	transition: modal(transform, opacity);
 
 	&--main {
 		left: 50%;
@@ -65,18 +65,33 @@ $coordinate-view-height: 350px;
 .button-container {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-xs);
+	gap: var(--space-sm);
+}
+
+.space-share-modal__error {
+	color: #ff8b8b;
+	text-align: center;
 }
 
 .design {
-	width: 100%;
-	height: 100%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 
+	padding: var(--space-md);
+	border-radius: 100%;
+
+	background-color: var(--accent-100);
+	margin: auto;
+
+
 	&__icon {
-		color: red;
-		fill: blue;
+		width: 45px;
+		color: var(--accent-400);
+		fill: var(--accent-300);
+
+		background-color: var(--accent-200);
+		padding: var(--space-sm);
+		border-radius: 100%;
 	}
 }

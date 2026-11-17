@@ -1,12 +1,13 @@
 import { Component, computed, input } from "@angular/core";
 import { SVGViewer } from "../icon/svg-viewer";
 import { AppIconName } from "../icon/app-icons.data";
+import { CircularLoader } from "../circular-loader/circular-loader";
 
 type ButtonType = "primary" | "secondary" | "accent" | "danger" | "warning" | "ghost";
 
 @Component({
 	selector: "app-button",
-	imports: [SVGViewer],
+	imports: [SVGViewer, CircularLoader],
 	templateUrl: "./button.html",
 	styleUrl: "./button.scss"
 })

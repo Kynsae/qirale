@@ -30,14 +30,14 @@
 	&__action-button {
 		position: absolute;
 		width: 32px !important;
-		top: var(--space-sm);
+		top: var(--space-md);
 
 		background-color: rgba(0, 0, 0, 0.1);
 		backdrop-filter: blur(10px);
 		border: 1.5px solid rgba(255, 255, 255, 0.1);
 		color: rgba(255, 255, 255, 0.4);
 
-		border-radius: var(--border-radius-sm);
+		border-radius: calc(var(--border-radius-md) - 3px);
 		padding: 7px;
 		box-sizing: border-box;
 
@@ -47,7 +47,7 @@
 		transition: main(color);
 
 		&--right {
-			right: var(--space-sm);
+			right: var(--space-md);
 		}
 
 		&--left {

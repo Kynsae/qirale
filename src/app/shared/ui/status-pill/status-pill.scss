@@ -1,0 +1,61 @@
+@use "transitions" as *;
+
+.status-pill {
+	position: absolute;
+	left: 50%;
+	bottom: 60px;
+	width: 340px;
+
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+
+	padding: var(--space-sm);
+	border-radius: var(--border-radius);
+	font-size: 13px;
+	z-index: 100;
+
+	opacity: 0;
+	transform: translate(-50%, 50%);
+	pointer-events: none;
+	transition: modal(opacity, transform);
+
+	&__icon {
+		height: 2lh;
+		width: 2lh;
+		border: 1px solid var(--danger-300);
+		border-radius: var(--border-radius-sm);
+
+		padding: 6px;
+		box-sizing: border-box;
+	}
+
+	&__close-button {
+		height: 2lh;
+		width: 2lh;
+		box-sizing: border-box;
+
+		color: var(--danger-300);
+		padding: 8px;
+		cursor: pointer;
+		margin-left: auto;
+
+		transition: main(color);
+
+		&:hover {
+			color: var(--danger-400);
+		}
+	}
+
+	&--error {
+		background-color: var(--danger-100);
+		border: 1px solid var(--danger-200);
+		color: var(--danger-400);
+	}
+
+	&--show {
+		opacity: 1;
+		transform: translate(-50%, 0%);
+		pointer-events: all;
+	}
+}

@@ -68,7 +68,7 @@
                     @if (!locationService.location()) {
                         <div class="location-warning">
                             <p>SET GROUND STATION LOCATION TO REVEAL</p>
-                            <app-button (click)="openLocationModal()" type="primary" size="compact">SET LOCATION</app-button>
+                            <app-button (click)="requestLocation()" type="primary" size="compact">SET LOCATION</app-button>
                         </div>
                     }
                 }

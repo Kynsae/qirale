@@ -1,6 +1,6 @@
 <button type="submit" [disabled]="disabled() || loading()" [class]="buttonClasses()">
 	@if (loading()) {
-		<!-- <app-circular-loader class="button__loader"></app-circular-loader> -->
+		<app-circular-loader class="button__loader"></app-circular-loader>
 	}
 
 	<div class="button__label" [class]="'button__label--anim-' + slideOrientation()">

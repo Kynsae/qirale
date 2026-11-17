@@ -3,7 +3,7 @@
 .button {
 	position: relative;
 	width: 100%;
-	padding: calc(var(--space-md) - 6px);
+	padding: calc(var(--space-md) - 8px);
 	box-sizing: border-box;
 	cursor: pointer;
 	border-radius: var(--border-radius-md);
@@ -71,7 +71,7 @@
 
 	&--depth {
 		&-0 {
-			border-radius: var(--border-radius-sm);
+			border-radius: var(--border-radius-md);
 		}
 
 		&-1 {
@@ -97,6 +97,7 @@
 	}
 
 	&--secondary {
+		color: var(--surface-500);
 		background-color: var(--surface-100);
 		border-color: var(--surface-300);
 
@@ -107,7 +108,7 @@
 
 	&--accent {
 		background-color: var(--accent-100);
-		border-color: var(--accent-400);
+		border-color: var(--accent-300);
 		color: var(--accent-400);
 
 		&:hover {

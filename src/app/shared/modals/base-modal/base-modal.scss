@@ -30,7 +30,7 @@
 
 	background-color: var(--surface-000);
 	border: 1px solid var(--surface-300);
-	border-radius: var(--border-radius);
+	border-radius: calc(var(--border-radius) + 10px);
 	
 	padding: var(--space-sm);
 	

@@ -8,8 +8,6 @@ import { SatViewManager } from "../sat-model-view/sat-view-manager";
 import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
 import { Button } from "../../shared/ui/button/button";
 import { UserLocationService } from "../../shared/services/user-location.service";
-import { ModalManager } from "../../shared/services/modal-manager";
-import { LocationRequestModal } from "../../shared/modals/location-request-modal/location-request-modal";
 
 interface Menu {
     name: string;
@@ -40,7 +38,6 @@ export class SatPanel {
     /** SERVICES */
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
-    private readonly modalManager = inject(ModalManager);
     protected readonly locationService = inject(UserLocationService);
 
     /** INPUTS */
@@ -61,6 +58,7 @@ export class SatPanel {
 
     public readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
+        const coordinates = this.locationService.location();
 
         return [
             {
@@ -95,13 +93,13 @@ export class SatPanel {
                     {
                         name: "latitude",
                         description: "North-south position in degrees.",
-                        value: "41.841082",
+                        value: coordinates?.[0].toFixed(5) ?? "—",
                         unit: "DEG"
                     },
                     {
                         name: "longitude",
                         description: "East-west position in degrees.",
-                        value: "32.126587",
+                        value: coordinates?.[1].toFixed(5) ?? "—",
                         unit: "DEG"
                     },
                     {
@@ -266,8 +264,8 @@ export class SatPanel {
         }
     ];
 
-    protected openLocationModal(): void {
-        void this.modalManager.open(LocationRequestModal);
+    protected requestLocation(): void {
+        void this.locationService.getPosition();
     }
 
     protected trackSat(): void {
