@@ -1,4 +1,5 @@
 @use "transitions" as *;
+@use "modal";
 
 /*
 ---------------------------------------------
@@ -73,6 +74,11 @@ Variables
     --surface-600: rgb(255 255 255 / 78.4314%);
     --surface-700: rgb(255 255 255 / 83.5294%);
     --surface-800: rgb(255 255 255 / 94.1176%);
+
+    --accent-100: #15132e;
+	--accent-200: #1c1941;
+	--accent-300: #4943a2;
+	--accent-400: #685fe8;
 }
 
 // OTHER
@@ -82,7 +88,7 @@ Variables
     --space-xs: calc(var(--space-sm) / 2);
     --space-lg: calc(var(--space-md) * 1.5);
 
-    --border-radius: 15px;
+    --border-radius: 20px;
     --border-radius-md: calc(var(--border-radius) - var(--space-xs));
     --border-radius-sm: calc(var(--border-radius) - var(--space-sm));
     --border-radius-xs: calc(var(--border-radius) - var(--space-md));

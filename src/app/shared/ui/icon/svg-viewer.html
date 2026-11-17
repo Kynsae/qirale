@@ -2,7 +2,7 @@
     @for (path of paths(); track $index) {
         <path
             [attr.d]="path.d"
-            [attr.fill]="path.fill ?? 'none'"
+            [attr.fill]="fill() ? 'currentColor' : path.fill ?? 'none'"
             [attr.stroke]="path.stroke ?? (path.fill !== undefined ? 'none' : 'currentColor')"
         />
     }

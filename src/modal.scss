@@ -1,0 +1,61 @@
+@use "transitions" as *;
+
+.modal {
+	&__container {
+		padding: calc(var(--space-sm) + 4px);
+	}
+
+	&__header {
+		margin-bottom: calc(var(--space-lg) + var(--space-sm));
+
+		&--center {
+			text-align: center;
+
+			.modal__description {
+				padding-inline: var(--space-lg);
+			}
+		}
+	}
+
+	&__title {
+		font-size: 15px;
+		margin-top: 7px;
+	}
+
+	&__description {
+		margin-top: calc(var(--space-sm));
+		color: var(--surface-500);
+	}
+
+	&__action-button {
+		position: absolute;
+		width: 32px !important;
+		top: var(--space-sm);
+
+		background-color: rgba(0, 0, 0, 0.1);
+		backdrop-filter: blur(10px);
+		border: 1.5px solid rgba(255, 255, 255, 0.1);
+		color: rgba(255, 255, 255, 0.4);
+
+		border-radius: var(--border-radius-sm);
+		padding: 7px;
+		box-sizing: border-box;
+
+		z-index: 2;
+		cursor: pointer;
+
+		transition: main(color);
+
+		&--right {
+			right: var(--space-sm);
+		}
+
+		&--left {
+			left: var(--space-sm);
+		}
+
+		&:hover {
+			color: rgba(255, 255, 255, 0.9);
+		}
+	}
+}

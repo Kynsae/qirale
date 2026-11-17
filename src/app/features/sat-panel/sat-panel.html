@@ -64,6 +64,13 @@
 
                 @if (menu.name == "next pass") {
                     <app-time-slider></app-time-slider>
+
+                    @if (!locationService.location()) {
+                        <div class="location-warning">
+                            <p>SET GROUND STATION LOCATION TO REVEAL</p>
+                            <app-button (click)="openLocationModal()" type="primary" size="compact">SET LOCATION</app-button>
+                        </div>
+                    }
                 }
 
                 @for (item of menu.items; track $index) {

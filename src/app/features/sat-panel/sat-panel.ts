@@ -6,6 +6,10 @@ import { TimeSlider } from "../../shared/ui/time-slider/time-slider";
 import { SatInlineProperty } from "../../shared/ui/sat-inline-property/sat-inline-property";
 import { SatViewManager } from "../sat-model-view/sat-view-manager";
 import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
+import { Button } from "../../shared/ui/button/button";
+import { UserLocationService } from "../../shared/services/user-location.service";
+import { ModalManager } from "../../shared/services/modal-manager";
+import { LocationRequestModal } from "../../shared/modals/location-request-modal/location-request-modal";
 
 interface Menu {
     name: string;
@@ -27,7 +31,7 @@ interface Action {
 }
 
 @Component({
-    imports: [SVGViewer, TimeSlider, SatInlineProperty],
+    imports: [SVGViewer, TimeSlider, SatInlineProperty, Button],
     selector: "app-sat-panel",
     styleUrl: "./sat-panel.scss",
     templateUrl: "./sat-panel.html"
@@ -36,6 +40,8 @@ export class SatPanel {
     /** SERVICES */
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
+    private readonly modalManager = inject(ModalManager);
+    protected readonly locationService = inject(UserLocationService);
 
     /** INPUTS */
     public readonly satellite = input<Satellite | null>(null);
@@ -65,19 +71,19 @@ export class SatPanel {
                         name: "aos",
                         description:
                             "Acquisition Of Signal - Time the satellite rises above the horizon.",
-                        value: "08:21",
+                        value: "00:00",
                         unit: "UTC"
                     },
                     {
                         name: "peak",
                         description: "Time the satellite reaches its highest point in the sky.",
-                        value: "08:35",
+                        value: "00:00",
                         unit: "UTC"
                     },
                     {
                         name: "los",
                         description: "Loss Of Signal - Time the satellite drops below the horizon.",
-                        value: "09:34",
+                        value: "00:00",
                         unit: "UTC"
                     }
                 ]
@@ -259,6 +265,10 @@ export class SatPanel {
             trigger: () => this.trackSat()
         }
     ];
+
+    protected openLocationModal(): void {
+        void this.modalManager.open(LocationRequestModal);
+    }
 
     protected trackSat(): void {
 

@@ -25,4 +25,6 @@
     pointer-events: none;
     text-shadow: 0 1px 3px var(--surface-000);
     transform: translate(-50%, 10px);
+
+    will-change: left, top;
 }

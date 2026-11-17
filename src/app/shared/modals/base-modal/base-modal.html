@@ -1,0 +1,22 @@
+<div
+	class="base-modal__background"
+	[class.base-modal__background--visible]="isOpen()"
+	(click)="onClose()"
+></div>
+
+<div
+	class="base-modal"
+	[class.base-modal--borderless]="borderless()"
+	[class.base-modal--nopadding]="noPadding()"
+	[class.base-modal--visible]="isOpen()"
+>
+	<ng-content></ng-content>
+
+	@if (closeIcon() && canDismiss) {
+		<app-svg-viewer
+			class="modal__action-button modal__action-button--right"
+			icon="close"
+			(click)="onClose()"
+		></app-svg-viewer>
+	}
+</div>

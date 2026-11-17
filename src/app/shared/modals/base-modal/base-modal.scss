@@ -1,0 +1,58 @@
+@use "transitions" as *;
+
+.base-modal__background {
+	position: fixed;
+	width: 100vw;
+	height: 100vh;
+	background-color: rgba(0, 0, 0, 0.5);
+	z-index: 21;
+
+	opacity: 0;
+	pointer-events: none;
+
+	transition: main(opacity, backdrop-filter);
+
+	&--visible {
+		opacity: 1;
+		pointer-events: auto;
+		backdrop-filter: blur(3px);
+		transform: translateZ(0);
+	}
+}
+
+.base-modal {
+	display: flex;
+	flex-direction: column;
+
+	position: fixed;
+	left: 50%;
+	top: 50%;
+
+	background-color: var(--surface-000);
+	border: 1px solid var(--surface-300);
+	border-radius: var(--border-radius);
+	
+	padding: var(--space-sm);
+	
+	overflow: hidden;
+	z-index: 21;
+	opacity: 0;
+	pointer-events: none;
+	transform: translate(-50%, -50%) scale(0.9);
+
+	transition: main(opacity, transform);
+
+	&--visible {
+		opacity: 1;
+		pointer-events: auto;
+		transform: translate(-50%, -50%) scale(1);
+	}
+
+	&--borderless {
+		border: none;
+	}
+
+	&--nopadding {
+		padding: 0;
+	}
+}

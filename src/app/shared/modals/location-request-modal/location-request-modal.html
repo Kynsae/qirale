@@ -1,0 +1,35 @@
+<app-base-modal [isOpen]="isOpen()" [noPadding]="true">
+	<div class="space-share-modal" [class.space-share-modal--small]="currentView() == 'coordinate'">
+		<!-- MAIN VIEW -->
+		<div
+			class="modal space-share-modal__view space-share-modal__view--main"
+			[class.space-share-modal__view--hidden]="currentView() != 'main'"
+			[attr.aria-hidden]="currentView() == 'main' ? null : 'true'"
+			[attr.inert]="currentView() == 'main' ? null : ''"
+		>
+			<div class="modal__header modal__header--center">
+				<div class="modal__title">SET YOUR LOCATION</div>
+				<p class="modal__description">GET ACCESS TO DATA BASED ON YOUR LOCATION</p>
+			</div>
+
+			<div class="design">
+				<app-svg-viewer class="design__icon icon-md" [fill]="true" icon="cursor"/>
+			</div>
+
+			<div class="button-container">
+				<app-button type="accent">USE DEVICE LOCATION</app-button>
+				<app-button type="secondary" (click)="switchView('coordinate')">ENTER MANUALLY</app-button>
+			</div>
+		</div>
+
+		<!-- MANUAL GPS VIEW -->
+		<div
+			class="modal space-share-modal__view space-share-modal__view--coordinate"
+			[class.space-share-modal__view--visible]="currentView() == 'coordinate'"
+			[attr.aria-hidden]="currentView() == 'coordinate' ? null : 'true'"
+			[attr.inert]="currentView() == 'coordinate' ? null : ''"
+		>
+			<p>hello</p>
+		</div>
+	</div>
+</app-base-modal>
