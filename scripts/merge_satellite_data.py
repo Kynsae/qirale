@@ -12,7 +12,6 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Sequence
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "public" / "data"
 LOGGER = logging.getLogger(__name__)
