@@ -1,4 +1,6 @@
 import { Component, computed, inject, input, linkedSignal } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { interval, map, startWith } from "rxjs";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { Satellite } from "../satellite-catalog/domain/satellite.model";
 import { AppIconName } from "../../shared/ui/icon/app-icons.data";
@@ -58,6 +60,14 @@ export class SatPanel {
         computation: (satellite) => satellite !== null
     });
 
+    private readonly currentTime = toSignal(
+        interval(1_000).pipe(
+            startWith(0),
+            map(() => Date.now())
+        ),
+        { initialValue: Date.now() }
+    );
+
     protected readonly nextPass = computed(() =>
         this.satellitePassService.calculateNextPass(this._satellite())
     );
@@ -66,31 +76,37 @@ export class SatPanel {
         const satellite = this._satellite();
         const coordinates = this.locationService.location();
         const nextPass = this.nextPass();
+        const now = this.currentTime();
+        const visibleInMs = nextPass ? nextPass.aos - now : null;
+        const durationMs = nextPass ? nextPass.los - nextPass.aos : null;
 
         return [
             {
                 name: "next pass",
                 icon: "tracker",
                 items: [
-                    // {
-                    //     name: "aos",
-                    //     description:
-                    //         "Acquisition Of Signal - Time the satellite rises above the horizon.",
-                    //     value: nextPass ? this.formatUtcTime(nextPass.aos) : "—",
-                    //     unit: "UTC"
-                    // },
-                    // {
-                    //     name: "peak",
-                    //     description: "Time the satellite reaches its highest point in the sky.",
-                    //     value: nextPass ? this.formatUtcTime(nextPass.peak) : "—",
-                    //     unit: "UTC"
-                    // },
-                    // {
-                    //     name: "los",
-                    //     description: "Loss Of Signal - Time the satellite drops below the horizon.",
-                    //     value: nextPass ? this.formatUtcTime(nextPass.los) : "—",
-                    //     unit: "UTC"
-                    // }
+                    {
+                        name: "visible in",
+                        description: "Time remaining until the satellite is visible.",
+                        value:
+                            visibleInMs === null
+                                ? "—"
+                                : visibleInMs > 0
+                                  ? this.formatDuration(visibleInMs)
+                                  : nextPass && now <= nextPass.los
+                                    ? "NOW"
+                                    : "—",
+                        unit: "UTC"
+                    },
+                    {
+                        name: "duration",
+                        description: "How long the satellite will remain visible during the pass.",
+                        value:
+                            durationMs !== null && nextPass && nextPass.los > now
+                                ? this.formatDuration(durationMs)
+                                : "—",
+                        unit: "UTC"
+                    }
                 ]
             },
             {
@@ -313,12 +329,13 @@ export class SatPanel {
         return `${day} ${monthNames[month - 1]} ${year}`;
     }
 
-    protected formatUtcTime(timestamp: number): string {
-        return new Date(timestamp).toLocaleTimeString("en-GB", {
-            timeZone: "UTC",
-            hour: "2-digit",
-            minute: "2-digit"
-        });
+    protected formatDuration(durationMs: number): string {
+        const totalSeconds = Math.max(0, Math.ceil(durationMs / 1000));
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
     }
 
     protected openSatView(): void {

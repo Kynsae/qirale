@@ -9,10 +9,9 @@ import { interval, map, startWith } from "rxjs";
     templateUrl: "./time-slider.html"
 })
 export class TimeSlider {
-    // Time of acquisition of signal as a Unix timestamp in milliseconds.
+    /** INPUTS */
     public readonly aos = input<number>();
-
-    // Time of loss of signal as a Unix timestamp in milliseconds.
+    public readonly peak = input<number>();
     public readonly los = input<number>();
 
     private readonly currentTime = toSignal(

@@ -62,9 +62,14 @@
                     {{ menu.name }}
                 </div>
 
+                @for (item of menu.items; track $index) {
+                    <app-sat-inline-property [property]="item" />
+                }
+
                 @if (menu.name == "next pass") {
                     <app-time-slider
                         [aos]="nextPass()?.aos"
+                        [peak]="nextPass()?.peak"
                         [los]="nextPass()?.los"
                     ></app-time-slider>
 
@@ -74,10 +79,6 @@
                             <app-button (click)="requestLocation()" type="primary" size="compact">SET LOCATION</app-button>
                         </div>
                     }
-                }
-
-                @for (item of menu.items; track $index) {
-                    <app-sat-inline-property [property]="item" />
                 }
             </div>
         }
