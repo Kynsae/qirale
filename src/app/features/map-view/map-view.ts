@@ -13,6 +13,7 @@ import { MapRenderer } from "./engine/webgl/map-renderer";
 import type { MapViewMode } from "./models/map-view-mode";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
 import { SatellitePositionStore } from "./state/satellite-position.store";
+import { UserLocationService } from "../../shared/services/user-location.service";
 
 @Component({
     selector: "app-map-view",
@@ -25,6 +26,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly mapAssets = inject(MapAssetsData);
     private readonly satelliteCatalog = inject(SatelliteCatalogStore);
     private readonly satellitePositions = inject(SatellitePositionStore);
+    private readonly userLocation = inject(UserLocationService);
 
     /** SIGNALS */
     protected readonly mode = signal<MapViewMode>("globe");
@@ -57,6 +59,10 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer?.setActiveSatelliteCatalogIndex(activeCatalogIndex);
         });
         effect(() => {
+            const location = this.userLocation.location();
+            this.renderer?.setUserLocation(location);
+        });
+        effect(() => {
             const request = this.satellitePositions.centerRequest();
             const positions = this.satellitePositions.positions();
             if (!request || !positions || !this.rendererReady() || !this.renderer) return;
@@ -87,6 +93,7 @@ export class MapView implements AfterViewInit, OnDestroy {
                 },
                 this.activeSatelliteLabel().nativeElement
             );
+            this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setActiveSatelliteCatalogIndex(

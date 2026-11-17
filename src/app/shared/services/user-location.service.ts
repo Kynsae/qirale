@@ -1,15 +1,15 @@
 import { Service, inject, signal } from "@angular/core";
 import type { GPSCoordinates } from "../models/gps-coordinates.model";
-import { ModalManager } from "./modal-manager";
 import {
-    LocationRequestModal
-} from "../modals/location-request-modal/location-request-modal";
+    normalizeGpsCoordinates,
+    parseGpsCoordinates,
+    parseStoredGpsCoordinates,
+    serializeGpsCoordinates
+} from "../utils/gps-coordinates";
+import { ModalManager } from "./modal-manager";
+import { LocationRequestModal } from "../modals/location-request-modal/location-request-modal";
 
 const STORAGE_KEY = "user-location";
-const ARRAY_COORDINATE_PATTERN =
-    /^\s*\[\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*,\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\]\s*$/;
-const COORDINATE_PAIR_PATTERN =
-    /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*,\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*$/;
 
 /**
  * Stores the user's decimal-degree coordinates and provides browser geolocation.
@@ -30,7 +30,7 @@ export class UserLocationService {
      */
     public getPosition(): Promise<GPSCoordinates | null> {
         const position = this.location();
-        
+
         if (position) return Promise.resolve(position);
 
         return this.modalManager.open(LocationRequestModal, {
@@ -40,12 +40,12 @@ export class UserLocationService {
     }
 
     /**
-     * Parses and saves latitude and longitude from a bracketed or comma-separated pair.
-     * @param value Coordinates in [latitude, longitude] order.
+     * Parses and saves coordinates in any supported decimal or DMS format.
+     * @param value GPS coordinates in latitude, longitude order.
      * @returns The saved [latitude, longitude] tuple rounded to five decimal places.
      */
-    private setManualLocation(value: string): GPSCoordinates {
-        return this.saveCoordinates(parseCoordinates(value));
+    private async setManualLocation(value: string): Promise<GPSCoordinates> {
+        return this.saveCoordinates(parseGpsCoordinates(value));
     }
 
     /**
@@ -77,10 +77,10 @@ export class UserLocationService {
             throw null;
         }
     }
-    
+
     private saveCoordinates(coordinates: GPSCoordinates): GPSCoordinates {
-        const normalized = normalizeCoordinates(coordinates[0], coordinates[1]);
-        localStorage.setItem(STORAGE_KEY, serializeCoordinates(normalized));
+        const normalized = normalizeGpsCoordinates(coordinates[0], coordinates[1]);
+        localStorage.setItem(STORAGE_KEY, serializeGpsCoordinates(normalized));
         this._location.set(normalized);
         return normalized;
     }
@@ -90,8 +90,8 @@ export class UserLocationService {
             const value = localStorage.getItem(STORAGE_KEY);
             if (!value) return null;
 
-            const coordinates = parseStoredCoordinates(value);
-            const serialized = serializeCoordinates(coordinates);
+            const coordinates = parseStoredGpsCoordinates(value);
+            const serialized = serializeGpsCoordinates(coordinates);
             if (value !== serialized) {
                 try {
                     localStorage.setItem(STORAGE_KEY, serialized);
@@ -104,57 +104,4 @@ export class UserLocationService {
             return null;
         }
     }
-}
-
-function parseCoordinates(value: string): GPSCoordinates {
-    const match = ARRAY_COORDINATE_PATTERN.exec(value) ?? COORDINATE_PAIR_PATTERN.exec(value);
-    if (!match) {
-        throw new TypeError("Enter coordinates as [latitude, longitude].");
-    }
-
-    return normalizeCoordinates(Number(match[1]), Number(match[2]));
-}
-
-function parseStoredCoordinates(value: string): GPSCoordinates {
-    try {
-        const stored: unknown = JSON.parse(value);
-        if (
-            Array.isArray(stored) &&
-            stored.length === 2 &&
-            typeof stored[0] === "number" &&
-            typeof stored[1] === "number"
-        ) {
-            return normalizeCoordinates(stored[0], stored[1]);
-        }
-    } catch {
-        // Previously saved locations used a comma-separated string.
-    }
-
-    return parseCoordinates(value);
-}
-
-function normalizeCoordinates(latitude: number, longitude: number): GPSCoordinates {
-    if (
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-    ) {
-        throw new RangeError(
-            "Latitude must be between -90 and 90 and longitude between -180 and 180."
-        );
-    }
-
-    const roundedLatitude = Number(latitude.toFixed(5));
-    const roundedLongitude = Number(longitude.toFixed(5));
-    return [
-        Object.is(roundedLatitude, -0) ? 0 : roundedLatitude,
-        Object.is(roundedLongitude, -0) ? 0 : roundedLongitude
-    ];
-}
-
-function serializeCoordinates([latitude, longitude]: GPSCoordinates): string {
-    return `[${latitude.toFixed(5)}, ${longitude.toFixed(5)}]`;
 }

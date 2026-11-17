@@ -12,7 +12,9 @@ import { createShaderProgram } from "./shader-program";
 import { clamp, MapCamera, type GlobePoint, type MapCameraView } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { SatelliteLayer } from "./satellite-layer";
+import { UserLocationLayer } from "./user-location-layer";
 import { WebGLBindings } from "./webgl-bindings";
+import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
 
 export type { MapViewMode } from "../../models/map-view-mode";
 
@@ -48,6 +50,7 @@ export class MapRenderer {
     private readonly camera: MapCamera;
     private readonly surfaceLayer: MapSurfaceLayer;
     private readonly satelliteLayer: SatelliteLayer;
+    private readonly userLocationLayer: UserLocationLayer;
     private readonly sceneBlitProgram: WebGLProgram;
     private readonly screenQuadBuffer: WebGLBuffer;
     private readonly sceneFramebuffer: WebGLFramebuffer;
@@ -118,6 +121,7 @@ export class MapRenderer {
             () => this.invalidateMarkers(),
             onSatelliteClick
         );
+        this.userLocationLayer = new UserLocationLayer(this.gl, this.bindings);
         this.inputController = new MapInputController(
             canvas,
             (deltaX, deltaY) => this.camera.pan(deltaX, deltaY),
@@ -165,6 +169,12 @@ export class MapRenderer {
 
     setActiveSatelliteCatalogIndex(catalogIndex: number | null): void {
         this.satelliteLayer.setActiveCatalogIndex(catalogIndex);
+    }
+
+    setUserLocation(location: GPSCoordinates | null): void {
+        if (this.isDestroyed) return;
+        this.userLocationLayer.setLocation(location);
+        this.invalidateMarkers();
     }
 
     centerOnSatellite(catalogIndex: number, snapshot: SatellitePositionSnapshot): boolean {
@@ -219,6 +229,7 @@ export class MapRenderer {
         this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
         this.surfaceLayer.destroy();
         this.satelliteLayer.destroy();
+        this.userLocationLayer.destroy();
 
         this.gl.deleteBuffer(this.screenQuadBuffer);
         this.gl.deleteProgram(this.sceneBlitProgram);
@@ -442,6 +453,7 @@ export class MapRenderer {
         this.gl.viewport(0, 0, view.width, view.height);
         this.satelliteLayer.drawOrbit(view, time);
         this.satelliteLayer.drawMarkers(view);
+        this.userLocationLayer.draw(view);
         this.updateActiveSatelliteLabel(view);
     }
 
