@@ -1,10 +1,10 @@
 <div class="container">
-    <p>{{ aos() || "--:--" }}</p>
-
     <div class="slider">
         <div class="slider__marker"></div>
 
         <div class="slider__bar">
+            <div class="slider__marker slider__marker--center"></div>
+
             <div
                 class="slider__bar slider__bar-progress"
                 [style.width.%]="cursorPercentage()"
@@ -15,5 +15,20 @@
         <div class="slider__marker"></div>
     </div>
 
-    <p>{{ los() || "--:--" }}</p>
+    <div class="labels">
+        <div>
+            <p class="labels__name">AOS</p>
+            <p>{{ formatTime(aos()) }}</p>
+        </div>
+
+        <div class="center">
+            <p class="labels__name">PEAK</p>
+            <p>{{ formatTime(aos()) }}</p>
+        </div>
+
+        <div class="right">
+            <p class="labels__name">LOS</p>
+            <p>{{ formatTime(los()) }}</p>
+        </div>
+    </div>
 </div>

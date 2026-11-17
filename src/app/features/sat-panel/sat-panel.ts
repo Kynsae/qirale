@@ -8,6 +8,7 @@ import { SatViewManager } from "../sat-model-view/sat-view-manager";
 import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
 import { Button } from "../../shared/ui/button/button";
 import { UserLocationService } from "../../shared/services/user-location.service";
+import { SatellitePassService } from "../../shared/services/satellite-pass.service";
 
 interface Menu {
     name: string;
@@ -38,6 +39,7 @@ export class SatPanel {
     /** SERVICES */
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
+    private readonly satellitePassService = inject(SatellitePassService);
     protected readonly locationService = inject(UserLocationService);
 
     /** INPUTS */
@@ -56,34 +58,39 @@ export class SatPanel {
         computation: (satellite) => satellite !== null
     });
 
+    protected readonly nextPass = computed(() =>
+        this.satellitePassService.calculateNextPass(this._satellite())
+    );
+
     public readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
         const coordinates = this.locationService.location();
+        const nextPass = this.nextPass();
 
         return [
             {
                 name: "next pass",
                 icon: "tracker",
                 items: [
-                    {
-                        name: "aos",
-                        description:
-                            "Acquisition Of Signal - Time the satellite rises above the horizon.",
-                        value: "00:00",
-                        unit: "UTC"
-                    },
-                    {
-                        name: "peak",
-                        description: "Time the satellite reaches its highest point in the sky.",
-                        value: "00:00",
-                        unit: "UTC"
-                    },
-                    {
-                        name: "los",
-                        description: "Loss Of Signal - Time the satellite drops below the horizon.",
-                        value: "00:00",
-                        unit: "UTC"
-                    }
+                    // {
+                    //     name: "aos",
+                    //     description:
+                    //         "Acquisition Of Signal - Time the satellite rises above the horizon.",
+                    //     value: nextPass ? this.formatUtcTime(nextPass.aos) : "—",
+                    //     unit: "UTC"
+                    // },
+                    // {
+                    //     name: "peak",
+                    //     description: "Time the satellite reaches its highest point in the sky.",
+                    //     value: nextPass ? this.formatUtcTime(nextPass.peak) : "—",
+                    //     unit: "UTC"
+                    // },
+                    // {
+                    //     name: "los",
+                    //     description: "Loss Of Signal - Time the satellite drops below the horizon.",
+                    //     value: nextPass ? this.formatUtcTime(nextPass.los) : "—",
+                    //     unit: "UTC"
+                    // }
                 ]
             },
             {
@@ -304,6 +311,14 @@ export class SatPanel {
         ];
 
         return `${day} ${monthNames[month - 1]} ${year}`;
+    }
+
+    protected formatUtcTime(timestamp: number): string {
+        return new Date(timestamp).toLocaleTimeString("en-GB", {
+            timeZone: "UTC",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
     }
 
     protected openSatView(): void {

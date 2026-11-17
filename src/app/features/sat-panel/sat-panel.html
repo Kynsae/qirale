@@ -63,7 +63,10 @@
                 </div>
 
                 @if (menu.name == "next pass") {
-                    <app-time-slider></app-time-slider>
+                    <app-time-slider
+                        [aos]="nextPass()?.aos"
+                        [los]="nextPass()?.los"
+                    ></app-time-slider>
 
                     @if (!locationService.location()) {
                         <div class="location-warning">

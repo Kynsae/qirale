@@ -33,4 +33,11 @@ export class TimeSlider {
         const percentage = ((this.currentTime() - aos) / (los - aos)) * 100;
         return Math.min(100, Math.max(0, percentage));
     });
+
+    protected formatTime(timestamp: number | undefined): string {
+        if (timestamp === undefined || !Number.isFinite(timestamp)) return "--:--";
+
+        const date = new Date(timestamp);
+        return Number.isFinite(date.getTime()) ? date.toISOString().slice(11, 16) : "--:--";
+    }
 }
