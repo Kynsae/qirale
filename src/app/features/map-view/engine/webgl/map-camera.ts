@@ -120,11 +120,6 @@ export class MapCamera {
     }
 
     centerOnLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
-        this.targetZoom = null;
-        this.zoomLastTime = 0;
-        this.zoomAnchorX = undefined;
-        this.zoomAnchorY = undefined;
-        this.zoomUsesGlobeAnchor = false;
         this.startCenterAnimation(this.resolveCenterTarget(longitude, latitude, globePosition));
         this.onInvalidate();
     }
@@ -251,7 +246,6 @@ export class MapCamera {
     }
 
     zoomBy(factor: number, clientX?: number, clientY?: number): void {
-        this.cancelCenterAnimation();
         const currentTarget = this.targetZoom ?? this.zoom;
         const nextZoom = clamp(currentTarget * factor, this.minimumZoom(), this.maximumZoom());
         if (nextZoom === currentTarget) return;
@@ -403,6 +397,8 @@ export class MapCamera {
 
     private applyZoom(nextZoom: number, clientX?: number, clientY?: number): void {
         if (nextZoom === this.zoom) return;
+        const previousCenterLongitudeDegrees = this.centerLongitudeDegrees;
+        const previousCenterLatitudeDegrees = this.centerLatitudeDegrees;
         const oldMapScale = this.mapScalePixels;
         const oldGlobeRadius = this.globeRadiusPixels;
         this.zoom = nextZoom;
@@ -473,6 +469,21 @@ export class MapCamera {
                     ? orientation.latitude
                     : nextLatitude;
             this.centerLatitudeDegrees = clamp((settledLatitude * 180) / Math.PI, -85, 85);
+        }
+
+        if (this.isCenterAnimating) {
+            const longitudeDelta = normalizeRadians(
+                ((this.centerLongitudeDegrees - previousCenterLongitudeDegrees) * Math.PI) / 180
+            );
+            const latitudeDelta = this.centerLatitudeDegrees - previousCenterLatitudeDegrees;
+            this.centerStartLongitude += longitudeDelta;
+            this.centerStartLatitude += latitudeDelta;
+            if (this.targetCenterLongitude !== null) {
+                this.targetCenterLongitude += longitudeDelta;
+            }
+            if (this.targetCenterLatitude !== null) {
+                this.targetCenterLatitude += latitudeDelta;
+            }
         }
     }
 

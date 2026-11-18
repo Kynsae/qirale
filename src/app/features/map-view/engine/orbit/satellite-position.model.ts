@@ -1,13 +1,15 @@
 export interface SatellitePositionSnapshot {
     revision: number;
-    sampleTime: number;
+    /** Shared monotonic timestamp from performance.timeOrigin + performance.now(). */
+    sampleClockTime: number;
     sampleDurationMs: number;
-    /** Ten floats per satellite: globe xyz + Mercator xy at both sample times. */
+    /** Twenty floats per catalog row: two projected positions and their time-scaled tangents. */
     positions: Float32Array;
-    /** Search-result flags aligned with the packed positions after invalid samples are omitted. */
-    searchResultMask?: Uint8Array;
-    /** Catalog row indexes aligned with the packed positions after invalid samples are omitted. */
-    catalogIndices?: Uint32Array;
+    /** Validity flags aligned with positions; invalid rows keep their slot and are hidden. */
+    validPositionMask: Uint8Array;
+    /** Search-result flags and catalog row indexes aligned with the uncompressed position slots. */
+    searchResultMask: Uint8Array;
+    catalogIndices: Uint32Array;
 }
 
 export interface SatelliteOrbit {
@@ -70,4 +72,14 @@ export const ORBIT_MEAN_ANOMALY = 6;
 export const ORBIT_BSTAR = 7;
 export const ORBIT_NORAD_ID = 8;
 export const ORBITAL_ELEMENT_STRIDE = 9;
-export const SATELLITE_POSITION_STRIDE = 10;
+export const SATELLITE_POSITION_STRIDE = 20;
+
+/** Per-satellite projected-position fields used by the CPU and vertex shader. */
+export const SATELLITE_GLOBE_START_OFFSET = 0;
+export const SATELLITE_MAP_START_OFFSET = 3;
+export const SATELLITE_GLOBE_START_TANGENT_OFFSET = 5;
+export const SATELLITE_MAP_START_TANGENT_OFFSET = 8;
+export const SATELLITE_GLOBE_END_OFFSET = 10;
+export const SATELLITE_MAP_END_OFFSET = 13;
+export const SATELLITE_GLOBE_END_TANGENT_OFFSET = 15;
+export const SATELLITE_MAP_END_TANGENT_OFFSET = 18;

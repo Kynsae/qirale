@@ -37,8 +37,6 @@ export class MapView implements AfterViewInit, OnDestroy {
 
     /** VIEW QUERIES */
     private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>("mapCanvas");
-    private readonly activeSatelliteLabel =
-        viewChild.required<ElementRef<HTMLDivElement>>("activeSatelliteLabel");
 
     /** RENDERER STATE */
     private renderer?: MapRenderer;
@@ -57,6 +55,11 @@ export class MapView implements AfterViewInit, OnDestroy {
         effect(() => {
             const activeCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
             this.renderer?.setActiveSatelliteCatalogIndex(activeCatalogIndex);
+        });
+        effect(() => {
+            const label = this.selectedSatellite()?.name ?? "";
+            if (!this.rendererReady()) return;
+            this.renderer?.setActiveSatelliteLabel(label);
         });
         effect(() => {
             const followedCatalogIndex = this.satellitePositions.followedSatelliteCatalogIndex();
@@ -95,7 +98,6 @@ export class MapView implements AfterViewInit, OnDestroy {
                     this.satellitePositions.selectSatellite(catalogIndex);
                     if (satellite) console.log("Satellite clicked:", satellite);
                 },
-                this.activeSatelliteLabel().nativeElement,
                 () => this.satellitePositions.stopFollowingSatellite()
             );
             this.renderer.setUserLocation(this.userLocation.location());

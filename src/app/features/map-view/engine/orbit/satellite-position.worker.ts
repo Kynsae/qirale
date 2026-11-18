@@ -1,6 +1,7 @@
 import {
     BulkPropagator,
     EcfPositionCalculator,
+    EcfVelocityCalculator,
     EciBaseCalculator,
     GeodeticPositionCalculator,
     GmstCalculator,
@@ -14,19 +15,20 @@ import {
 } from "satellite.js";
 import { buildSatelliteRecords } from "./satellite-records";
 import { packSatellitePositions } from "./satellite-position-geometry";
+import { getMonotonicTimestamp } from "./satellite-position-interpolation";
 import { mercatorY } from "../geometry/projection";
 import type {
     SatellitePositionSnapshot,
     SatellitePropagationRequest,
     SatellitePropagationResponse
 } from "./satellite-position.model";
-import {
-    SATELLITE_ORBIT_POSITION_STRIDE,
-    SATELLITE_POSITION_STRIDE
-} from "./satellite-position.model";
+import { SATELLITE_ORBIT_POSITION_STRIDE } from "./satellite-position.model";
 
 /** CONSTANTS */
-const SAMPLE_DURATION_MS = 1000;
+const POSITION_UPDATE_INTERVAL_MS = 1000;
+// Keep upcoming samples overlapping so the renderer can coast through worker computation time.
+const POSITION_SAMPLE_DURATION_MS = 10_000;
+const ORBIT_REFRESH_INTERVAL_MS = POSITION_UPDATE_INTERVAL_MS;
 const SELECTION_DEBOUNCE_MS = 80;
 const ORBIT_SAMPLE_COUNT = 361;
 const TWO_PI = 2 * Math.PI;
@@ -45,6 +47,7 @@ let catalogRecords: SatRec[] = [];
 let catalogRecordIndices: number[] = [];
 let activeOrbitCatalogIndex: number | null = null;
 let activeOrbitRequestId = 0;
+let lastOrbitSampleTime = 0;
 let selectedRevision = 0;
 let catalogReady = false;
 let pendingSelectionTimer: number | undefined;
@@ -71,6 +74,7 @@ workerScope.onmessage = ({ data }): void => {
     if (data.type === "orbit") {
         activeOrbitCatalogIndex = data.catalogIndex;
         activeOrbitRequestId = data.requestId;
+        lastOrbitSampleTime = 0;
         publishOrbit(data.catalogIndex, data.requestId);
         return;
     }
@@ -78,6 +82,7 @@ workerScope.onmessage = ({ data }): void => {
         if (data.requestId >= activeOrbitRequestId) {
             activeOrbitCatalogIndex = null;
             activeOrbitRequestId = data.requestId;
+            lastOrbitSampleTime = 0;
         }
         return;
     }
@@ -110,10 +115,17 @@ async function initializeCatalog(
     const eciCalculator = new EciBaseCalculator();
     const gmstCalculator = new GmstCalculator();
     const ecfCalculator = new EcfPositionCalculator();
+    const ecfVelocityCalculator = new EcfVelocityCalculator();
     const geodeticCalculator = new GeodeticPositionCalculator();
     const propagator = new BulkPropagator({
         runtime,
-        calculators: [eciCalculator, gmstCalculator, ecfCalculator, geodeticCalculator] as const,
+        calculators: [
+            eciCalculator,
+            gmstCalculator,
+            ecfCalculator,
+            ecfVelocityCalculator,
+            geodeticCalculator
+        ] as const,
         satRecsCount: Math.max(1, catalogRecords.length),
         datesCount: 2
     });
@@ -124,35 +136,50 @@ async function initializeCatalog(
             return;
         }
 
-        const sampleTime = Date.now();
+        const propagationTime = Date.now();
+        const sampleClockTime = getMonotonicTimestamp();
+        const referenceGmst = gstime(new Date(propagationTime));
         propagator.setSatRecs(catalogRecords);
-        propagator.setDates([new Date(sampleTime), new Date(sampleTime + SAMPLE_DURATION_MS)]);
+        propagator.setDates([
+            new Date(propagationTime),
+            new Date(propagationTime + POSITION_SAMPLE_DURATION_MS)
+        ]);
         propagator.run({ eci: { communityDecayCheckEnabled: true } });
 
         const raw = propagator.getRawOutput();
         const searchResultMask = new Uint8Array(catalogRecords.length);
         const packedCatalogIndices = new Uint32Array(catalogRecords.length);
+        const validPositionMask = new Uint8Array(catalogRecords.length);
         const positions = packSatellitePositions(
+            raw.eci.position,
+            raw.eci.velocity,
             raw.ecfPosition,
             raw.geodeticPosition,
+            raw.ecfVelocity,
             raw.eci.error,
             catalogRecords.length,
+            POSITION_SAMPLE_DURATION_MS,
+            referenceGmst,
             catalogRecordIndices,
             searchResultIndices,
             searchResultMask,
-            packedCatalogIndices
+            packedCatalogIndices,
+            validPositionMask
         );
-        const validPositionCount = positions.length / SATELLITE_POSITION_STRIDE;
         postSnapshot({
             revision: selectedRevision,
-            sampleTime,
-            sampleDurationMs: SAMPLE_DURATION_MS,
+            sampleClockTime,
+            sampleDurationMs: POSITION_SAMPLE_DURATION_MS,
             positions,
-            searchResultMask: searchResultMask.subarray(0, validPositionCount),
-            catalogIndices: packedCatalogIndices.slice(0, validPositionCount)
+            validPositionMask,
+            searchResultMask,
+            catalogIndices: packedCatalogIndices
         });
         // Keep the Earth-fixed orbit path aligned with the live satellite snapshot.
-        if (activeOrbitCatalogIndex !== null) {
+        if (
+            activeOrbitCatalogIndex !== null &&
+            Date.now() - lastOrbitSampleTime >= ORBIT_REFRESH_INTERVAL_MS
+        ) {
             publishOrbit(activeOrbitCatalogIndex, activeOrbitRequestId);
         }
     };
@@ -166,16 +193,17 @@ async function initializeCatalog(
     workerScope.postMessage({ type: "initialized", catalogRevision });
     periodicTimer = setInterval(() => {
         if (catalogRecords.length > 0) publishPositions?.();
-    }, SAMPLE_DURATION_MS);
+    }, POSITION_UPDATE_INTERVAL_MS);
     schedulePositionUpdate(0);
 }
 
 function postEmptySnapshot(): void {
     postSnapshot({
         revision: selectedRevision,
-        sampleTime: Date.now(),
-        sampleDurationMs: SAMPLE_DURATION_MS,
+        sampleClockTime: getMonotonicTimestamp(),
+        sampleDurationMs: POSITION_SAMPLE_DURATION_MS,
         positions: new Float32Array(0),
+        validPositionMask: new Uint8Array(0),
         searchResultMask: new Uint8Array(0),
         catalogIndices: new Uint32Array(0)
     });
@@ -185,20 +213,30 @@ function publishOrbit(catalogIndex: number, requestId: number): void {
     const record = satelliteRecords[catalogIndex];
     if (!record || !Number.isFinite(record.no) || record.no <= 0) return;
 
+    // Orbit sampling mutates SGP4's cached state, so keep it isolated from live position updates.
+    const orbitRecord: SatRec = { ...record };
     const sampleTime = Date.now();
+    lastOrbitSampleTime = sampleTime;
     const referenceGmst = gstime(new Date(sampleTime));
-    const periodMs = (TWO_PI / record.no) * 60_000;
+    const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
+    const orbitPathStartTime = sampleTime;
+    const orbitPathDurationMs = periodMs;
     const positions = new Float32Array(ORBIT_SAMPLE_COUNT * SATELLITE_ORBIT_POSITION_STRIDE);
     let sampleCount = 0;
     let previousLongitude: number | null = null;
 
     for (let sample = 0; sample < ORBIT_SAMPLE_COUNT; sample += 1) {
-        const date = new Date(sampleTime + (periodMs * sample) / (ORBIT_SAMPLE_COUNT - 1));
-        const propagated = propagate(record, date, { communityDecayCheckEnabled: true });
+        const date = new Date(
+            orbitPathStartTime + (orbitPathDurationMs * sample) / (ORBIT_SAMPLE_COUNT - 1)
+        );
+        const propagated = propagate(orbitRecord, date, { communityDecayCheckEnabled: true });
         if (!propagated?.position) break;
 
+        // The globe path is the orbital plane at the start epoch; the Mercator path is the
+        // future Earth-fixed ground track, so only its longitude advances with GMST.
+        const gmst = gstime(date);
         const ecf = eciToEcf(propagated.position, referenceGmst);
-        const geodetic = eciToGeodetic(propagated.position, referenceGmst);
+        const geodetic = eciToGeodetic(propagated.position, gmst);
         let longitude = geodetic.longitude;
         if (previousLongitude !== null) {
             while (longitude - previousLongitude > Math.PI) longitude -= TWO_PI;
@@ -255,8 +293,11 @@ function rebuildCatalogRecords(): void {
 
 function postSnapshot(snapshot: SatellitePositionSnapshot): void {
     const transfer: Transferable[] = [snapshot.positions.buffer];
-    if (snapshot.searchResultMask) transfer.push(snapshot.searchResultMask.buffer);
-    if (snapshot.catalogIndices) transfer.push(snapshot.catalogIndices.buffer);
+    transfer.push(
+        snapshot.validPositionMask.buffer,
+        snapshot.searchResultMask.buffer,
+        snapshot.catalogIndices.buffer
+    );
     workerScope.postMessage(
         { type: "positions", catalogRevision: activeCatalogRevision, snapshot },
         transfer
@@ -286,6 +327,7 @@ function stopRuntime(): void {
     catalogRecordIndices = [];
     activeOrbitCatalogIndex = null;
     activeOrbitRequestId = 0;
+    lastOrbitSampleTime = 0;
     searchResultIndices = new Set();
     disposeRuntime?.();
     disposeRuntime = undefined;

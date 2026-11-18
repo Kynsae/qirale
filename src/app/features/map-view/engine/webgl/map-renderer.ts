@@ -5,6 +5,11 @@ import {
     type SatelliteOrbit,
     type SatellitePositionSnapshot
 } from "../orbit/satellite-position.model";
+import {
+    getMonotonicTimestamp,
+    interpolateSatellitePosition
+} from "../orbit/satellite-position-interpolation";
+import { findSatellitePositionIndex } from "../orbit/satellite-position-index";
 import { calculateSunDirection } from "../geometry/sun-direction";
 import { latitudeFromMercatorY } from "../geometry/projection";
 import { MapInputController } from "../input/map-input-controller";
@@ -12,6 +17,7 @@ import { createShaderProgram } from "./shader-program";
 import { clamp, MapCamera, type GlobePoint, type MapCameraView } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { SatelliteLayer } from "./satellite-layer";
+import { SelectedSatelliteLabelLayer } from "./selected-satellite-label-layer";
 import { UserLocationLayer } from "./user-location-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
@@ -50,6 +56,7 @@ export class MapRenderer {
     private readonly camera: MapCamera;
     private readonly surfaceLayer: MapSurfaceLayer;
     private readonly satelliteLayer: SatelliteLayer;
+    private readonly selectedSatelliteLabelLayer: SelectedSatelliteLabelLayer;
     private readonly userLocationLayer: UserLocationLayer;
     private readonly sceneBlitProgram: WebGLProgram;
     private readonly screenQuadBuffer: WebGLBuffer;
@@ -68,11 +75,9 @@ export class MapRenderer {
     private readonly sunRefreshTimer: number;
     private isDestroyed = false;
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
-    private readonly positionIndexByCatalogIndex = new Map<number, number>();
     private centeredSatelliteCatalogIndex: number | null = null;
     private followedSatelliteCatalogIndex: number | null = null;
     private followTargetInitialized = false;
-
     /** CONTEXT EVENT HANDLERS */
     private readonly onContextLost = (event: Event): void => {
         event.preventDefault();
@@ -85,7 +90,6 @@ export class MapRenderer {
         private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
         onSatelliteClick: (catalogIndex: number | null) => void,
-        private readonly activeSatelliteLabel: HTMLElement,
         private readonly onFollowCancelled: () => void
     ) {
         const context = canvas.getContext("webgl2", {
@@ -124,6 +128,7 @@ export class MapRenderer {
             () => this.invalidateMarkers(),
             onSatelliteClick
         );
+        this.selectedSatelliteLabelLayer = new SelectedSatelliteLabelLayer(context, canvas);
         this.userLocationLayer = new UserLocationLayer(this.gl, this.bindings);
         this.inputController = new MapInputController(
             canvas,
@@ -164,10 +169,6 @@ export class MapRenderer {
     setSatellitePositions(snapshot: SatellitePositionSnapshot | null): void {
         if (this.isDestroyed) return;
         this.satellitePositionSnapshot = snapshot;
-        this.positionIndexByCatalogIndex.clear();
-        snapshot?.catalogIndices?.forEach((catalogIndex, positionIndex) => {
-            this.positionIndexByCatalogIndex.set(catalogIndex, positionIndex);
-        });
         this.satelliteLayer.setPositions(snapshot);
     }
 
@@ -192,6 +193,12 @@ export class MapRenderer {
 
     setActiveSatelliteCatalogIndex(catalogIndex: number | null): void {
         this.satelliteLayer.setActiveCatalogIndex(catalogIndex);
+    }
+
+    setActiveSatelliteLabel(label: string): void {
+        if (this.isDestroyed) return;
+        this.selectedSatelliteLabelLayer.setLabel(label);
+        this.invalidateMarkers();
     }
 
     setUserLocation(location: GPSCoordinates | null): void {
@@ -252,6 +259,7 @@ export class MapRenderer {
         this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
         this.surfaceLayer.destroy();
         this.satelliteLayer.destroy();
+        this.selectedSatelliteLabelLayer.destroy();
         this.userLocationLayer.destroy();
 
         this.gl.deleteBuffer(this.screenQuadBuffer);
@@ -458,28 +466,30 @@ export class MapRenderer {
     } | null {
         const satelliteCount = snapshot.positions.length / SATELLITE_POSITION_STRIDE;
         const positionIndex = snapshot.catalogIndices
-            ? this.positionIndexByCatalogIndex.get(catalogIndex)
+            ? findSatellitePositionIndex(snapshot.catalogIndices, catalogIndex)
             : catalogIndex < satelliteCount
               ? catalogIndex
               : undefined;
-        if (positionIndex === undefined || positionIndex >= satelliteCount) return null;
+        if (positionIndex === undefined || positionIndex < 0 || positionIndex >= satelliteCount) {
+            return null;
+        }
+        if (snapshot.validPositionMask[positionIndex] === 0) return null;
 
         const progress = clamp(
-            (Date.now() - snapshot.sampleTime) / Math.max(snapshot.sampleDurationMs, 1),
+            (getMonotonicTimestamp() - snapshot.sampleClockTime) /
+                Math.max(snapshot.sampleDurationMs, 1),
             0,
             1
         );
         const offset = positionIndex * SATELLITE_POSITION_STRIDE;
-        const interpolate = (startOffset: number, endOffset: number): number =>
-            snapshot.positions[offset + startOffset] * (1 - progress) +
-            snapshot.positions[offset + endOffset] * progress;
+        const interpolated = interpolateSatellitePosition(snapshot.positions, offset, progress);
         const position = {
-            longitude: interpolate(3, 8),
-            mercatorY: interpolate(4, 9),
+            longitude: interpolated.longitude,
+            mercatorY: interpolated.mercatorY,
             globePosition: {
-                x: interpolate(0, 5),
-                y: interpolate(1, 6),
-                z: interpolate(2, 7)
+                x: interpolated.globeX,
+                y: interpolated.globeY,
+                z: interpolated.globeZ
             }
         };
         if (
@@ -510,31 +520,14 @@ export class MapRenderer {
 
         this.drawCachedBaseScene();
         this.gl.viewport(0, 0, view.width, view.height);
-        this.satelliteLayer.drawOrbit(view, time);
         this.satelliteLayer.drawMarkers(view);
         this.userLocationLayer.draw(view);
-        this.updateActiveSatelliteLabel(view);
-    }
-
-    private updateActiveSatelliteLabel(view: MapCameraView): void {
-        const position = this.satelliteLayer.getActiveScreenPosition(view);
-        const bounds = this.canvas.getBoundingClientRect();
-        if (
-            !position ||
-            position.x < 0 ||
-            position.x > view.width ||
-            position.y < 0 ||
-            position.y > view.height ||
-            bounds.width === 0 ||
-            bounds.height === 0
-        ) {
-            this.activeSatelliteLabel.style.visibility = "hidden";
-            return;
-        }
-
-        this.activeSatelliteLabel.style.left = `${bounds.left + (position.x / view.width) * bounds.width}px`;
-        this.activeSatelliteLabel.style.top = `${bounds.top + (position.y / view.height) * bounds.height}px`;
-        this.activeSatelliteLabel.style.visibility = "visible";
+        this.satelliteLayer.drawOrbit(view, time);
+        this.satelliteLayer.drawActiveMarker(view);
+        this.selectedSatelliteLabelLayer.draw(
+            this.satelliteLayer.getActiveScreenPosition(view),
+            view
+        );
     }
 
     private drawCachedBaseScene(): void {

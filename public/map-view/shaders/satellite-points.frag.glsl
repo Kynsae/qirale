@@ -37,6 +37,5 @@ void main() {
   );
   vec3 color = v_isActive > 0.5 ? vec3(1.0) : mix(vec3(0.3), vec3(0.8), selectionFade);
   color = mix(color, vec3(1.0), ringAlpha);
-  float opacity = v_isActive > 0.5 ? 1.0 : v_opacity;
-  outColor = vec4(color, max(pointAlpha, ringAlpha) * opacity);
+  outColor = vec4(color, max(pointAlpha, ringAlpha) * v_opacity);
 }
