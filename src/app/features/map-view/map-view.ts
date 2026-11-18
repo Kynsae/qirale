@@ -31,7 +31,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly mapViewCommands = inject(MapViewCommandStore);
 
     /** SIGNALS */
-    protected readonly mode = signal<MapViewMode>("globe");
+    protected readonly mode = this.mapViewCommands.mode;
     protected readonly dayNightEnabled = signal(false);
     protected readonly status = signal("Loading map data…");
     private readonly rendererReady = signal(false);
@@ -98,6 +98,12 @@ export class MapView implements AfterViewInit, OnDestroy {
             }
             this.mapViewCommands.completeZoomRequests(requests[requests.length - 1]!.requestId);
         });
+        effect(() => {
+            const mode = this.mapViewCommands.mode();
+            if (!this.rendererReady() || !this.renderer) return;
+
+            this.renderer.setMode(mode);
+        });
     }
 
     ngAfterViewInit(): void {
@@ -152,8 +158,7 @@ export class MapView implements AfterViewInit, OnDestroy {
 
     protected toggleMode(): void {
         const nextMode = this.mode() === "globe" ? "mercator" : "globe";
-        this.mode.set(nextMode);
-        this.renderer?.setMode(nextMode);
+        this.mapViewCommands.requestMode(nextMode);
     }
 
     protected toggleDayNight(): void {

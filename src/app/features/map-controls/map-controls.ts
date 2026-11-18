@@ -1,7 +1,9 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { UserLocationService } from "../../shared/services/user-location.service";
 import { MapViewCommandStore } from "../map-view/state/map-view-command.store";
+
+type MapControlView = "polar" | "globe" | "map";
 
 @Component({
     imports: [SVGViewer],
@@ -15,7 +17,9 @@ export class MapControls {
     private readonly mapViewCommands = inject(MapViewCommandStore);
 
     /** SIGNALS */
-    protected readonly currentView = signal("globe");
+    protected readonly currentView = computed<MapControlView>(() =>
+        this.mapViewCommands.mode() === "globe" ? "globe" : "map"
+    );
 
     protected async onLocationClick(): Promise<void> {
         const location = await this.locationService.getPosition();
@@ -30,7 +34,9 @@ export class MapControls {
         this.mapViewCommands.requestZoomOut();
     }
 
-    protected changeView(name: string): void {
+    protected changeView(name: MapControlView): void {
+        if (name === "polar") return;
 
+        this.mapViewCommands.requestMode(name === "map" ? "mercator" : "globe");
     }
 }

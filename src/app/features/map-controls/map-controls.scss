@@ -37,8 +37,36 @@
 
     backdrop-filter: blur(10px);
 
+    &.box--views {
+        --view-item-width: calc(1lh + var(--space-xs) + var(--space-xs));
+        --view-item-step: calc(var(--view-item-width) + 3px);
+        position: relative;
+    }
+
     &--vertical {
         flex-direction: column;
+    }
+
+    .box__view-highlight {
+        position: absolute;
+        z-index: 0;
+        top: var(--space-xs);
+        left: var(--space-xs);
+        width: var(--view-item-width);
+        height: var(--view-item-width);
+        border-radius: var(--border-radius-md);
+        background-color: var(--surface-300);
+        pointer-events: none;
+
+        transition: main(transform);
+
+        &.box__view-highlight--globe {
+            transform: translateX(var(--view-item-step));
+        }
+
+        &.box__view-highlight--map {
+            transform: translateX(calc(var(--view-item-step) + var(--view-item-step)));
+        }
     }
 
     &__el-activable {
@@ -46,19 +74,20 @@
     }
 
     &__el {
+        position: relative;
+        z-index: 1;
         padding: var(--space-xs);
         cursor: pointer;
         border-radius: var(--border-radius-md);
 
-        transition: main(background-color);
+        transition: main(color);
 
         &--active {
             color: var(--surface-800);
-            background-color: var(--surface-300) !important;
         }
 
         &:hover {
-            background-color: var(--surface-200);
+            color: var(--surface-800);
         }
     }
 }

@@ -1,6 +1,13 @@
 <div class="container">
     <div class="toolbar">
-        <div class="box">
+        <div class="box box--views">
+            <div
+                aria-hidden="true"
+                [class.box__view-highlight--globe]="currentView() === 'globe'"
+                [class.box__view-highlight--map]="currentView() === 'map'"
+                class="box__view-highlight"
+            ></div>
+
             <app-svg-viewer (click)="changeView('polar')" [class.box__el--active]="currentView() == 'polar'" class="icon-xs box__el box__el-activable" icon="polar" />
 
             <app-svg-viewer (click)="changeView('globe')" [class.box__el--active]="currentView() == 'globe'" class="icon-xs box__el box__el-activable" icon="globe" />
