@@ -155,8 +155,9 @@
 
 	&--size {
 		&-compact {
-			padding: 9px;
-			border-radius: var(--border-radius-xs);
+			padding: 8px;
+			padding-inline: 10px;
+			border-radius: var(--border-radius-md);
 			font-size: 12px;
 			width: fit-content;
 		}

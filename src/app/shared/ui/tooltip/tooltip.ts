@@ -16,6 +16,10 @@ export class Tooltip {
     protected readonly isOpen = this.tooltipManager.isOpen.asReadonly();
     protected readonly TooltipAlignment = TooltipAlignment;
     protected readonly alignment = computed(() => this.config()?.align ?? TooltipAlignment.LEFT);
+    protected readonly padding = computed(() => {
+        const padding = this.config()?.padding;
+        return padding === undefined ? null : `${padding}px`;
+    });
     protected readonly layout = computed(() => {
         const config = this.config();
 

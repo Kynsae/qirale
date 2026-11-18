@@ -4,6 +4,7 @@
     [style.left.px]="layout()?.left"
     [style.top.px]="layout()?.top"
     [style.height.px]="layout()?.height"
+    [style.--tooltip-padding]="padding()"
 >
     <div [class]="'tooltip-body tooltip-body--' + alignment()">
         <div [class]="'content content--' + alignment()">

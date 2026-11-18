@@ -12,7 +12,6 @@
 
 	padding: var(--space-sm);
 	border-radius: var(--border-radius);
-	font-size: 13px;
 	z-index: 100;
 
 	opacity: 0;
@@ -24,7 +23,7 @@
 		height: 2lh;
 		width: 2lh;
 		border: 1px solid var(--danger-300);
-		border-radius: var(--border-radius-sm);
+		border-radius: var(--border-radius-md);
 
 		padding: 6px;
 		box-sizing: border-box;

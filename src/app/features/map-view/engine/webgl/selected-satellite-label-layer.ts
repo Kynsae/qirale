@@ -1,7 +1,7 @@
 import { createShaderProgram } from "./shader-program";
 import type { MapCameraView } from "./map-camera";
 
-const LABEL_FONT_SIZE_CSS_PIXELS = 9;
+const LABEL_FONT_SIZE_CSS_PIXELS = 11;
 const LABEL_PADDING_CSS_PIXELS = 4;
 const LABEL_OFFSET_CSS_PIXELS = 10;
 

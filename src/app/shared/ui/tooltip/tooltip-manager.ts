@@ -14,6 +14,7 @@ interface TooltipConfig {
     anchorWidth: number;
     anchorHeight: number;
     align: TooltipAlignment;
+    padding?: number;
 }
 
 const TOOLTIP_SHOW_TIMEOUT_MS = 800;
@@ -29,8 +30,9 @@ export class TooltipManager {
      * @param text - The message that will be displayed.
      * @param rect - The element the tooltip is anchored to.
      * @param align - Alignment relative to the anchor position.
+     * @param padding - Gap between the anchor and tooltip, in pixels. Defaults to the spacing token.
      */
-    public show(text: string, rect: DOMRect, align: TooltipAlignment): void {
+    public show(text: string, rect: DOMRect, align: TooltipAlignment, padding?: number): void {
         this.clearShowTimeout();
 
         this.showTimeout = setTimeout(() => {
@@ -40,7 +42,8 @@ export class TooltipManager {
                 y: rect.top,
                 anchorWidth: rect.width,
                 anchorHeight: rect.height,
-                align
+                align,
+                ...(padding === undefined ? {} : { padding })
             });
 
             this.isOpen.set(true);

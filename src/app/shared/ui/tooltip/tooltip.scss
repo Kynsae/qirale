@@ -14,24 +14,24 @@
 
     &.container--left {
         align-items: center;
-        transform: translateX(calc(-100% - var(--space-md)));
+        transform: translateX(calc(-100% - var(--tooltip-padding, var(--space-md))));
     }
 
     &.container--top {
         flex-direction: column;
         align-items: center;
-        transform: translate(-50%, calc(-100% - var(--space-md)));
+        transform: translate(-50%, calc(-100% - var(--tooltip-padding, var(--space-md))));
     }
 
     &.container--right {
         align-items: center;
-        transform: translateX(var(--space-md));
+        transform: translateX(var(--tooltip-padding, var(--space-md)));
     }
 
     &.container--bottom {
         flex-direction: column;
         align-items: center;
-        transform: translate(-50%, var(--space-md));
+        transform: translate(-50%, var(--tooltip-padding, var(--space-md)));
     }
 }
 

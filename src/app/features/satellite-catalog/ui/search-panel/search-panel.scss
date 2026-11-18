@@ -160,7 +160,7 @@
         &--solid {
             background-color: transparent;
             border: 1px solid var(--surface-200);
-            // color: var(--surface-800);
+            border-radius: var(--border-radius-md);
         }
 
         &--sticky {

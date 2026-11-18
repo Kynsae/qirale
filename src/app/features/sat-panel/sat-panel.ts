@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal } from "@angular/core";
+import {
+    Component,
+    computed,
+    effect,
+    ElementRef,
+    inject,
+    input,
+    linkedSignal,
+    viewChild
+} from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { interval, map, startWith } from "rxjs";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
@@ -27,6 +36,7 @@ export interface MenuItem {
 }
 
 interface Action {
+    id: string;
     icon: AppIconName;
     description: string;
     trigger: () => void;
@@ -39,6 +49,8 @@ interface Action {
     templateUrl: "./sat-panel.html"
 })
 export class SatPanel {
+    private readonly panel = viewChild.required<ElementRef<HTMLDivElement>>("panel");
+
     /** SERVICES */
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
@@ -61,6 +73,15 @@ export class SatPanel {
         source: this.satellite,
         computation: (satellite) => satellite !== null
     });
+    protected readonly isTracking = this.satellitePositions.isTracking;
+
+    constructor() {
+        effect(() => {
+            if (this.isOpen()) {
+                this.panel().nativeElement.scrollTop = 0;
+            }
+        });
+    }
 
     private readonly currentTime = toSignal(
         interval(1_000).pipe(
@@ -287,11 +308,13 @@ export class SatPanel {
 
     public readonly ACTIONS: Action[] = [
         {
+            id: "expand",
             icon: "expand",
             description: "Show the satellite 3D model.",
             trigger: () => this.openSatView()
         },
         {
+            id: "track",
             icon: "focus",
             description: "Follow the satellite along its orbit.",
             trigger: () => this.trackSat()
@@ -308,7 +331,7 @@ export class SatPanel {
 
     protected onMouseEnter(event: MouseEvent, description: string): void {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        this.tooltipManager.show(description, rect, TooltipAlignment.BOTTOM);
+        this.tooltipManager.show(description, rect, TooltipAlignment.BOTTOM, 15);
     }
 
     protected onMouseLeave(): void {

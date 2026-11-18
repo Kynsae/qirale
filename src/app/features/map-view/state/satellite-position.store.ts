@@ -1,4 +1,4 @@
-import { OnDestroy, Service, signal } from "@angular/core";
+import { computed, OnDestroy, Service, signal } from "@angular/core";
 import type { Satellite } from "../../satellite-catalog/domain/satellite.model";
 import { packSatelliteOrbitCatalog } from "../engine/orbit/satellite-orbit-data";
 import type {
@@ -23,6 +23,7 @@ export class SatellitePositionStore implements OnDestroy {
     readonly selectedSatelliteCatalogIndex = this.selectedSatelliteCatalogIndexState.asReadonly();
     private readonly followedSatelliteCatalogIndexState = signal<number | null>(null);
     readonly followedSatelliteCatalogIndex = this.followedSatelliteCatalogIndexState.asReadonly();
+    readonly isTracking = computed(() => this.followedSatelliteCatalogIndexState() !== null);
     private readonly selectedOrbitState = signal<SatelliteOrbit | null>(null);
     readonly selectedOrbit = this.selectedOrbitState.asReadonly();
     private readonly centerRequestState = signal<SatelliteCenterRequest | null>(null);
