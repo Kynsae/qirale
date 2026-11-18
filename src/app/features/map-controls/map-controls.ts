@@ -80,9 +80,9 @@ export class MapControls {
                     toggle: () => this.testOrbitVisibility.update((active) => !active)
                 },
                 {
-                    id: "night",
-                    label: "NIGHT COVERAGE",
-                    icon: "cone",
+                    id: "sunlight",
+                    label: "SUNLIGHT",
+                    icon: "sun",
                     type: "toggle",
                     active: this.mapViewCommands.dayNightEnabled,
                     toggle: () =>

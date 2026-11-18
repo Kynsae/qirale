@@ -79,7 +79,7 @@ export class MapSurfaceLayer {
         };
     }
 
-    draw(view: MapCameraView, dayNightEnabled: boolean, sunDirection: Float32Array): void {
+    draw(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
         const meshes = this.meshes;
         if (!meshes) return;
 
@@ -89,9 +89,9 @@ export class MapSurfaceLayer {
                 view.centerLongitude,
                 view.centerLatitude
             );
-            this.drawGlobeLand(view, dayNightEnabled, sunDirection, meshes);
-            this.drawGlobeBorders(view, dayNightEnabled, sunDirection, meshes);
-            this.drawAtmosphere(view, dayNightEnabled, viewSunDirection);
+            this.drawGlobeLand(view, dayNightAmount, sunDirection, meshes);
+            this.drawGlobeBorders(view, dayNightAmount, sunDirection, meshes);
+            this.drawAtmosphere(view, dayNightAmount, viewSunDirection);
             return;
         }
 
@@ -131,7 +131,7 @@ export class MapSurfaceLayer {
 
     private drawGlobeLand(
         view: MapCameraView,
-        dayNightEnabled: boolean,
+        dayNightAmount: number,
         sunDirection: Float32Array,
         meshes: MeshCollection
     ): void {
@@ -146,7 +146,7 @@ export class MapSurfaceLayer {
             view.centerOffsetClipX,
             view.centerOffsetClipY
         );
-        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightAmount);
         this.bindings.setUniform3f(
             program,
             "u_sunDirection",
@@ -199,7 +199,7 @@ export class MapSurfaceLayer {
 
     private drawGlobeBorders(
         view: MapCameraView,
-        dayNightEnabled: boolean,
+        dayNightAmount: number,
         sunDirection: Float32Array,
         meshes: MeshCollection
     ): void {
@@ -214,7 +214,7 @@ export class MapSurfaceLayer {
             view.centerOffsetClipX,
             view.centerOffsetClipY
         );
-        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightAmount);
         this.bindings.setUniform3f(
             program,
             "u_sunDirection",
@@ -229,7 +229,7 @@ export class MapSurfaceLayer {
 
     private drawAtmosphere(
         view: MapCameraView,
-        dayNightEnabled: boolean,
+        dayNightAmount: number,
         viewSunDirection: GlobePoint
     ): void {
         const program = this.atmosphereProgram;
@@ -251,7 +251,7 @@ export class MapSurfaceLayer {
         );
         this.bindings.setUniform1f(program, "u_edgeExtent", 1 + strokeWidth * 5);
         this.bindings.setUniform1f(program, "u_strokeWidth", strokeWidth);
-        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightEnabled ? 1 : 0);
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightAmount);
         this.bindings.setUniform3f(
             program,
             "u_sunDirection",

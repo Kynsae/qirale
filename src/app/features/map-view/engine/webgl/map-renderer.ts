@@ -27,6 +27,7 @@ export type { MapViewMode } from "../../models/map-view-mode";
 /** CONSTANTS */
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 2;
+const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
@@ -70,6 +71,9 @@ export class MapRenderer {
     private sceneHeight = 0;
     private baseSceneDirty = true;
     private dayNightEnabled = false;
+    private dayNightAmount = 0;
+    private dayNightTransitionStartAmount = 0;
+    private dayNightTransitionStartTime: number | null = null;
     private sunDirection: Float32Array = DEFAULT_SUN_DIRECTION;
     private animationFrame = 0;
     private readonly sunRefreshTimer: number;
@@ -243,6 +247,8 @@ export class MapRenderer {
     setDayNightEnabled(enabled: boolean): void {
         if (this.dayNightEnabled === enabled) return;
         this.dayNightEnabled = enabled;
+        this.dayNightTransitionStartAmount = this.dayNightAmount;
+        this.dayNightTransitionStartTime = performance.now();
         if (enabled) this.sunDirection = calculateSunDirection(new Date());
         this.invalidate();
     }
@@ -396,6 +402,7 @@ export class MapRenderer {
         this.animationFrame = 0;
         if (this.isDestroyed) return;
 
+        const dayNightTransitionActive = this.advanceDayNightTransition(time);
         const zoomWasActive = this.camera.isZoomAnimating;
         const centerWasActive = this.camera.isCenterAnimating;
         if (centerWasActive && this.centeredSatelliteCatalogIndex !== null) {
@@ -422,6 +429,7 @@ export class MapRenderer {
         if (
             this.camera.isZoomAnimating ||
             this.camera.isCenterAnimating ||
+            dayNightTransitionActive ||
             (this.followedSatelliteCatalogIndex !== null &&
                 this.followTargetInitialized &&
                 this.surfaceLayer.isReady &&
@@ -434,6 +442,25 @@ export class MapRenderer {
             this.scheduleFrame();
         }
     };
+
+    private advanceDayNightTransition(time: number): boolean {
+        const startTime = this.dayNightTransitionStartTime;
+        if (startTime === null) return false;
+
+        const progress = clamp((time - startTime) / DAY_NIGHT_TRANSITION_DURATION_MS, 0, 1);
+        const easedProgress = progress * progress * (3 - 2 * progress);
+        const targetAmount = this.dayNightEnabled ? 1 : 0;
+        this.dayNightAmount =
+            this.dayNightTransitionStartAmount +
+            (targetAmount - this.dayNightTransitionStartAmount) * easedProgress;
+        this.baseSceneDirty = true;
+
+        if (progress < 1) return true;
+
+        this.dayNightAmount = targetAmount;
+        this.dayNightTransitionStartTime = null;
+        return false;
+    }
 
     private updateFollowTarget(): void {
         const catalogIndex = this.followedSatelliteCatalogIndex;
@@ -522,7 +549,7 @@ export class MapRenderer {
             this.gl.viewport(0, 0, view.width, view.height);
             this.gl.clearColor(...BACKGROUND_COLOR);
             this.gl.clear(this.gl.COLOR_BUFFER_BIT);
-            this.surfaceLayer.draw(view, this.dayNightEnabled, this.sunDirection);
+            this.surfaceLayer.draw(view, this.dayNightAmount, this.sunDirection);
             this.baseSceneDirty = false;
         }
 
