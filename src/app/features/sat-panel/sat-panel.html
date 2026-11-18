@@ -1,13 +1,16 @@
 <div class="container" [class.container--show]="isOpen()">
     <div class="control">
         @for (action of ACTIONS; track $index) {
-            <app-svg-viewer 
-                (mouseenter)="onMouseEnter($event, action.description)" 
-                (mouseleave)="onMouseLeave()" 
-                (click)="action.trigger()" 
-                [icon]="action.icon" 
-                class="icon-xs control__icon" 
-            />
+            <button
+                (mouseenter)="onMouseEnter($event, action.description)"
+                (mouseleave)="onMouseLeave()"
+                (click)="action.trigger()"
+                [attr.aria-label]="action.description"
+                class="control__icon"
+                type="button"
+            >
+                <app-svg-viewer class="icon-xs" [icon]="action.icon" />
+            </button>
         }
 
         <app-svg-viewer
@@ -76,7 +79,9 @@
                     @if (!locationService.location()) {
                         <div class="location-warning">
                             <p>SET GROUND STATION LOCATION TO REVEAL</p>
-                            <app-button (click)="requestLocation()" type="primary" size="compact">SET LOCATION</app-button>
+                            <app-button (click)="requestLocation()" type="primary" size="compact"
+                                >SET LOCATION</app-button
+                            >
                         </div>
                     }
                 }

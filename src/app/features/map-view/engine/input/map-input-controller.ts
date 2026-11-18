@@ -42,10 +42,12 @@ export class MapInputController {
     private readonly onPointerMove = (event: PointerEvent): void => {
         if (event.pointerId === this.dragPointerId) {
             if (
+                !this.pointerMoved &&
                 Math.hypot(event.clientX - this.pointerDownX, event.clientY - this.pointerDownY) >=
-                CLICK_DRAG_THRESHOLD_CSS_PIXELS
+                    CLICK_DRAG_THRESHOLD_CSS_PIXELS
             ) {
                 this.pointerMoved = true;
+                this.onManualPanStart();
             }
             const deltaX = event.clientX - this.lastPointerX;
             const deltaY = event.clientY - this.lastPointerY;
@@ -98,7 +100,8 @@ export class MapInputController {
         private readonly onZoom: (factor: number, clientX?: number, clientY?: number) => void,
         private readonly onPointerHover: (clientX: number, clientY: number) => void,
         private readonly onPointerHoverEnd: () => void,
-        private readonly onClick: (clientX: number, clientY: number) => void
+        private readonly onClick: (clientX: number, clientY: number) => void,
+        private readonly onManualPanStart: () => void
     ) {
         this.canvas.addEventListener("pointerdown", this.onPointerDown);
         this.canvas.addEventListener("pointermove", this.onPointerMove);

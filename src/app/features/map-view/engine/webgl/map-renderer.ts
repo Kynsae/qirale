@@ -70,6 +70,8 @@ export class MapRenderer {
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
     private readonly positionIndexByCatalogIndex = new Map<number, number>();
     private centeredSatelliteCatalogIndex: number | null = null;
+    private followedSatelliteCatalogIndex: number | null = null;
+    private followTargetInitialized = false;
 
     /** CONTEXT EVENT HANDLERS */
     private readonly onContextLost = (event: Event): void => {
@@ -83,7 +85,8 @@ export class MapRenderer {
         private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
         onSatelliteClick: (catalogIndex: number | null) => void,
-        private readonly activeSatelliteLabel: HTMLElement
+        private readonly activeSatelliteLabel: HTMLElement,
+        private readonly onFollowCancelled: () => void
     ) {
         const context = canvas.getContext("webgl2", {
             alpha: false,
@@ -129,7 +132,8 @@ export class MapRenderer {
             (clientX, clientY) => this.satelliteLayer.setPointerPosition(clientX, clientY),
             () => this.satelliteLayer.clearPointerPosition(),
             (clientX, clientY) =>
-                this.satelliteLayer.handleClick(this.camera.snapshot(), clientX, clientY)
+                this.satelliteLayer.handleClick(this.camera.snapshot(), clientX, clientY),
+            () => this.stopFollowingFromManualPan()
         );
         this.canvas.addEventListener("webglcontextlost", this.onContextLost);
 
@@ -165,6 +169,25 @@ export class MapRenderer {
             this.positionIndexByCatalogIndex.set(catalogIndex, positionIndex);
         });
         this.satelliteLayer.setPositions(snapshot);
+    }
+
+    setFollowedSatellite(catalogIndex: number | null): void {
+        if (this.followedSatelliteCatalogIndex === catalogIndex) {
+            if (catalogIndex !== null && !this.followTargetInitialized) {
+                this.updateFollowTarget();
+            }
+            return;
+        }
+
+        this.followedSatelliteCatalogIndex = catalogIndex;
+        this.followTargetInitialized = false;
+        this.centeredSatelliteCatalogIndex = null;
+        this.camera.stopFollowingLocation();
+        if (catalogIndex !== null) {
+            this.inputController.stopInertia();
+            this.updateFollowTarget();
+        }
+        this.scheduleFrame();
     }
 
     setActiveSatelliteCatalogIndex(catalogIndex: number | null): void {
@@ -372,14 +395,21 @@ export class MapRenderer {
                 );
             }
         }
+        if (this.followedSatelliteCatalogIndex !== null) this.updateFollowTarget();
         this.camera.advanceZoom(time);
         this.camera.advanceCenter(time);
+        this.camera.advanceFollow();
         if (zoomWasActive || centerWasActive) this.baseSceneDirty = true;
+        if (this.followTargetInitialized) this.baseSceneDirty = true;
         if (!this.camera.isCenterAnimating) this.centeredSatelliteCatalogIndex = null;
         this.draw(time);
         if (
             this.camera.isZoomAnimating ||
             this.camera.isCenterAnimating ||
+            (this.followedSatelliteCatalogIndex !== null &&
+                this.followTargetInitialized &&
+                this.surfaceLayer.isReady &&
+                this.satelliteLayer.isReady) ||
             (this.satelliteLayer.hasSatellites &&
                 this.surfaceLayer.isReady &&
                 this.satelliteLayer.isReady) ||
@@ -388,6 +418,35 @@ export class MapRenderer {
             this.scheduleFrame();
         }
     };
+
+    private updateFollowTarget(): void {
+        const catalogIndex = this.followedSatelliteCatalogIndex;
+        const snapshot = this.satellitePositionSnapshot;
+        if (catalogIndex === null || !snapshot) return;
+
+        const position = this.getSatelliteCenterPosition(catalogIndex, snapshot);
+        if (!position) return;
+
+        const latitude = latitudeFromMercatorY(position.mercatorY);
+        if (!this.followTargetInitialized) {
+            this.camera.startFollowingLocation(
+                position.longitude,
+                latitude,
+                position.globePosition
+            );
+            this.followTargetInitialized = true;
+            return;
+        }
+
+        this.camera.updateFollowLocation(position.longitude, latitude, position.globePosition);
+    }
+
+    private stopFollowingFromManualPan(): void {
+        if (this.followedSatelliteCatalogIndex === null) return;
+
+        this.setFollowedSatellite(null);
+        this.onFollowCancelled();
+    }
 
     private getSatelliteCenterPosition(
         catalogIndex: number,

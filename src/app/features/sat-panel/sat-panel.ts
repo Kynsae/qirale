@@ -11,6 +11,7 @@ import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/toolti
 import { Button } from "../../shared/ui/button/button";
 import { UserLocationService } from "../../shared/services/user-location.service";
 import { SatellitePassService } from "../../shared/services/satellite-pass.service";
+import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 
 interface Menu {
     name: string;
@@ -28,7 +29,7 @@ export interface MenuItem {
 interface Action {
     icon: AppIconName;
     description: string;
-    trigger: any;
+    trigger: () => void;
 }
 
 @Component({
@@ -42,6 +43,7 @@ export class SatPanel {
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
     private readonly satellitePassService = inject(SatellitePassService);
+    private readonly satellitePositions = inject(SatellitePositionStore);
     protected readonly locationService = inject(UserLocationService);
 
     /** INPUTS */
@@ -74,7 +76,6 @@ export class SatPanel {
 
     public readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
-        const coordinates = this.locationService.location();
         const nextPass = this.nextPass();
         const now = this.currentTime();
         const currentMetrics = this.satellitePassService.calculateCurrentMetrics(satellite, now);
@@ -107,6 +108,13 @@ export class SatPanel {
                                 ? this.formatDuration(durationMs)
                                 : "—",
                         unit: "UTC"
+                    },
+                    {
+                        name: "brightness",
+                        description:
+                            "Relative estimate; 100% represents full phase at 500 km range.",
+                        value: String(currentMetrics?.brightnessPercent ?? 0).padStart(3, "0"),
+                        unit: "%"
                     }
                 ]
             },
@@ -116,14 +124,14 @@ export class SatPanel {
                 items: [
                     {
                         name: "latitude",
-                        description: "North-south position in degrees.",
-                        value: coordinates?.[0].toFixed(5) ?? "—",
+                        description: "Satellite's current north-south position.",
+                        value: currentMetrics?.latitude.toFixed(5) ?? "—",
                         unit: "DEG"
                     },
                     {
                         name: "longitude",
-                        description: "East-west position in degrees.",
-                        value: coordinates?.[1].toFixed(5) ?? "—",
+                        description: "Satellite's current east-west position.",
+                        value: currentMetrics?.longitude.toFixed(5) ?? "—",
                         unit: "DEG"
                     },
                     // {
@@ -295,7 +303,7 @@ export class SatPanel {
     }
 
     protected trackSat(): void {
-
+        this.satellitePositions.startFollowingSelectedSatellite();
     }
 
     protected onMouseEnter(event: MouseEvent, description: string): void {

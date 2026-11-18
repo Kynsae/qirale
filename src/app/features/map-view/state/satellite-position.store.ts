@@ -21,6 +21,8 @@ export class SatellitePositionStore implements OnDestroy {
     readonly selectedSatellite = this.selectedSatelliteState.asReadonly();
     private readonly selectedSatelliteCatalogIndexState = signal<number | null>(null);
     readonly selectedSatelliteCatalogIndex = this.selectedSatelliteCatalogIndexState.asReadonly();
+    private readonly followedSatelliteCatalogIndexState = signal<number | null>(null);
+    readonly followedSatelliteCatalogIndex = this.followedSatelliteCatalogIndexState.asReadonly();
     private readonly selectedOrbitState = signal<SatelliteOrbit | null>(null);
     readonly selectedOrbit = this.selectedOrbitState.asReadonly();
     private readonly centerRequestState = signal<SatelliteCenterRequest | null>(null);
@@ -65,7 +67,11 @@ export class SatellitePositionStore implements OnDestroy {
     }
 
     setCatalog(satellites: readonly Satellite[]): void {
-        if (!this.worker || satellites.length === 0 || satellites === this.catalog) return;
+        if (satellites.length === 0) {
+            this.stopFollowingSatellite();
+            return;
+        }
+        if (!this.worker || satellites === this.catalog) return;
 
         this.catalog = satellites;
         this.catalogRevision += 1;
@@ -74,6 +80,7 @@ export class SatellitePositionStore implements OnDestroy {
         this.positions.set(null);
         this.selectedSatelliteState.set(null);
         this.selectedSatelliteCatalogIndexState.set(null);
+        this.stopFollowingSatellite();
         this.selectedOrbitState.set(null);
         this.centerRequestState.set(null);
         this.indexById.clear();
@@ -117,6 +124,7 @@ export class SatellitePositionStore implements OnDestroy {
         if (!satellite || !this.selectionIds.has(satellite.id)) return null;
         if (this.selectedSatelliteCatalogIndexState() === catalogIndex) return satellite;
 
+        this.stopFollowingSatellite();
         this.centerRequestState.set(null);
         this.selectedSatelliteState.set(satellite);
         this.selectedSatelliteCatalogIndexState.set(catalogIndex);
@@ -138,6 +146,7 @@ export class SatellitePositionStore implements OnDestroy {
         const requestId = ++this.orbitRequestId;
         this.selectedSatelliteState.set(null);
         this.selectedSatelliteCatalogIndexState.set(null);
+        this.stopFollowingSatellite();
         this.selectedOrbitState.set(null);
         this.centerRequestState.set(null);
         if (this.worker) {
@@ -151,6 +160,18 @@ export class SatellitePositionStore implements OnDestroy {
 
     requestCenterOnSatellite(catalogIndex: number): void {
         this.centerRequestState.set({ catalogIndex, requestId: ++this.centerRequestId });
+    }
+
+    startFollowingSelectedSatellite(): boolean {
+        const catalogIndex = this.selectedSatelliteCatalogIndexState();
+        if (catalogIndex === null) return false;
+
+        this.followedSatelliteCatalogIndexState.set(catalogIndex);
+        return true;
+    }
+
+    stopFollowingSatellite(): void {
+        this.followedSatelliteCatalogIndexState.set(null);
     }
 
     completeCenterRequest(requestId: number): void {

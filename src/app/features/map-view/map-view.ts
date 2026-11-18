@@ -59,6 +59,10 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer?.setActiveSatelliteCatalogIndex(activeCatalogIndex);
         });
         effect(() => {
+            const followedCatalogIndex = this.satellitePositions.followedSatelliteCatalogIndex();
+            this.renderer?.setFollowedSatellite(followedCatalogIndex);
+        });
+        effect(() => {
             const location = this.userLocation.location();
             this.renderer?.setUserLocation(location);
         });
@@ -91,13 +95,17 @@ export class MapView implements AfterViewInit, OnDestroy {
                     this.satellitePositions.selectSatellite(catalogIndex);
                     if (satellite) console.log("Satellite clicked:", satellite);
                 },
-                this.activeSatelliteLabel().nativeElement
+                this.activeSatelliteLabel().nativeElement,
+                () => this.satellitePositions.stopFollowingSatellite()
             );
             this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setActiveSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()
+            );
+            this.renderer.setFollowedSatellite(
+                this.satellitePositions.followedSatelliteCatalogIndex()
             );
             this.rendererReady.set(true);
             void this.mapAssets

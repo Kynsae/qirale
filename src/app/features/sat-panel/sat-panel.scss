@@ -48,12 +48,17 @@
     z-index: 1;
 
     &__icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
         border-radius: var(--border-radius-md);
         background-color: var(--surface-050);
         border: 1px solid var(--surface-300);
         padding: var(--space-xs);
         backdrop-filter: blur(10px);
         cursor: pointer;
+        color: inherit;
 
         transition: main(background-color);
 
@@ -63,6 +68,11 @@
 
         &:hover {
             background-color: var(--surface-100);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--accent-400);
+            outline-offset: 2px;
         }
     }
 }

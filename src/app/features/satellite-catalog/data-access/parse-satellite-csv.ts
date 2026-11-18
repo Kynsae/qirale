@@ -1,7 +1,11 @@
 import type { Satellite } from "../domain/satellite.model";
 import { classifyOrbitalRegime } from "../domain/orbital-regime";
-import { SATELLITE_NETWORKS, type SatelliteNetwork } from "../domain/satellite-networks.data";
+import {
+    SATELLITE_NETWORK_CODE_TO_NAME,
+    type SatelliteNetwork
+} from "../domain/satellite-networks.data";
 import { SATELLITE_TYPES, type SatelliteType } from "../domain/satellite-types.data";
+import { objectTypeLabel } from "../../../shared/utils/mapping";
 
 /** CONSTANTS */
 const SATELLITE_COLUMNS = [
@@ -27,7 +31,6 @@ const SATELLITE_COLUMNS = [
     "APOAPSIS",
     "PERIAPSIS"
 ] as const;
-const SATELLITE_NETWORK_NAMES = new Set<string>(Object.values(SATELLITE_NETWORKS));
 const SATELLITE_TYPE_NAMES = new Set<string>(Object.values(SATELLITE_TYPES));
 
 export function parseSatelliteCsv(csvData: string): Satellite[] {
@@ -102,13 +105,25 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
 }
 
 function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
-    if (SATELLITE_NETWORK_NAMES.has(value)) return value as SatelliteNetwork;
-    throw new Error(`Invalid network in satellite CSV row ${csvRowNumber}: "${value}".`);
+    if (!/^[0-7]$/.test(value)) {
+        throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
+    }
+
+    const network = SATELLITE_NETWORK_CODE_TO_NAME[
+        value as keyof typeof SATELLITE_NETWORK_CODE_TO_NAME
+    ];
+    if (network) return network;
+    throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
 }
 
 function satelliteTypeValue(value: string, csvRowNumber: number): SatelliteType {
-    if (SATELLITE_TYPE_NAMES.has(value)) return value as SatelliteType;
-    throw new Error(`Invalid object type in satellite CSV row ${csvRowNumber}: "${value}".`);
+    if (!/^[0-4]$/.test(value)) {
+        throw new Error(`Invalid object type code in satellite CSV row ${csvRowNumber}: "${value}".`);
+    }
+
+    const label = objectTypeLabel(Number(value));
+    if (SATELLITE_TYPE_NAMES.has(label)) return label as SatelliteType;
+    throw new Error(`Invalid object type code in satellite CSV row ${csvRowNumber}: "${value}".`);
 }
 
 function expandCosparId(id: string, launchDate: string): string {

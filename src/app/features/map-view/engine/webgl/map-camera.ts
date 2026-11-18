@@ -57,6 +57,7 @@ export class MapCamera {
     private centerStartLongitude = 0;
     private centerStartLatitude = 0;
     private centerAnimationStartedAt: number | null = null;
+    private followTarget: CenterTarget | null = null;
     private width = 0;
     private height = 0;
     private pixelRatio = 1;
@@ -128,6 +129,38 @@ export class MapCamera {
         this.onInvalidate();
     }
 
+    /** Smoothly centers on a location, then keeps the camera centered on its latest position. */
+    startFollowingLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+        this.followTarget = this.resolveCenterTarget(longitude, latitude, globePosition);
+        this.centerOnLocation(longitude, latitude, globePosition);
+    }
+
+    /** Updates the moving target without restarting the initial centering animation. */
+    updateFollowLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+        if (!this.followTarget) return;
+
+        const referenceLongitude = (this.centerLongitudeDegrees * Math.PI) / 180;
+        this.followTarget = this.resolveCenterTarget(
+            longitude,
+            latitude,
+            globePosition,
+            referenceLongitude
+        );
+
+        if (this.isCenterAnimating) {
+            this.targetCenterLongitude = nearestEquivalentAngle(
+                this.followTarget.longitude,
+                this.centerStartLongitude
+            );
+            this.targetCenterLatitude = this.followTarget.latitude;
+        }
+    }
+
+    stopFollowingLocation(): void {
+        this.followTarget = null;
+        this.cancelCenterAnimation();
+    }
+
     updateCenterTarget(longitude: number, latitude: number, globePosition?: GlobePoint): void {
         if (!this.isCenterAnimating) return;
         const target = this.resolveCenterTarget(
@@ -172,6 +205,15 @@ export class MapCamera {
             if (this.modeValue === "mercator") this.constrainMercatorCenter();
             this.cancelCenterAnimation();
         }
+    }
+
+    advanceFollow(): void {
+        const target = this.followTarget;
+        if (!target || this.isCenterAnimating) return;
+
+        this.centerLongitudeDegrees = wrapLongitude((target.longitude * 180) / Math.PI);
+        this.centerLatitudeDegrees = target.latitude;
+        if (this.modeValue === "mercator") this.constrainMercatorCenter();
     }
 
     pan(deltaX: number, deltaY: number): void {

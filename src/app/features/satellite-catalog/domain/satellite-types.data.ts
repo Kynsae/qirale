@@ -1,4 +1,4 @@
-/** Canonical object type names stored in the satellite CSV. */
+/** Canonical object type labels used by the live app after CSV codes are decoded. */
 export const SATELLITE_TYPES = {
     PAYLOAD: "PAYLOAD",
     ROCKET_BODY: "ROCKET BODY",
