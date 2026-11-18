@@ -14,6 +14,7 @@ import type { MapViewMode } from "./models/map-view-mode";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
 import { SatellitePositionStore } from "./state/satellite-position.store";
 import { UserLocationService } from "../../shared/services/user-location.service";
+import { MapViewCommandStore } from "./state/map-view-command.store";
 
 @Component({
     selector: "app-map-view",
@@ -27,6 +28,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly satelliteCatalog = inject(SatelliteCatalogStore);
     private readonly satellitePositions = inject(SatellitePositionStore);
     private readonly userLocation = inject(UserLocationService);
+    private readonly mapViewCommands = inject(MapViewCommandStore);
 
     /** SIGNALS */
     protected readonly mode = signal<MapViewMode>("globe");
@@ -77,6 +79,24 @@ export class MapView implements AfterViewInit, OnDestroy {
             if (this.renderer.centerOnSatellite(request.catalogIndex, positions)) {
                 this.satellitePositions.completeCenterRequest(request.requestId);
             }
+        });
+        effect(() => {
+            const request = this.mapViewCommands.centerRequest();
+            if (!request || !this.rendererReady() || !this.renderer) return;
+
+            this.satellitePositions.stopFollowingSatellite();
+            this.renderer.centerOnLocation(request.coordinates);
+            this.mapViewCommands.completeCenterRequest(request.requestId);
+        });
+        effect(() => {
+            const requests = this.mapViewCommands.zoomRequests();
+            if (requests.length === 0 || !this.rendererReady() || !this.renderer) return;
+
+            for (const request of requests) {
+                if (request.direction === "in") this.renderer.zoomIn();
+                else this.renderer.zoomOut();
+            }
+            this.mapViewCommands.completeZoomRequests(requests[requests.length - 1]!.requestId);
         });
     }
 

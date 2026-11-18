@@ -222,6 +222,14 @@ export class MapRenderer {
         return true;
     }
 
+    centerOnLocation(coordinates: GPSCoordinates): void {
+        const [latitude, longitude] = coordinates;
+        this.inputController.stopInertia();
+        this.setFollowedSatellite(null);
+        this.centeredSatelliteCatalogIndex = null;
+        this.camera.centerOnLocation((longitude * Math.PI) / 180, latitude);
+    }
+
     setSelectedOrbit(orbit: SatelliteOrbit | null): void {
         this.satelliteLayer.setSelectedOrbit(orbit);
     }

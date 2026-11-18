@@ -22,12 +22,12 @@
 
     <div class="map-control">
         <div class="box box--vertical">
-            <app-svg-viewer class="icon-xs box__el" icon="tracker" />
+            <app-svg-viewer (click)="onLocationClick()" class="icon-xs box__el" icon="tracker" />
         </div>
 
         <div class="box box--vertical">
-            <app-svg-viewer class="icon-xs box__el" icon="plus" />
-            <app-svg-viewer class="icon-xs box__el" icon="minus" />
+            <app-svg-viewer (click)="onZoomIn()" class="icon-xs box__el" icon="plus" />
+            <app-svg-viewer (click)="onZoomOut()" class="icon-xs box__el" icon="minus" />
         </div>
     </div>
 </div>
