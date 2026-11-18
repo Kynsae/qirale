@@ -17,6 +17,13 @@
     gap: var(--space-xs);
 }
 
+.toolbar {
+    position: absolute;
+    right: 0;
+    display: flex;
+    gap: var(--space-xs);
+}
+
 .box {
     display: flex;
     gap: 3px;
@@ -34,10 +41,21 @@
         flex-direction: column;
     }
 
+    &__el-activable {
+        color: var(--surface-500);
+    }
+
     &__el {
         padding: var(--space-xs);
         cursor: pointer;
         border-radius: var(--border-radius-md);
+
+        transition: main(background-color);
+
+        &--active {
+            color: var(--surface-800);
+            background-color: var(--surface-300) !important;
+        }
 
         &:hover {
             background-color: var(--surface-200);

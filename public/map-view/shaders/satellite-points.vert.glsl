@@ -86,7 +86,7 @@ void main() {
     float nearEarthSurfaceZ = sqrt(max(0.0, 1.0 - projectedRadiusSquared));
     bool outsideEarthSilhouette = projectedRadiusSquared > 1.0;
     bool inFrontOfEarth = viewPosition.z >= nearEarthSurfaceZ - 0.0001;
-    v_visible = a_isActive > 0.5 || outsideEarthSilhouette || inFrontOfEarth ? 1.0 : 0.0;
+    v_visible = outsideEarthSilhouette || inFrontOfEarth ? 1.0 : 0.0;
     v_relativeLongitude = 0.0;
     gl_Position = vec4(
       viewPosition.x * u_globeScale.x + u_centerOffset.x,

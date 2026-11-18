@@ -528,8 +528,8 @@ export class MapRenderer {
 
         this.drawCachedBaseScene();
         this.gl.viewport(0, 0, view.width, view.height);
-        this.satelliteLayer.drawMarkers(view);
         this.userLocationLayer.draw(view);
+        this.satelliteLayer.drawMarkers(view);
         this.satelliteLayer.drawOrbit(view, time);
         this.satelliteLayer.drawActiveMarker(view);
         this.selectedSatelliteLabelLayer.draw(

@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { UserLocationService } from "../../shared/services/user-location.service";
 import { MapViewCommandStore } from "../map-view/state/map-view-command.store";
@@ -14,6 +14,9 @@ export class MapControls {
     private readonly locationService = inject(UserLocationService);
     private readonly mapViewCommands = inject(MapViewCommandStore);
 
+    /** SIGNALS */
+    protected readonly currentView = signal("globe");
+
     protected async onLocationClick(): Promise<void> {
         const location = await this.locationService.getPosition();
         if (location) this.mapViewCommands.requestCenterOnLocation(location);
@@ -25,5 +28,9 @@ export class MapControls {
 
     protected onZoomOut(): void {
         this.mapViewCommands.requestZoomOut();
+    }
+
+    protected changeView(name: string): void {
+
     }
 }
