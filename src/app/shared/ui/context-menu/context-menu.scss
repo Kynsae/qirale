@@ -1,0 +1,65 @@
+@use "transitions" as *;
+
+.context-menu {
+    position: fixed;
+    pointer-events: auto;
+
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    box-sizing: border-box;
+
+    background-color: var(--surface-050);
+    border: 1px solid var(--surface-300);
+    border-radius: 15px;
+
+    z-index: 50;
+
+    padding: var(--space-xs);
+    width: max-content;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
+
+    transition: main(opacity);
+
+    &__section-name {
+        color: var(--surface-500);
+        padding: var(--space-xs);
+        margin-bottom: var(--space-xs);
+    }
+
+    &__label {
+        margin-right: var(--space-xs);
+    }
+
+    &__item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-xs);
+        width: 100%;
+
+        padding: var(--space-xs);
+        box-sizing: border-box;
+        border-radius: 10px;
+        cursor: pointer;
+
+        transition: main(color);
+
+        &--disabled {
+            color: var(--surface-500);
+        }
+
+        &:hover {
+            background-color: var(--surface-300);
+        }
+    }
+
+    &__switch {
+        margin-left: auto;
+        pointer-events: none;
+    }
+
+    &--hidden {
+        opacity: 0;
+        pointer-events: none;
+    }
+}

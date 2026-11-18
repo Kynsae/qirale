@@ -32,7 +32,7 @@ export class MapView implements AfterViewInit, OnDestroy {
 
     /** SIGNALS */
     protected readonly mode = this.mapViewCommands.mode;
-    protected readonly dayNightEnabled = signal(false);
+    protected readonly dayNightEnabled = this.mapViewCommands.dayNightEnabled;
     protected readonly status = signal("Loading map data…");
     private readonly rendererReady = signal(false);
     protected readonly selectedSatellite = this.satellitePositions.selectedSatellite;
@@ -104,6 +104,12 @@ export class MapView implements AfterViewInit, OnDestroy {
 
             this.renderer.setMode(mode);
         });
+        effect(() => {
+            const enabled = this.mapViewCommands.dayNightEnabled();
+            if (!this.rendererReady() || !this.renderer) return;
+
+            this.renderer.setDayNightEnabled(enabled);
+        });
     }
 
     ngAfterViewInit(): void {
@@ -162,9 +168,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     }
 
     protected toggleDayNight(): void {
-        const enabled = !this.dayNightEnabled();
-        this.dayNightEnabled.set(enabled);
-        this.renderer?.setDayNightEnabled(enabled);
+        this.mapViewCommands.setDayNightEnabled(!this.dayNightEnabled());
     }
 
     protected zoomIn(): void {

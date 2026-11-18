@@ -1,7 +1,9 @@
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { UserLocationService } from "../../shared/services/user-location.service";
 import { MapViewCommandStore } from "../map-view/state/map-view-command.store";
+import { ContextMenuManager } from "../../shared/services/context-menu-manager";
+import { ContextMenuSection } from "../../shared/models/context-menu-section.model";
 
 type MapControlView = "polar" | "globe" | "map";
 
@@ -15,11 +17,13 @@ export class MapControls {
     /** SERVICES */
     private readonly locationService = inject(UserLocationService);
     private readonly mapViewCommands = inject(MapViewCommandStore);
+    private readonly contextMenuManager = inject(ContextMenuManager);
 
     /** SIGNALS */
     protected readonly currentView = computed<MapControlView>(() =>
         this.mapViewCommands.mode() === "globe" ? "globe" : "map"
     );
+    private readonly testOrbitVisibility = signal(false);
 
     protected async onLocationClick(): Promise<void> {
         const location = await this.locationService.getPosition();
@@ -38,5 +42,68 @@ export class MapControls {
         if (name === "polar") return;
 
         this.mapViewCommands.requestMode(name === "map" ? "mercator" : "globe");
+    }
+
+    private readonly MAP_LAYERS_MENU: ContextMenuSection[] = [
+        {
+            id: "satellites",
+            name: "SATELLITES",
+            actions: [
+                {
+                    id: "orbits",
+                    label: "ORBITS",
+                    icon: "orbit",
+                    type: "toggle",
+                    active: this.testOrbitVisibility,
+                    toggle: () => this.testOrbitVisibility.update((active) => !active)
+                },
+                {
+                    id: "coverage",
+                    label: "COVERAGE",
+                    icon: "cone",
+                    type: "toggle",
+                    active: this.testOrbitVisibility,
+                    toggle: () => this.testOrbitVisibility.update((active) => !active)
+                }
+            ]
+        },
+        {
+            id: "map",
+            name: "MAP",
+            actions: [
+                {
+                    id: "grid",
+                    label: "GRID",
+                    icon: "grid",
+                    type: "toggle",
+                    active: this.testOrbitVisibility,
+                    toggle: () => this.testOrbitVisibility.update((active) => !active)
+                },
+                {
+                    id: "night",
+                    label: "NIGHT COVERAGE",
+                    icon: "cone",
+                    type: "toggle",
+                    active: this.mapViewCommands.dayNightEnabled,
+                    toggle: () =>
+                        this.mapViewCommands.setDayNightEnabled(
+                            !this.mapViewCommands.dayNightEnabled()
+                        )
+                },
+                {
+                    id: "labels",
+                    label: "LABELS",
+                    icon: "text",
+                    type: "toggle",
+                    active: this.testOrbitVisibility,
+                    toggle: () => this.testOrbitVisibility.update((active) => !active)
+                }
+            ]
+        }
+    ];
+
+    protected openMapLayers(event: MouseEvent): void {
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        this.contextMenuManager.open(rect.right, rect.bottom + 20, "right", this.MAP_LAYERS_MENU);
     }
 }

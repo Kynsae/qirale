@@ -71,6 +71,10 @@
 
     &__el-activable {
         color: var(--surface-500);
+
+        &:hover {
+            background-color: transparent !important;
+        }
     }
 
     &__el {
@@ -88,6 +92,7 @@
 
         &:hover {
             color: var(--surface-800);
+            background-color: var(--surface-200);
         }
     }
 }

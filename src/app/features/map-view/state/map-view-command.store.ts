@@ -17,6 +17,9 @@ export class MapViewCommandStore {
     private readonly modeState = signal<MapViewMode>("globe");
     readonly mode = this.modeState.asReadonly();
 
+    private readonly dayNightEnabledState = signal(false);
+    readonly dayNightEnabled = this.dayNightEnabledState.asReadonly();
+
     private readonly centerRequestState = signal<LocationCenterRequest | null>(null);
     readonly centerRequest = this.centerRequestState.asReadonly();
 
@@ -28,6 +31,10 @@ export class MapViewCommandStore {
 
     requestMode(mode: MapViewMode): void {
         this.modeState.set(mode);
+    }
+
+    setDayNightEnabled(enabled: boolean): void {
+        this.dayNightEnabledState.set(enabled);
     }
 
     requestCenterOnLocation(coordinates: GPSCoordinates): void {
