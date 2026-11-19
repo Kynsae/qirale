@@ -20,8 +20,8 @@ export class MapViewCommandStore {
     private readonly dayNightEnabledState = signal(false);
     readonly dayNightEnabled = this.dayNightEnabledState.asReadonly();
 
-    private readonly cityLabelsEnabledState = signal(true);
-    readonly cityLabelsEnabled = this.cityLabelsEnabledState.asReadonly();
+    private readonly labelsEnabledState = signal(true);
+    readonly labelsEnabled = this.labelsEnabledState.asReadonly();
 
     private readonly centerRequestState = signal<LocationCenterRequest | null>(null);
     readonly centerRequest = this.centerRequestState.asReadonly();
@@ -40,8 +40,8 @@ export class MapViewCommandStore {
         this.dayNightEnabledState.set(enabled);
     }
 
-    setCityLabelsEnabled(enabled: boolean): void {
-        this.cityLabelsEnabledState.set(enabled);
+    setLabelsEnabled(enabled: boolean): void {
+        this.labelsEnabledState.set(enabled);
     }
 
     requestCenterOnLocation(coordinates: GPSCoordinates): void {

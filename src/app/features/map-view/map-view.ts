@@ -39,8 +39,8 @@ export class MapView implements AfterViewInit, OnDestroy {
 
     /** VIEW QUERIES */
     private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>("mapCanvas");
-    private readonly cityLabelsCanvas =
-        viewChild.required<ElementRef<HTMLCanvasElement>>("cityLabelsCanvas");
+    private readonly mapLabelsCanvas =
+        viewChild.required<ElementRef<HTMLCanvasElement>>("mapLabelsCanvas");
 
     /** RENDERER STATE */
     private renderer?: MapRenderer;
@@ -113,10 +113,10 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setDayNightEnabled(enabled);
         });
         effect(() => {
-            const enabled = this.mapViewCommands.cityLabelsEnabled();
+            const enabled = this.mapViewCommands.labelsEnabled();
             if (!this.rendererReady() || !this.renderer) return;
 
-            this.renderer.setCityLabelsEnabled(enabled);
+            this.renderer.setLabelsEnabled(enabled);
         });
     }
 
@@ -124,7 +124,7 @@ export class MapView implements AfterViewInit, OnDestroy {
         try {
             this.renderer = new MapRenderer(
                 this.mapCanvas().nativeElement,
-                this.cityLabelsCanvas().nativeElement,
+                this.mapLabelsCanvas().nativeElement,
                 this.host.nativeElement.parentElement,
                 (message) => {
                     this.status.set(message);
@@ -144,7 +144,7 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
-            this.renderer.setCityLabelsEnabled(this.mapViewCommands.cityLabelsEnabled());
+            this.renderer.setLabelsEnabled(this.mapViewCommands.labelsEnabled());
             this.renderer.setActiveSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()
             );

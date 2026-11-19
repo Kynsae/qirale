@@ -18,7 +18,7 @@ import { clamp, MapCamera, type GlobePoint, type MapCameraView } from "./map-cam
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { SatelliteLayer } from "./satellite-layer";
 import { SelectedSatelliteLabelLayer } from "./selected-satellite-label-layer";
-import { CityLayer } from "./city-layer";
+import { MapLabelLayer } from "./map-label-layer";
 import { UserLocationLayer } from "./user-location-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
@@ -59,7 +59,7 @@ export class MapRenderer {
     private readonly surfaceLayer: MapSurfaceLayer;
     private readonly satelliteLayer: SatelliteLayer;
     private readonly selectedSatelliteLabelLayer: SelectedSatelliteLabelLayer;
-    private readonly cityLayer: CityLayer;
+    private readonly labelLayer: MapLabelLayer;
     private readonly userLocationLayer: UserLocationLayer;
     private readonly sceneBlitProgram: WebGLProgram;
     private readonly screenQuadBuffer: WebGLBuffer;
@@ -93,7 +93,7 @@ export class MapRenderer {
     /** DEPENDENCIES */
     constructor(
         private readonly canvas: HTMLCanvasElement,
-        cityLabelsCanvas: HTMLCanvasElement,
+        mapLabelsCanvas: HTMLCanvasElement,
         private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
         onSatelliteClick: (catalogIndex: number | null) => void,
@@ -136,8 +136,10 @@ export class MapRenderer {
             onSatelliteClick
         );
         this.selectedSatelliteLabelLayer = new SelectedSatelliteLabelLayer(context, canvas);
-        this.cityLayer = new CityLayer(this.gl, cityLabelsCanvas, canvas, this.bindings, () =>
-            this.invalidateMarkers()
+        this.labelLayer = new MapLabelLayer(
+            mapLabelsCanvas,
+            canvas,
+            () => this.scheduleFrame()
         );
         this.userLocationLayer = new UserLocationLayer(this.gl, this.bindings);
         this.inputController = new MapInputController(
@@ -173,7 +175,7 @@ export class MapRenderer {
         if (this.isDestroyed) return;
         this.surfaceLayer.loadAssets(assets);
         this.satelliteLayer.loadAssets(assets.shaders);
-        this.cityLayer.loadAssets(assets.cities, assets.shaders);
+        this.labelLayer.loadAssets(assets.cities, assets.countryLabels);
         this.invalidate();
     }
 
@@ -212,9 +214,9 @@ export class MapRenderer {
         this.invalidateMarkers();
     }
 
-    setCityLabelsEnabled(enabled: boolean): void {
+    setLabelsEnabled(enabled: boolean): void {
         if (this.isDestroyed) return;
-        this.cityLayer.setLabelsEnabled(enabled);
+        this.labelLayer.setLabelsEnabled(enabled);
     }
 
     setUserLocation(location: GPSCoordinates | null): void {
@@ -286,7 +288,7 @@ export class MapRenderer {
         this.surfaceLayer.destroy();
         this.satelliteLayer.destroy();
         this.selectedSatelliteLabelLayer.destroy();
-        this.cityLayer.destroy();
+        this.labelLayer.destroy();
         this.userLocationLayer.destroy();
 
         this.gl.deleteBuffer(this.screenQuadBuffer);
@@ -568,8 +570,7 @@ export class MapRenderer {
 
         this.drawCachedBaseScene();
         this.gl.viewport(0, 0, view.width, view.height);
-        this.cityLayer.drawMarkers(view);
-        this.cityLayer.drawLabels(view);
+        this.labelLayer.drawLabels(view);
         this.userLocationLayer.draw(view);
         this.satelliteLayer.drawMarkers(view);
         this.satelliteLayer.drawOrbit(view, time);

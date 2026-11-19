@@ -1,9 +1,9 @@
 import { parseCsvRows } from "../../../shared/utils/parse-csv-rows";
-import type { MapCity } from "../models/map-city.model";
+import { MAX_CITY_SCALE_RANK, type MapCity } from "../models/map-city.model";
 
-const REQUIRED_COLUMNS = ["SCALERANK", "NAME_EN", "LATITUDE", "LONGITUDE"] as const;
+const REQUIRED_COLUMNS = ["RANK", "NAME_EN", "LATITUDE", "LONGITUDE"] as const;
 
-/** Parse the compact populated-places dataset into validated map coordinates. */
+/** Parse the compact populated-places CSV into validated map coordinates. */
 export function parseCitiesCsv(csvData: string): MapCity[] {
     const rows = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
     const [headerRow, ...dataRows] = rows;
@@ -27,7 +27,7 @@ export function parseCitiesCsv(csvData: string): MapCity[] {
             }
             return row[columnIndex]!.trim();
         };
-        const number = (column: "SCALERANK" | "LATITUDE" | "LONGITUDE"): number => {
+        const number = (column: "RANK" | "LATITUDE" | "LONGITUDE"): number => {
             const value = get(column);
             const parsed = Number(value);
             if (!value || !Number.isFinite(parsed)) {
@@ -39,7 +39,7 @@ export function parseCitiesCsv(csvData: string): MapCity[] {
         };
 
         const name = get("NAME_EN");
-        const scaleRank = number("SCALERANK");
+        const scaleRank = number("RANK");
         const latitude = number("LATITUDE");
         const longitude = number("LONGITUDE");
         if (!name) throw new Error(`Cities CSV row ${csvRowNumber} has an empty place name.`);
@@ -52,6 +52,7 @@ export function parseCitiesCsv(csvData: string): MapCity[] {
         if (longitude < -180 || longitude > 180) {
             throw new Error(`Cities CSV row ${csvRowNumber} has an out-of-range longitude.`);
         }
+        if (scaleRank > MAX_CITY_SCALE_RANK) return [];
 
         return [{ name, latitude, longitude, scaleRank }];
     });

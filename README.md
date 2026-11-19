@@ -10,9 +10,11 @@ A small Angular map viewer using a native WebGL2 renderer.
 - `packages/line-art/` is the private, framework independent WebGL2 mesh line-art workspace package.
 - `packages/glb-loader/` is the private, framework independent GLB 2.0 and Draco mesh loader package.
 - `public/data/satellites.csv` contains the generated satellite catalog.
-- `public/map-view/data/` contains the Natural Earth country shapefile and the populated places dataset in `cities.csv`.
+- `public/map-view/data/` contains the Natural Earth source DBFs and country shapefile, populated places in `cities.csv`, and country labels in `countries.csv`.
 - `public/map-view/shaders/` contains the GLSL vertex and fragment shaders.
 - `scripts/merge_satellite_data.py` generates the satellite catalog from Space-Track GP and SATCAT CSV files.
+- `scripts/generate_map_labels.py` generates `cities.csv` and `countries.csv` from the Natural Earth populated-places and country DBFs.
+- [`docs/map-data.md`](docs/map-data.md) describes the map-label conversion pipeline and how to reproduce its datasets.
 
 ## Development
 
@@ -39,6 +41,10 @@ https://www.space-track.org/basicspacedata/query/class/gp/format/csv
 
 Geographic data used to make the mercator/spherical projection. No license.
 
-Map data, country borders:
+Map data, populated places:
+
+https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/50m/cultural/ne_50m_populated_places.zip
+
+Map data, country borders and country-label source:
 
 https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/50m/cultural/ne_50m_admin_0_countries.zip

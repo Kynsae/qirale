@@ -1,26 +1,43 @@
-import type { MapShaderSources } from "../assets/map-assets.model";
-import type { MapCity } from "../../models/map-city.model";
+import { MAX_CITY_SCALE_RANK, type MapCity } from "../../models/map-city.model";
+import type { MapCountryLabel } from "../../models/map-country-label.model";
 import { mercatorY } from "../geometry/projection";
 import type { MapCameraView } from "./map-camera";
-import { createShaderProgram } from "./shader-program";
-import { WebGLBindings } from "./webgl-bindings";
-import { MAP_BORDER_COLOR } from "./map-colors";
 
-const CITY_VERTEX_STRIDE_FLOATS = 6;
-const CITY_VERTEX_STRIDE_BYTES = CITY_VERTEX_STRIDE_FLOATS * Float32Array.BYTES_PER_ELEMENT;
 const CITY_LABEL_FONT_SIZE = 10;
+const CITY_LABEL_OPACITY = 0.8;
 const CITY_LABEL_OFFSET_Y = 6;
 const CITY_LABEL_COLLISION_CELL_SIZE = 64;
 const CITY_LABEL_COLLISION_PADDING = 5;
+const COUNTRY_LABEL_FONT_SIZE = 11;
+const COUNTRY_LABEL_COLLISION_PADDING = 5;
+const CITY_LABEL_ZOOM = {
+    first: 3.5,
+    second: 4.5,
+    detailed: 6.5,
+    all: 8.5
+} as const;
+const COUNTRY_LABEL_ZOOM = {
+    first: 2,
+    second: 4,
+    detailed: 6,
+    all: 8.5
+} as const;
 
-interface RenderCity {
+interface RenderLocation {
     name: string;
-    scaleRank: number;
     globeX: number;
     globeY: number;
     globeZ: number;
     longitude: number;
     mercatorY: number;
+}
+
+interface RenderCity extends RenderLocation {
+    scaleRank: number;
+}
+
+interface RenderCountryLabel extends RenderLocation {
+    labelRank: number;
 }
 
 interface ScreenPoint {
@@ -35,42 +52,25 @@ interface LabelBounds {
     bottom: number;
 }
 
-/** Renders static populated-place markers and adaptively decluttered screen-space labels. */
-export class CityLayer {
-    private readonly vertexArray: WebGLVertexArrayObject;
-    private readonly positionBuffer: WebGLBuffer;
+/** Renders decluttered city and country labels on the overlay canvas. */
+export class MapLabelLayer {
     private readonly labelContext: CanvasRenderingContext2D;
     private readonly fontFamily: string;
     private readonly labelColor: string;
-    private readonly labelOutlineColor: string;
-    private program?: WebGLProgram;
     private cities: RenderCity[] = [];
+    private countryLabels: RenderCountryLabel[] = [];
     private labelsEnabled = true;
     private labelCanvasHasContent = false;
     private lastLabelViewSignature = "";
 
     constructor(
-        private readonly gl: WebGL2RenderingContext,
         private readonly labelsCanvas: HTMLCanvasElement,
         styleSource: HTMLElement,
-        private readonly bindings: WebGLBindings,
         private readonly onInvalidate: () => void
     ) {
-        const vertexArray = gl.createVertexArray();
-        const positionBuffer = gl.createBuffer();
-        if (!vertexArray || !positionBuffer) {
-            if (vertexArray) gl.deleteVertexArray(vertexArray);
-            if (positionBuffer) gl.deleteBuffer(positionBuffer);
-            throw new Error("Could not allocate the populated places map layer.");
-        }
-        this.vertexArray = vertexArray;
-        this.positionBuffer = positionBuffer;
-
         const context = labelsCanvas.getContext("2d");
         if (!context) {
-            gl.deleteVertexArray(vertexArray);
-            gl.deleteBuffer(positionBuffer);
-            throw new Error("Could not create the populated places label canvas.");
+            throw new Error("Could not create the map label canvas context.");
         }
         this.labelContext = context;
 
@@ -79,52 +79,29 @@ export class CityLayer {
         this.fontFamily = style.fontFamily || "sans-serif";
         this.labelColor =
             rootStyle.getPropertyValue("--surface-800").trim() || "rgba(255, 255, 255, 0.94)";
-        this.labelOutlineColor = rootStyle.getPropertyValue("--surface-000").trim() || "#000000";
-
-        gl.bindVertexArray(vertexArray);
-        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-        this.bindAttribute(0, 3, 0);
-        this.bindAttribute(1, 2, 3 * Float32Array.BYTES_PER_ELEMENT);
-        this.bindAttribute(2, 1, 5 * Float32Array.BYTES_PER_ELEMENT);
-        gl.bindVertexArray(null);
-        gl.bindBuffer(gl.ARRAY_BUFFER, null);
     }
 
-    loadAssets(cities: readonly MapCity[], shaders: MapShaderSources): void {
-        if (this.program) this.gl.deleteProgram(this.program);
-        this.program = createShaderProgram(this.gl, shaders.cityVertex, shaders.cityFragment);
+    loadAssets(
+        cities: readonly MapCity[],
+        countryLabels: readonly MapCountryLabel[]
+    ): void {
         this.cities = cities
-            .map((city) => {
-                const latitude = (city.latitude * Math.PI) / 180;
-                const longitude = (city.longitude * Math.PI) / 180;
-                const cosLatitude = Math.cos(latitude);
-                return {
-                    name: city.name,
-                    scaleRank: city.scaleRank,
-                    globeX: cosLatitude * Math.sin(longitude),
-                    globeY: Math.sin(latitude),
-                    globeZ: cosLatitude * Math.cos(longitude),
-                    longitude,
-                    mercatorY: mercatorY(city.latitude)
-                };
-            })
+            .map((city) => ({
+                ...createRenderLocation(city.name, city.latitude, city.longitude),
+                scaleRank: city.scaleRank
+            }))
             .sort((first, second) => first.scaleRank - second.scaleRank);
+        this.countryLabels = countryLabels
+            .map((country) => ({
+                ...createRenderLocation(
+                    country.name.toUpperCase(),
+                    country.latitude,
+                    country.longitude
+                ),
+                labelRank: country.labelRank
+            }))
+            .sort((first, second) => first.labelRank - second.labelRank);
 
-        const vertices = new Float32Array(this.cities.length * CITY_VERTEX_STRIDE_FLOATS);
-        for (let index = 0; index < this.cities.length; index += 1) {
-            const city = this.cities[index]!;
-            const offset = index * CITY_VERTEX_STRIDE_FLOATS;
-            vertices[offset] = city.globeX;
-            vertices[offset + 1] = city.globeY;
-            vertices[offset + 2] = city.globeZ;
-            vertices[offset + 3] = city.longitude;
-            vertices[offset + 4] = city.mercatorY;
-            vertices[offset + 5] = city.scaleRank;
-        }
-
-        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.positionBuffer);
-        this.gl.bufferData(this.gl.ARRAY_BUFFER, vertices, this.gl.STATIC_DRAW);
-        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
         this.lastLabelViewSignature = "";
         this.onInvalidate();
     }
@@ -136,37 +113,6 @@ export class CityLayer {
         this.onInvalidate();
     }
 
-    drawMarkers(view: MapCameraView): void {
-        const program = this.program;
-        if (!program || this.cities.length === 0) return;
-
-        this.gl.useProgram(program);
-        this.bindings.setUniform1i(program, "u_isGlobe", view.mode === "globe" ? 1 : 0);
-        this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
-        this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
-        this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
-        this.bindings.setUniform2f(
-            program,
-            "u_centerOffset",
-            view.centerOffsetClipX,
-            view.centerOffsetClipY
-        );
-        this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
-        this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
-        this.bindings.setUniform1f(program, "u_pixelRatio", view.pixelRatio);
-        this.bindings.setUniform4f(program, "u_color", MAP_BORDER_COLOR);
-
-        this.gl.bindVertexArray(this.vertexArray);
-        this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
-        for (const wrapOffset of view.mode === "globe" ? [0] : view.wrapOffsets) {
-            this.bindings.setUniform1f(program, "u_wrapOffset", wrapOffset);
-            this.gl.drawArrays(this.gl.POINTS, 0, this.cities.length);
-        }
-        this.gl.disable(this.gl.BLEND);
-        this.gl.bindVertexArray(null);
-    }
-
     drawLabels(view: MapCameraView): void {
         const context = this.labelContext;
         if (this.labelsCanvas.width !== view.width || this.labelsCanvas.height !== view.height) {
@@ -176,7 +122,18 @@ export class CityLayer {
             this.labelCanvasHasContent = false;
         }
 
-        if (!this.labelsEnabled || this.cities.length === 0) {
+        if (!this.labelsEnabled) {
+            if (this.labelCanvasHasContent) {
+                context.clearRect(0, 0, view.width, view.height);
+                this.labelCanvasHasContent = false;
+            }
+            return;
+        }
+
+        const maximumCountryRank = maximumVisibleCountryRank(view.zoom);
+        const maximumCityRank = maximumVisibleCityRank(view.zoom);
+        const countryLabelsVisible = this.countryLabels.length > 0 && maximumCountryRank >= 0;
+        if (!countryLabelsVisible && this.cities.length === 0) {
             if (this.labelCanvasHasContent) {
                 context.clearRect(0, 0, view.width, view.height);
                 this.labelCanvasHasContent = false;
@@ -188,23 +145,58 @@ export class CityLayer {
         if (signature === this.lastLabelViewSignature) return;
 
         context.clearRect(0, 0, view.width, view.height);
-        context.font = `${CITY_LABEL_FONT_SIZE * view.pixelRatio}px ${this.fontFamily}`;
         context.textAlign = "center";
-        context.textBaseline = "bottom";
-        context.lineJoin = "round";
-        context.lineWidth = 3 * view.pixelRatio;
-        context.strokeStyle = this.labelOutlineColor;
         context.fillStyle = this.labelColor;
 
         const collisionCells = new Map<string, LabelBounds[]>();
-        const placedLabels: Array<{ city: RenderCity; point: ScreenPoint }> = [];
+        const placedCountryLabels: Array<{ country: RenderCountryLabel; point: ScreenPoint }> = [];
+        if (countryLabelsVisible) {
+            context.font = `${COUNTRY_LABEL_FONT_SIZE * view.pixelRatio}px ${this.fontFamily}`;
+            context.textBaseline = "middle";
+            for (const country of this.countryLabels) {
+                if (country.labelRank > maximumCountryRank) break;
+                const point = this.project(country, view);
+                if (!point) continue;
+
+                const textWidth = context.measureText(country.name).width;
+                const padding = COUNTRY_LABEL_COLLISION_PADDING * view.pixelRatio;
+                const labelHeight = (COUNTRY_LABEL_FONT_SIZE + 2) * view.pixelRatio;
+                const bounds: LabelBounds = {
+                    left: point.x - textWidth / 2 - padding,
+                    top: point.y - labelHeight / 2 - padding,
+                    right: point.x + textWidth / 2 + padding,
+                    bottom: point.y + labelHeight / 2 + padding
+                };
+                if (
+                    bounds.left < 0 ||
+                    bounds.top < 0 ||
+                    bounds.right > view.width ||
+                    bounds.bottom > view.height ||
+                    hasCollision(bounds, collisionCells, view.pixelRatio)
+                ) {
+                    continue;
+                }
+
+                addToCollisionCells(bounds, collisionCells, view.pixelRatio);
+                placedCountryLabels.push({ country, point });
+            }
+
+            context.save();
+            context.globalAlpha = 0.5;
+            for (const { country, point } of placedCountryLabels) {
+                context.fillText(country.name, point.x, point.y);
+            }
+            context.restore();
+        }
+
+        const placedCityLabels: Array<{ city: RenderCity; point: ScreenPoint }> = [];
+        context.font = `${CITY_LABEL_FONT_SIZE * view.pixelRatio}px ${this.fontFamily}`;
+        context.textBaseline = "bottom";
         const padding = view.pixelRatio * CITY_LABEL_COLLISION_PADDING;
         const offsetY = CITY_LABEL_OFFSET_Y * view.pixelRatio;
         const labelHeight = (CITY_LABEL_FONT_SIZE + 2) * view.pixelRatio;
-        const maximumScaleRank = maximumVisibleScaleRank(view.zoom);
-
         for (const city of this.cities) {
-            if (city.scaleRank > maximumScaleRank) break;
+            if (city.scaleRank > maximumCityRank) break;
             const point = this.project(city, view);
             if (!point) continue;
 
@@ -227,53 +219,40 @@ export class CityLayer {
             }
 
             addToCollisionCells(bounds, collisionCells, view.pixelRatio);
-            placedLabels.push({ city, point });
+            placedCityLabels.push({ city, point });
         }
 
-        for (const { city, point } of placedLabels) {
-            const labelY = point.y - offsetY;
-            context.strokeText(city.name, point.x, labelY);
+        context.save();
+        context.globalAlpha = CITY_LABEL_OPACITY;
+        for (const { city, point } of placedCityLabels) {
+            const labelY = point.y - CITY_LABEL_OFFSET_Y * view.pixelRatio;
             context.fillText(city.name, point.x, labelY);
         }
+        context.restore();
 
-        this.labelCanvasHasContent = placedLabels.length > 0;
+        this.labelCanvasHasContent = placedCountryLabels.length > 0 || placedCityLabels.length > 0;
         this.lastLabelViewSignature = signature;
     }
 
     destroy(): void {
-        this.gl.deleteVertexArray(this.vertexArray);
-        this.gl.deleteBuffer(this.positionBuffer);
-        if (this.program) this.gl.deleteProgram(this.program);
         this.labelContext.clearRect(0, 0, this.labelsCanvas.width, this.labelsCanvas.height);
     }
 
-    private bindAttribute(location: number, size: number, offset: number): void {
-        this.gl.enableVertexAttribArray(location);
-        this.gl.vertexAttribPointer(
-            location,
-            size,
-            this.gl.FLOAT,
-            false,
-            CITY_VERTEX_STRIDE_BYTES,
-            offset
-        );
-    }
-
-    private project(city: RenderCity, view: MapCameraView): ScreenPoint | null {
+    private project(location: RenderLocation, view: MapCameraView): ScreenPoint | null {
         if (view.mode === "globe") {
             const rotation = view.rotation;
             const viewX =
-                rotation[0]! * city.globeX +
-                rotation[3]! * city.globeY +
-                rotation[6]! * city.globeZ;
+                rotation[0]! * location.globeX +
+                rotation[3]! * location.globeY +
+                rotation[6]! * location.globeZ;
             const viewY =
-                rotation[1]! * city.globeX +
-                rotation[4]! * city.globeY +
-                rotation[7]! * city.globeZ;
+                rotation[1]! * location.globeX +
+                rotation[4]! * location.globeY +
+                rotation[7]! * location.globeZ;
             const viewZ =
-                rotation[2]! * city.globeX +
-                rotation[5]! * city.globeY +
-                rotation[8]! * city.globeZ;
+                rotation[2]! * location.globeX +
+                rotation[5]! * location.globeY +
+                rotation[8]! * location.globeZ;
             const projectedRadiusSquared = viewX ** 2 + viewY ** 2;
             const visibleSurfaceZ = Math.sqrt(Math.max(0, 1 - projectedRadiusSquared));
             if (viewZ < visibleSurfaceZ - 0.0001) return null;
@@ -293,7 +272,7 @@ export class CityLayer {
         let closest: ScreenPoint | null = null;
         let closestDistanceSquared = Number.POSITIVE_INFINITY;
         for (const wrapOffset of view.wrapOffsets) {
-            const relativeLongitude = city.longitude + wrapOffset - view.centerLongitude;
+            const relativeLongitude = location.longitude + wrapOffset - view.centerLongitude;
             if (Math.abs(relativeLongitude) > Math.PI + 0.000001) continue;
 
             const candidate = {
@@ -303,7 +282,8 @@ export class CityLayer {
                     view.centerOffsetX,
                 y:
                     view.height / 2 -
-                    ((city.mercatorY - view.centerMercatorY) * view.mapScaleY * view.height) / 2 -
+                    ((location.mercatorY - view.centerMercatorY) * view.mapScaleY * view.height) /
+                        2 -
                     view.centerOffsetY
             };
             const centerDistanceSquared =
@@ -327,6 +307,20 @@ export class CityLayer {
     }
 }
 
+function createRenderLocation(name: string, latitude: number, longitude: number): RenderLocation {
+    const latitudeRadians = (latitude * Math.PI) / 180;
+    const longitudeRadians = (longitude * Math.PI) / 180;
+    const cosLatitude = Math.cos(latitudeRadians);
+    return {
+        name,
+        globeX: cosLatitude * Math.sin(longitudeRadians),
+        globeY: Math.sin(latitudeRadians),
+        globeZ: cosLatitude * Math.cos(longitudeRadians),
+        longitude: longitudeRadians,
+        mercatorY: mercatorY(latitude)
+    };
+}
+
 function labelViewSignature(view: MapCameraView): string {
     return [
         view.mode,
@@ -347,12 +341,19 @@ function labelViewSignature(view: MapCameraView): string {
     ].join("|");
 }
 
-function maximumVisibleScaleRank(zoom: number): number {
-    if (zoom < 2.0) return -1;
-    if (zoom < 3.0) return 0;
-    if (zoom < 5.0) return 1;
-    if (zoom < 7.0) return 3;
-    if (zoom < 8) return 6;
+function maximumVisibleCityRank(zoom: number): number {
+    if (zoom < CITY_LABEL_ZOOM.first) return -1;
+    if (zoom < CITY_LABEL_ZOOM.second) return 0;
+    if (zoom < CITY_LABEL_ZOOM.detailed) return 1;
+    if (zoom < CITY_LABEL_ZOOM.all) return 3;
+    return MAX_CITY_SCALE_RANK;
+}
+
+function maximumVisibleCountryRank(zoom: number): number {
+    if (zoom < COUNTRY_LABEL_ZOOM.first) return -1;
+    if (zoom < COUNTRY_LABEL_ZOOM.second) return 3;
+    if (zoom < COUNTRY_LABEL_ZOOM.detailed) return 4;
+    if (zoom < COUNTRY_LABEL_ZOOM.all) return 5;
     return Number.POSITIVE_INFINITY;
 }
 

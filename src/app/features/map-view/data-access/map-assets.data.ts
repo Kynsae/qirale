@@ -2,6 +2,7 @@ import { Service } from "@angular/core";
 import type { MapAssets } from "../engine/assets/map-assets.model";
 import type { LandMeshes } from "../engine/geometry/map-geometry.model";
 import { parseCitiesCsv } from "./parse-cities-csv";
+import { parseCountriesCsv } from "./parse-countries-csv";
 import { publicAssetUrl } from "../../../shared/utils/public-asset-url";
 
 type MapWorkerResponse =
@@ -10,10 +11,11 @@ type MapWorkerResponse =
 @Service()
 export class MapAssetsData {
     async load(): Promise<MapAssets> {
-        const dataUrl = publicAssetUrl("map-view/data/ne_50m_admin_0_countries.shp");
+        const shapefileUrl = publicAssetUrl("map-view/data/ne_50m_admin_0_countries.shp");
         const [
             landMeshes,
             cities,
+            countryLabels,
             landVertex,
             landFragment,
             borderVertex,
@@ -25,12 +27,11 @@ export class MapAssetsData {
             satelliteVertex,
             satelliteFragment,
             orbitVertex,
-            orbitFragment,
-            cityVertex,
-            cityFragment
+            orbitFragment
         ] = await Promise.all([
-            this.buildLandMeshesInWorker(dataUrl),
+            this.buildLandMeshesInWorker(shapefileUrl),
             loadCities(),
+            loadCountryLabels(),
             loadShaderSource("mercator-land.vert.glsl"),
             loadShaderSource("mercator-land.frag.glsl"),
             loadShaderSource("mercator-borders.vert.glsl"),
@@ -42,14 +43,13 @@ export class MapAssetsData {
             loadShaderSource("satellite-points.vert.glsl"),
             loadShaderSource("satellite-points.frag.glsl"),
             loadShaderSource("satellite-orbit.vert.glsl"),
-            loadShaderSource("satellite-orbit.frag.glsl"),
-            loadShaderSource("city-points.vert.glsl"),
-            loadShaderSource("city-points.frag.glsl")
+            loadShaderSource("satellite-orbit.frag.glsl")
         ]);
 
         return {
             landMeshes,
             cities,
+            countryLabels,
             shaders: {
                 landVertex,
                 landFragment,
@@ -62,14 +62,12 @@ export class MapAssetsData {
                 satelliteVertex,
                 satelliteFragment,
                 orbitVertex,
-                orbitFragment,
-                cityVertex,
-                cityFragment
+                orbitFragment
             }
         };
     }
 
-    private buildLandMeshesInWorker(dataUrl: string): Promise<LandMeshes> {
+    private buildLandMeshesInWorker(shapefileUrl: string): Promise<LandMeshes> {
         if (typeof Worker === "undefined") {
             return Promise.reject(new Error("Web Workers are unavailable in this browser."));
         }
@@ -106,20 +104,28 @@ export class MapAssetsData {
                 reject(new Error("Could not read the map geometry worker response."));
             };
 
-            worker.postMessage(dataUrl);
+            worker.postMessage(shapefileUrl);
         });
     }
 }
 
 async function loadCities(): Promise<ReturnType<typeof parseCitiesCsv>> {
-    const url = publicAssetUrl("map-view/data/cities.csv");
+    return parseCitiesCsv(await loadMapCsv("cities.csv", "cities"));
+}
+
+async function loadCountryLabels(): Promise<ReturnType<typeof parseCountriesCsv>> {
+    return parseCountriesCsv(await loadMapCsv("countries.csv", "countries"));
+}
+
+async function loadMapCsv(fileName: string, datasetName: string): Promise<string> {
+    const url = publicAssetUrl(`map-view/data/${fileName}`);
     const response = await fetch(url, { cache: "no-cache" });
     if (!response.ok) {
         throw new Error(
-            `Could not load the populated places dataset from ${response.url || url} (HTTP ${response.status}).`
+            `Could not load the ${datasetName} dataset from ${response.url || url} (HTTP ${response.status}).`
         );
     }
-    return parseCitiesCsv(await response.text());
+    return response.text();
 }
 
 async function loadShaderSource(fileName: string): Promise<string> {

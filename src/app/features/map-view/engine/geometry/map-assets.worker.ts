@@ -13,15 +13,18 @@ interface MapWorkerScope {
 /** WORKER SCOPE */
 const workerScope = self as unknown as MapWorkerScope;
 
-workerScope.onmessage = async ({ data: dataUrl }): Promise<void> => {
+workerScope.onmessage = async ({ data: shapefileUrl }): Promise<void> => {
     try {
-        const response = await fetch(dataUrl);
-        if (!response.ok) {
-            throw new Error(`Could not load the local map data (HTTP ${response.status}).`);
+        const shapefileResponse = await fetch(shapefileUrl);
+        if (!shapefileResponse.ok) {
+            throw new Error(
+                `Could not load the local map data (HTTP ${shapefileResponse.status}).`
+            );
         }
 
-        const polygons = parsePolygonShapefile(await response.arrayBuffer());
+        const polygons = parsePolygonShapefile(await shapefileResponse.arrayBuffer());
         const landMeshes = buildLandMeshes(polygons);
+
         workerScope.postMessage({ kind: "success", landMeshes }, [
             landMeshes.globeSurface.buffer as ArrayBuffer,
             landMeshes.mercatorSurface.buffer as ArrayBuffer,

@@ -95,11 +95,9 @@ export class MapControls {
                     label: "LABELS",
                     icon: "text",
                     type: "toggle",
-                    active: this.mapViewCommands.cityLabelsEnabled,
+                    active: this.mapViewCommands.labelsEnabled,
                     toggle: () =>
-                        this.mapViewCommands.setCityLabelsEnabled(
-                            !this.mapViewCommands.cityLabelsEnabled()
-                        )
+                        this.mapViewCommands.setLabelsEnabled(!this.mapViewCommands.labelsEnabled())
                 }
             ]
         }
