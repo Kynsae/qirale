@@ -1,0 +1,234 @@
+import type { MapCameraView } from "./map-camera";
+import { createShaderProgram } from "./shader-program";
+import { WebGLBindings } from "./webgl-bindings";
+
+const COVERAGE_COLOR: [number, number, number, number] = [0.25, 0.72, 1, 0.2];
+const COVERAGE_STROKE_OPACITY = 0.3;
+const COVERAGE_STROKE_WIDTH_CSS_PIXELS = 1.5;
+
+const COVERAGE_VERTEX_SHADER = `#version 300 es
+precision highp float;
+
+in vec2 a_position;
+
+void main() {
+  gl_Position = vec4(a_position, 0.0, 1.0);
+}`;
+
+const COVERAGE_GLOBE_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+
+uniform mat3 u_rotation;
+uniform vec2 u_globeScale;
+uniform vec2 u_centerOffset;
+uniform vec2 u_viewportSize;
+uniform vec3 u_centerDirection;
+uniform float u_coverageCosine;
+uniform vec4 u_color;
+uniform float u_strokeOpacity;
+uniform float u_strokeWidthPixels;
+out vec4 outColor;
+
+void main() {
+  vec2 clipPosition = (gl_FragCoord.xy / u_viewportSize) * 2.0 - 1.0;
+  vec2 viewPosition = (clipPosition - u_centerOffset) / u_globeScale;
+  float radiusSquared = dot(viewPosition, viewPosition);
+  if (radiusSquared > 1.0) discard;
+
+  vec3 viewSurfacePosition = vec3(viewPosition, sqrt(max(0.0, 1.0 - radiusSquared)));
+  vec3 worldSurfacePosition = transpose(u_rotation) * viewSurfacePosition;
+  float cosineDistance = dot(worldSurfacePosition, u_centerDirection);
+  float edgeWidth = max(fwidth(cosineDistance), 0.000001);
+  float fillCoverage = smoothstep(
+    u_coverageCosine - edgeWidth,
+    u_coverageCosine + edgeWidth,
+    cosineDistance
+  );
+  float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
+  float strokeCoverage = 1.0 - smoothstep(
+    strokeHalfWidth,
+    strokeHalfWidth + edgeWidth,
+    abs(cosineDistance - u_coverageCosine)
+  );
+  float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage);
+  if (opacity <= 0.0) discard;
+  outColor = vec4(u_color.rgb, opacity);
+}`;
+
+const COVERAGE_MERCATOR_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+
+uniform vec2 u_mapScale;
+uniform vec2 u_centerOffset;
+uniform vec2 u_center;
+uniform float u_centerMercatorY;
+uniform float u_wrapOffset;
+uniform vec2 u_viewportSize;
+uniform vec3 u_centerDirection;
+uniform float u_coverageCosine;
+uniform vec4 u_color;
+uniform float u_strokeOpacity;
+uniform float u_strokeWidthPixels;
+out vec4 outColor;
+
+const float PI = 3.1415926535897932384626433832795;
+
+void main() {
+  vec2 clipPosition = (gl_FragCoord.xy / u_viewportSize) * 2.0 - 1.0;
+  float relativeLongitude = (clipPosition.x - u_centerOffset.x) / u_mapScale.x;
+  if (abs(relativeLongitude) > PI + 0.000001) discard;
+
+  float mercatorY =
+    (clipPosition.y - u_centerOffset.y) / u_mapScale.y + u_centerMercatorY;
+  if (abs(mercatorY) > PI + 0.000001) discard;
+  float latitude = 2.0 * atan(exp(mercatorY)) - PI / 2.0;
+  float longitude = relativeLongitude + u_center.x - u_wrapOffset;
+  vec3 surfacePosition = vec3(
+    cos(latitude) * sin(longitude),
+    sin(latitude),
+    cos(latitude) * cos(longitude)
+  );
+  float cosineDistance = dot(surfacePosition, u_centerDirection);
+  float edgeWidth = max(fwidth(cosineDistance), 0.000001);
+  float fillCoverage = smoothstep(
+    u_coverageCosine - edgeWidth,
+    u_coverageCosine + edgeWidth,
+    cosineDistance
+  );
+  float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
+  float strokeCoverage = 1.0 - smoothstep(
+    strokeHalfWidth,
+    strokeHalfWidth + edgeWidth,
+    abs(cosineDistance - u_coverageCosine)
+  );
+  float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage);
+  if (opacity <= 0.0) discard;
+  outColor = vec4(u_color.rgb, opacity);
+}`;
+
+export interface SatelliteCoveragePosition {
+    globePosition: { x: number; y: number; z: number };
+    longitudeRadians: number;
+    latitudeRadians: number;
+}
+
+/** Draws only Earth surface pixels inside the active satellite's line-of-sight footprint. */
+export class SatelliteCoverageLayer {
+    private readonly globeProgram: WebGLProgram;
+    private readonly mercatorProgram: WebGLProgram;
+
+    constructor(
+        private readonly gl: WebGL2RenderingContext,
+        private readonly bindings: WebGLBindings,
+        private readonly screenQuadBuffer: WebGLBuffer
+    ) {
+        this.globeProgram = createShaderProgram(
+            gl,
+            COVERAGE_VERTEX_SHADER,
+            COVERAGE_GLOBE_FRAGMENT_SHADER
+        );
+        this.mercatorProgram = createShaderProgram(
+            gl,
+            COVERAGE_VERTEX_SHADER,
+            COVERAGE_MERCATOR_FRAGMENT_SHADER
+        );
+    }
+
+    draw(view: MapCameraView, position: SatelliteCoveragePosition | null): void {
+        if (!position) return;
+
+        const radius = Math.hypot(
+            position.globePosition.x,
+            position.globePosition.y,
+            position.globePosition.z
+        );
+        if (!Number.isFinite(radius) || radius <= 1.000001) return;
+
+        const coverageCosine = 1 / radius;
+        this.gl.enable(this.gl.BLEND);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        if (view.mode === "globe") this.drawGlobe(view, position, coverageCosine, radius);
+        else this.drawMercator(view, position, coverageCosine);
+        this.gl.disable(this.gl.BLEND);
+    }
+
+    destroy(): void {
+        this.gl.deleteProgram(this.globeProgram);
+        this.gl.deleteProgram(this.mercatorProgram);
+    }
+
+    private drawGlobe(
+        view: MapCameraView,
+        position: SatelliteCoveragePosition,
+        coverageCosine: number,
+        radius: number
+    ): void {
+        const program = this.globeProgram;
+        this.gl.useProgram(program);
+        this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
+        this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
+        this.bindings.setUniform2f(program, "u_viewportSize", view.width, view.height);
+        this.bindings.setUniform3f(
+            program,
+            "u_centerDirection",
+            position.globePosition.x / radius,
+            position.globePosition.y / radius,
+            position.globePosition.z / radius
+        );
+        this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
+        this.bindings.setUniform4f(program, "u_color", COVERAGE_COLOR);
+        this.bindings.setUniform1f(program, "u_strokeOpacity", COVERAGE_STROKE_OPACITY);
+        this.bindings.setUniform1f(
+            program,
+            "u_strokeWidthPixels",
+            COVERAGE_STROKE_WIDTH_CSS_PIXELS * view.pixelRatio
+        );
+        this.bindings.bindMesh(program, this.screenQuadBuffer, "a_position", 2);
+        this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
+    }
+
+    private drawMercator(
+        view: MapCameraView,
+        position: SatelliteCoveragePosition,
+        coverageCosine: number
+    ): void {
+        const program = this.mercatorProgram;
+        this.gl.useProgram(program);
+        this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
+        this.bindings.setUniform2f(program, "u_center", view.centerLongitude, 0);
+        this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
+        this.bindings.setUniform2f(program, "u_viewportSize", view.width, view.height);
+        this.bindings.setUniform3f(
+            program,
+            "u_centerDirection",
+            Math.cos(position.latitudeRadians) * Math.sin(position.longitudeRadians),
+            Math.sin(position.latitudeRadians),
+            Math.cos(position.latitudeRadians) * Math.cos(position.longitudeRadians)
+        );
+        this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
+        this.bindings.setUniform4f(program, "u_color", COVERAGE_COLOR);
+        this.bindings.setUniform1f(program, "u_strokeOpacity", COVERAGE_STROKE_OPACITY);
+        this.bindings.setUniform1f(
+            program,
+            "u_strokeWidthPixels",
+            COVERAGE_STROKE_WIDTH_CSS_PIXELS * view.pixelRatio
+        );
+        this.bindings.bindMesh(program, this.screenQuadBuffer, "a_position", 2);
+        for (const offset of view.wrapOffsets) {
+            this.bindings.setUniform1f(program, "u_wrapOffset", offset);
+            this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
+        }
+    }
+}

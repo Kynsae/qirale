@@ -23,6 +23,12 @@ export class MapViewCommandStore {
     private readonly labelsEnabledState = signal(true);
     readonly labelsEnabled = this.labelsEnabledState.asReadonly();
 
+    private readonly gridEnabledState = signal(false);
+    readonly gridEnabled = this.gridEnabledState.asReadonly();
+
+    private readonly coverageEnabledState = signal(false);
+    readonly coverageEnabled = this.coverageEnabledState.asReadonly();
+
     private readonly centerRequestState = signal<LocationCenterRequest | null>(null);
     readonly centerRequest = this.centerRequestState.asReadonly();
 
@@ -42,6 +48,14 @@ export class MapViewCommandStore {
 
     setLabelsEnabled(enabled: boolean): void {
         this.labelsEnabledState.set(enabled);
+    }
+
+    setGridEnabled(enabled: boolean): void {
+        this.gridEnabledState.set(enabled);
+    }
+
+    setCoverageEnabled(enabled: boolean): void {
+        this.coverageEnabledState.set(enabled);
     }
 
     requestCenterOnLocation(coordinates: GPSCoordinates): void {

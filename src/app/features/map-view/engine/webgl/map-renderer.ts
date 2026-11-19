@@ -16,7 +16,9 @@ import { MapInputController } from "../input/map-input-controller";
 import { createShaderProgram } from "./shader-program";
 import { clamp, MapCamera, type GlobePoint, type MapCameraView } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
+import { MapGridLayer } from "./map-grid-layer";
 import { SatelliteLayer } from "./satellite-layer";
+import { SatelliteCoverageLayer } from "./satellite-coverage-layer";
 import { SelectedSatelliteLabelLayer } from "./selected-satellite-label-layer";
 import { MapLabelLayer } from "./map-label-layer";
 import { UserLocationLayer } from "./user-location-layer";
@@ -57,7 +59,9 @@ export class MapRenderer {
     private readonly bindings: WebGLBindings;
     private readonly camera: MapCamera;
     private readonly surfaceLayer: MapSurfaceLayer;
+    private readonly gridLayer: MapGridLayer;
     private readonly satelliteLayer: SatelliteLayer;
+    private readonly satelliteCoverageLayer: SatelliteCoverageLayer;
     private readonly selectedSatelliteLabelLayer: SelectedSatelliteLabelLayer;
     private readonly labelLayer: MapLabelLayer;
     private readonly userLocationLayer: UserLocationLayer;
@@ -65,6 +69,10 @@ export class MapRenderer {
     private readonly screenQuadBuffer: WebGLBuffer;
     private readonly sceneFramebuffer: WebGLFramebuffer;
     private readonly sceneTexture: WebGLTexture;
+    private multisampleSceneFramebuffer: WebGLFramebuffer | null = null;
+    private multisampleColorBuffer: WebGLRenderbuffer | null = null;
+    private multisampleSampleCounts: number[] = [];
+    private sceneSampleCount = 0;
     private readonly resizeObserver?: ResizeObserver;
     private readonly inputController: MapInputController;
 
@@ -84,6 +92,8 @@ export class MapRenderer {
     private centeredSatelliteCatalogIndex: number | null = null;
     private followedSatelliteCatalogIndex: number | null = null;
     private followTargetInitialized = false;
+    private gridEnabled = false;
+    private coverageEnabled = false;
     /** CONTEXT EVENT HANDLERS */
     private readonly onContextLost = (event: Event): void => {
         event.preventDefault();
@@ -120,6 +130,7 @@ export class MapRenderer {
         const sceneResources = this.createSceneFramebuffer();
         this.sceneFramebuffer = sceneResources.framebuffer;
         this.sceneTexture = sceneResources.texture;
+        this.createMultisampleSceneFramebuffer();
 
         this.camera = new MapCamera(canvas, () => this.invalidate());
         this.surfaceLayer = new MapSurfaceLayer(
@@ -128,6 +139,7 @@ export class MapRenderer {
             this.bindings,
             this.screenQuadBuffer
         );
+        this.gridLayer = new MapGridLayer(this.gl, this.bindings);
         this.satelliteLayer = new SatelliteLayer(
             this.gl,
             canvas,
@@ -135,12 +147,13 @@ export class MapRenderer {
             () => this.invalidateMarkers(),
             onSatelliteClick
         );
-        this.selectedSatelliteLabelLayer = new SelectedSatelliteLabelLayer(context, canvas);
-        this.labelLayer = new MapLabelLayer(
-            mapLabelsCanvas,
-            canvas,
-            () => this.scheduleFrame()
+        this.satelliteCoverageLayer = new SatelliteCoverageLayer(
+            this.gl,
+            this.bindings,
+            this.screenQuadBuffer
         );
+        this.selectedSatelliteLabelLayer = new SelectedSatelliteLabelLayer(context, canvas);
+        this.labelLayer = new MapLabelLayer(mapLabelsCanvas, canvas, () => this.scheduleFrame());
         this.userLocationLayer = new UserLocationLayer(this.gl, this.bindings);
         this.inputController = new MapInputController(
             canvas,
@@ -219,6 +232,18 @@ export class MapRenderer {
         this.labelLayer.setLabelsEnabled(enabled);
     }
 
+    setGridEnabled(enabled: boolean): void {
+        if (this.isDestroyed || this.gridEnabled === enabled) return;
+        this.gridEnabled = enabled;
+        this.invalidate();
+    }
+
+    setCoverageEnabled(enabled: boolean): void {
+        if (this.isDestroyed || this.coverageEnabled === enabled) return;
+        this.coverageEnabled = enabled;
+        this.invalidateMarkers();
+    }
+
     setUserLocation(location: GPSCoordinates | null): void {
         if (this.isDestroyed) return;
         this.userLocationLayer.setLocation(location);
@@ -286,7 +311,9 @@ export class MapRenderer {
         if (!this.resizeObserver) window.removeEventListener("resize", this.resize);
         this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
         this.surfaceLayer.destroy();
+        this.gridLayer.destroy();
         this.satelliteLayer.destroy();
+        this.satelliteCoverageLayer.destroy();
         this.selectedSatelliteLabelLayer.destroy();
         this.labelLayer.destroy();
         this.userLocationLayer.destroy();
@@ -295,6 +322,7 @@ export class MapRenderer {
         this.gl.deleteProgram(this.sceneBlitProgram);
         this.gl.deleteFramebuffer(this.sceneFramebuffer);
         this.gl.deleteTexture(this.sceneTexture);
+        this.destroyMultisampleSceneFramebuffer();
     }
 
     /** EVENT HANDLERS */
@@ -365,6 +393,42 @@ export class MapRenderer {
         return { framebuffer, texture };
     }
 
+    private createMultisampleSceneFramebuffer(): void {
+        const supportedSamples = this.gl.getInternalformatParameter(
+            this.gl.RENDERBUFFER,
+            this.gl.RGBA8,
+            this.gl.SAMPLES
+        ) as Int32Array;
+        this.multisampleSampleCounts = Array.from(supportedSamples ?? [])
+            .filter((sampleCount) => sampleCount >= 2 && sampleCount <= 4)
+            .sort((first, second) => second - first);
+        if (this.multisampleSampleCounts.length === 0) return;
+
+        const framebuffer = this.gl.createFramebuffer();
+        const colorBuffer = this.gl.createRenderbuffer();
+        if (!framebuffer || !colorBuffer) {
+            if (framebuffer) this.gl.deleteFramebuffer(framebuffer);
+            if (colorBuffer) this.gl.deleteRenderbuffer(colorBuffer);
+            this.multisampleSampleCounts = [];
+            return;
+        }
+
+        this.multisampleSceneFramebuffer = framebuffer;
+        this.multisampleColorBuffer = colorBuffer;
+    }
+
+    private destroyMultisampleSceneFramebuffer(): void {
+        if (this.multisampleSceneFramebuffer) {
+            this.gl.deleteFramebuffer(this.multisampleSceneFramebuffer);
+            this.multisampleSceneFramebuffer = null;
+        }
+        if (this.multisampleColorBuffer) {
+            this.gl.deleteRenderbuffer(this.multisampleColorBuffer);
+            this.multisampleColorBuffer = null;
+        }
+        this.sceneSampleCount = 0;
+    }
+
     private resizeSceneFramebuffer(width: number, height: number): void {
         if (this.sceneWidth === width && this.sceneHeight === height) return;
         this.gl.bindTexture(this.gl.TEXTURE_2D, this.sceneTexture);
@@ -388,14 +452,72 @@ export class MapRenderer {
             0
         );
         const status = this.gl.checkFramebufferStatus(this.gl.FRAMEBUFFER);
-        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
-        this.gl.bindTexture(this.gl.TEXTURE_2D, null);
         if (status !== this.gl.FRAMEBUFFER_COMPLETE) {
+            this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+            this.gl.bindTexture(this.gl.TEXTURE_2D, null);
             throw new Error(`Could not resize the WebGL2 map scene cache (status ${status}).`);
         }
+        this.resizeMultisampleSceneFramebuffer(width, height);
+        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, null);
+        this.gl.bindTexture(this.gl.TEXTURE_2D, null);
         this.sceneWidth = width;
         this.sceneHeight = height;
         this.baseSceneDirty = true;
+    }
+
+    private resizeMultisampleSceneFramebuffer(width: number, height: number): void {
+        const framebuffer = this.multisampleSceneFramebuffer;
+        const colorBuffer = this.multisampleColorBuffer;
+        if (!framebuffer || !colorBuffer) return;
+
+        for (const sampleCount of this.multisampleSampleCounts) {
+            this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, colorBuffer);
+            this.gl.renderbufferStorageMultisample(
+                this.gl.RENDERBUFFER,
+                sampleCount,
+                this.gl.RGBA8,
+                width,
+                height
+            );
+
+            const allocatedWidth = this.gl.getRenderbufferParameter(
+                this.gl.RENDERBUFFER,
+                this.gl.RENDERBUFFER_WIDTH
+            ) as number;
+            const allocatedHeight = this.gl.getRenderbufferParameter(
+                this.gl.RENDERBUFFER,
+                this.gl.RENDERBUFFER_HEIGHT
+            ) as number;
+            const allocatedSampleCount = this.gl.getRenderbufferParameter(
+                this.gl.RENDERBUFFER,
+                this.gl.RENDERBUFFER_SAMPLES
+            ) as number;
+            if (
+                allocatedWidth !== width ||
+                allocatedHeight !== height ||
+                allocatedSampleCount !== sampleCount
+            ) {
+                continue;
+            }
+
+            this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, framebuffer);
+            this.gl.framebufferRenderbuffer(
+                this.gl.FRAMEBUFFER,
+                this.gl.COLOR_ATTACHMENT0,
+                this.gl.RENDERBUFFER,
+                colorBuffer
+            );
+            if (
+                this.gl.checkFramebufferStatus(this.gl.FRAMEBUFFER) === this.gl.FRAMEBUFFER_COMPLETE
+            ) {
+                this.sceneSampleCount = sampleCount;
+                return;
+            }
+        }
+
+        this.destroyMultisampleSceneFramebuffer();
+        this.multisampleSampleCounts = [];
     }
 
     private invalidate(): void {
@@ -560,16 +682,43 @@ export class MapRenderer {
         this.satelliteLayer.prepareFrame(view, time);
 
         if (this.baseSceneDirty) {
-            this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.sceneFramebuffer);
+            const surfaceFramebuffer =
+                this.multisampleSceneFramebuffer && this.sceneSampleCount > 0
+                    ? this.multisampleSceneFramebuffer
+                    : this.sceneFramebuffer;
+            this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, surfaceFramebuffer);
             this.gl.viewport(0, 0, view.width, view.height);
             this.gl.clearColor(...BACKGROUND_COLOR);
             this.gl.clear(this.gl.COLOR_BUFFER_BIT);
-            this.surfaceLayer.draw(view, this.dayNightAmount, this.sunDirection);
+            this.surfaceLayer.drawMapSurface(view, this.dayNightAmount, this.sunDirection);
+            if (this.gridEnabled) this.gridLayer.draw(view);
+            this.surfaceLayer.drawAtmosphere(view, this.dayNightAmount, this.sunDirection);
+
+            if (this.sceneSampleCount > 0 && this.multisampleSceneFramebuffer) {
+                this.gl.bindFramebuffer(this.gl.READ_FRAMEBUFFER, this.multisampleSceneFramebuffer);
+                this.gl.bindFramebuffer(this.gl.DRAW_FRAMEBUFFER, this.sceneFramebuffer);
+                this.gl.blitFramebuffer(
+                    0,
+                    0,
+                    view.width,
+                    view.height,
+                    0,
+                    0,
+                    view.width,
+                    view.height,
+                    this.gl.COLOR_BUFFER_BIT,
+                    this.gl.NEAREST
+                );
+            }
+
             this.baseSceneDirty = false;
         }
 
         this.drawCachedBaseScene();
         this.gl.viewport(0, 0, view.width, view.height);
+        if (this.coverageEnabled) {
+            this.satelliteCoverageLayer.draw(view, this.satelliteLayer.getActiveCoveragePosition());
+        }
         this.labelLayer.drawLabels(view);
         this.userLocationLayer.draw(view);
         this.satelliteLayer.drawMarkers(view);

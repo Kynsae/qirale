@@ -62,8 +62,11 @@ export class MapControls {
                     label: "COVERAGE",
                     icon: "cone",
                     type: "toggle",
-                    active: this.testOrbitVisibility,
-                    toggle: () => this.testOrbitVisibility.update((active) => !active)
+                    active: this.mapViewCommands.coverageEnabled,
+                    toggle: () =>
+                        this.mapViewCommands.setCoverageEnabled(
+                            !this.mapViewCommands.coverageEnabled()
+                        )
                 }
             ]
         },
@@ -76,8 +79,9 @@ export class MapControls {
                     label: "GRID",
                     icon: "grid",
                     type: "toggle",
-                    active: this.testOrbitVisibility,
-                    toggle: () => this.testOrbitVisibility.update((active) => !active)
+                    active: this.mapViewCommands.gridEnabled,
+                    toggle: () =>
+                        this.mapViewCommands.setGridEnabled(!this.mapViewCommands.gridEnabled())
                 },
                 {
                     id: "sunlight",

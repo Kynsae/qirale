@@ -18,8 +18,10 @@ import {
     interpolateSatellitePositionComponent
 } from "../orbit/satellite-position-interpolation";
 import { findSatellitePositionIndex } from "../orbit/satellite-position-index";
+import { latitudeFromMercatorY } from "../geometry/projection";
 import type { MapShaderSources } from "../assets/map-assets.model";
 import { clamp, type MapCameraView } from "./map-camera";
+import type { SatelliteCoveragePosition } from "./satellite-coverage-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
 
@@ -515,6 +517,35 @@ export class SatelliteLayer {
         }
 
         return screenPosition;
+    }
+
+    getActiveCoveragePosition(): SatelliteCoveragePosition | null {
+        if (this.activeSatelliteCatalogIndex === null) return null;
+        const satelliteIndex = findSatellitePositionIndex(
+            this.satelliteCatalogIndices,
+            this.activeSatelliteCatalogIndex
+        );
+        if (satelliteIndex < 0 || this.satelliteValidPositionMask[satelliteIndex] === 0)
+            return null;
+
+        const offset = satelliteIndex * SATELLITE_RENDER_STRIDE;
+        const progress = clamp(
+            (getMonotonicTimestamp() - this.satelliteSampleClockTime) /
+                Math.max(this.satelliteSampleDurationMs, 1),
+            0,
+            1
+        );
+        const position = interpolateSatellitePosition(this.satellitePositions, offset, progress);
+
+        return {
+            globePosition: {
+                x: position.globeX,
+                y: position.globeY,
+                z: position.globeZ
+            },
+            longitudeRadians: position.longitude,
+            latitudeRadians: (latitudeFromMercatorY(position.mercatorY) * Math.PI) / 180
+        };
     }
 
     clearPointerPosition(): void {

@@ -79,19 +79,13 @@ export class MapSurfaceLayer {
         };
     }
 
-    draw(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
+    drawMapSurface(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
         const meshes = this.meshes;
         if (!meshes) return;
 
         if (view.mode === "globe") {
-            const viewSunDirection = rotateGlobePoint(
-                { x: sunDirection[0], y: sunDirection[1], z: sunDirection[2] },
-                view.centerLongitude,
-                view.centerLatitude
-            );
             this.drawGlobeLand(view, dayNightAmount, sunDirection, meshes);
             this.drawGlobeBorders(view, dayNightAmount, sunDirection, meshes);
-            this.drawAtmosphere(view, dayNightAmount, viewSunDirection);
             return;
         }
 
@@ -114,6 +108,16 @@ export class MapSurfaceLayer {
             this.bindings.setUniform1f(program, "u_wrapOffset", offset);
             this.drawLines(program, meshes.countryBorderLines, "a_mapPosition");
         }
+    }
+
+    drawAtmosphere(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
+        if (view.mode !== "globe") return;
+        const viewSunDirection = rotateGlobePoint(
+            { x: sunDirection[0], y: sunDirection[1], z: sunDirection[2] },
+            view.centerLongitude,
+            view.centerLatitude
+        );
+        this.drawAtmosphereLayer(view, dayNightAmount, viewSunDirection);
     }
 
     destroy(): void {
@@ -227,7 +231,7 @@ export class MapSurfaceLayer {
         this.drawLines(program, meshes.countryBorderGeoLines, "a_spherePosition");
     }
 
-    private drawAtmosphere(
+    private drawAtmosphereLayer(
         view: MapCameraView,
         dayNightAmount: number,
         viewSunDirection: GlobePoint

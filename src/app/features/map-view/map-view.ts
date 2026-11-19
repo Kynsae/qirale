@@ -118,6 +118,18 @@ export class MapView implements AfterViewInit, OnDestroy {
 
             this.renderer.setLabelsEnabled(enabled);
         });
+        effect(() => {
+            const enabled = this.mapViewCommands.gridEnabled();
+            if (!this.rendererReady() || !this.renderer) return;
+
+            this.renderer.setGridEnabled(enabled);
+        });
+        effect(() => {
+            const enabled = this.mapViewCommands.coverageEnabled();
+            if (!this.rendererReady() || !this.renderer) return;
+
+            this.renderer.setCoverageEnabled(enabled);
+        });
     }
 
     ngAfterViewInit(): void {
@@ -145,6 +157,8 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setLabelsEnabled(this.mapViewCommands.labelsEnabled());
+            this.renderer.setGridEnabled(this.mapViewCommands.gridEnabled());
+            this.renderer.setCoverageEnabled(this.mapViewCommands.coverageEnabled());
             this.renderer.setActiveSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()
             );
