@@ -3,10 +3,10 @@ import type { FillDrawCommand } from "../geometry/map-geometry.model";
 import { rotateGlobePoint, type GlobePoint, type MapCameraView } from "./map-camera";
 import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
+import { MAP_BORDER_COLOR } from "./map-colors";
 
 /** CONSTANTS */
 const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
-const BORDER_COLOR: [number, number, number, number] = [0.3, 0.3, 0.3, 1];
 
 interface MeshBuffer {
     buffer: WebGLBuffer | null;
@@ -108,7 +108,7 @@ export class MapSurfaceLayer {
             view.centerOffsetClipY
         );
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
-        this.bindings.setUniform4f(program, "u_color", BORDER_COLOR);
+        this.bindings.setUniform4f(program, "u_color", MAP_BORDER_COLOR);
         this.gl.lineWidth(1);
         for (const offset of view.wrapOffsets) {
             this.bindings.setUniform1f(program, "u_wrapOffset", offset);
@@ -222,7 +222,7 @@ export class MapSurfaceLayer {
             sunDirection[1],
             sunDirection[2]
         );
-        this.bindings.setUniform4f(program, "u_color", BORDER_COLOR);
+        this.bindings.setUniform4f(program, "u_color", MAP_BORDER_COLOR);
         this.gl.lineWidth(1);
         this.drawLines(program, meshes.countryBorderGeoLines, "a_spherePosition");
     }

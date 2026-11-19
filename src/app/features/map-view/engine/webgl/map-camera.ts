@@ -19,6 +19,7 @@ const PAN_SENSITIVITY = 0.65;
 
 export interface MapCameraView {
     mode: MapViewMode;
+    zoom: number;
     width: number;
     height: number;
     pixelRatio: number;
@@ -298,6 +299,7 @@ export class MapCamera {
         const centerLatitude = (this.centerLatitudeDegrees * Math.PI) / 180;
         return {
             mode: this.modeValue,
+            zoom: this.zoom,
             width: this.width,
             height: this.height,
             pixelRatio: this.pixelRatio,

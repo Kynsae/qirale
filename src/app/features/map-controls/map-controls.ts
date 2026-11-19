@@ -95,8 +95,11 @@ export class MapControls {
                     label: "LABELS",
                     icon: "text",
                     type: "toggle",
-                    active: this.testOrbitVisibility,
-                    toggle: () => this.testOrbitVisibility.update((active) => !active)
+                    active: this.mapViewCommands.cityLabelsEnabled,
+                    toggle: () =>
+                        this.mapViewCommands.setCityLabelsEnabled(
+                            !this.mapViewCommands.cityLabelsEnabled()
+                        )
                 }
             ]
         }

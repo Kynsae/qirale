@@ -1,6 +1,7 @@
 import { Service } from "@angular/core";
 import type { MapAssets } from "../engine/assets/map-assets.model";
 import type { LandMeshes } from "../engine/geometry/map-geometry.model";
+import { parseCitiesCsv } from "./parse-cities-csv";
 import { publicAssetUrl } from "../../../shared/utils/public-asset-url";
 
 type MapWorkerResponse =
@@ -12,6 +13,7 @@ export class MapAssetsData {
         const dataUrl = publicAssetUrl("map-view/data/ne_50m_admin_0_countries.shp");
         const [
             landMeshes,
+            cities,
             landVertex,
             landFragment,
             borderVertex,
@@ -23,9 +25,12 @@ export class MapAssetsData {
             satelliteVertex,
             satelliteFragment,
             orbitVertex,
-            orbitFragment
+            orbitFragment,
+            cityVertex,
+            cityFragment
         ] = await Promise.all([
             this.buildLandMeshesInWorker(dataUrl),
+            loadCities(),
             loadShaderSource("mercator-land.vert.glsl"),
             loadShaderSource("mercator-land.frag.glsl"),
             loadShaderSource("mercator-borders.vert.glsl"),
@@ -37,11 +42,14 @@ export class MapAssetsData {
             loadShaderSource("satellite-points.vert.glsl"),
             loadShaderSource("satellite-points.frag.glsl"),
             loadShaderSource("satellite-orbit.vert.glsl"),
-            loadShaderSource("satellite-orbit.frag.glsl")
+            loadShaderSource("satellite-orbit.frag.glsl"),
+            loadShaderSource("city-points.vert.glsl"),
+            loadShaderSource("city-points.frag.glsl")
         ]);
 
         return {
             landMeshes,
+            cities,
             shaders: {
                 landVertex,
                 landFragment,
@@ -54,7 +62,9 @@ export class MapAssetsData {
                 satelliteVertex,
                 satelliteFragment,
                 orbitVertex,
-                orbitFragment
+                orbitFragment,
+                cityVertex,
+                cityFragment
             }
         };
     }
@@ -99,6 +109,17 @@ export class MapAssetsData {
             worker.postMessage(dataUrl);
         });
     }
+}
+
+async function loadCities(): Promise<ReturnType<typeof parseCitiesCsv>> {
+    const url = publicAssetUrl("map-view/data/cities.csv");
+    const response = await fetch(url, { cache: "no-cache" });
+    if (!response.ok) {
+        throw new Error(
+            `Could not load the populated places dataset from ${response.url || url} (HTTP ${response.status}).`
+        );
+    }
+    return parseCitiesCsv(await response.text());
 }
 
 async function loadShaderSource(fileName: string): Promise<string> {

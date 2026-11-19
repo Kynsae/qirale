@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remove unneeded fields from the raw city names CSV."""
+"""Generate a compact populated-places CSV, excluding scale rank 8 and above."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def format_coordinate(value: str | None) -> str:
 
 
 def clean_csv(input_path: Path, output_path: Path) -> int:
-    """Write the input rows without the requested columns; return row count."""
+    """Write selected city fields below scale rank 8; return the output row count."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with input_path.open("r", encoding="utf-8-sig", newline="") as input_file:
         reader = csv.DictReader(input_file)
@@ -45,7 +45,18 @@ def clean_csv(input_path: Path, output_path: Path) -> int:
             writer = csv.DictWriter(output_file, fieldnames=OUTPUT_FIELDS, extrasaction="ignore")
             writer.writeheader()
             row_count = 0
-            for row in reader:
+            for row_number, row in enumerate(reader, start=2):
+                scale_rank_value = row.get("SCALERANK", "")
+                try:
+                    scale_rank = float(scale_rank_value)
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"Invalid SCALERANK in CSV row {row_number}: {scale_rank_value!r}"
+                    ) from error
+
+                if scale_rank >= 8:
+                    continue
+
                 cleaned_row = {field: row.get(field, "") for field in OUTPUT_FIELDS}
                 for coordinate in ("LATITUDE", "LONGITUDE"):
                     cleaned_row[coordinate] = format_coordinate(cleaned_row[coordinate])

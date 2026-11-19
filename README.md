@@ -10,7 +10,7 @@ A small Angular map viewer using a native WebGL2 renderer.
 - `packages/line-art/` is the private, framework independent WebGL2 mesh line-art workspace package.
 - `packages/glb-loader/` is the private, framework independent GLB 2.0 and Draco mesh loader package.
 - `public/data/satellites.csv` contains the generated satellite catalog.
-- `public/map-view/data/` contains the Natural Earth shapefile.
+- `public/map-view/data/` contains the Natural Earth country shapefile and the populated places dataset in `cities.csv`.
 - `public/map-view/shaders/` contains the GLSL vertex and fragment shaders.
 - `scripts/merge_satellite_data.py` generates the satellite catalog from Space-Track GP and SATCAT CSV files.
 

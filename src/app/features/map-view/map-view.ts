@@ -39,6 +39,8 @@ export class MapView implements AfterViewInit, OnDestroy {
 
     /** VIEW QUERIES */
     private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>("mapCanvas");
+    private readonly cityLabelsCanvas =
+        viewChild.required<ElementRef<HTMLCanvasElement>>("cityLabelsCanvas");
 
     /** RENDERER STATE */
     private renderer?: MapRenderer;
@@ -110,12 +112,19 @@ export class MapView implements AfterViewInit, OnDestroy {
 
             this.renderer.setDayNightEnabled(enabled);
         });
+        effect(() => {
+            const enabled = this.mapViewCommands.cityLabelsEnabled();
+            if (!this.rendererReady() || !this.renderer) return;
+
+            this.renderer.setCityLabelsEnabled(enabled);
+        });
     }
 
     ngAfterViewInit(): void {
         try {
             this.renderer = new MapRenderer(
                 this.mapCanvas().nativeElement,
+                this.cityLabelsCanvas().nativeElement,
                 this.host.nativeElement.parentElement,
                 (message) => {
                     this.status.set(message);
@@ -135,6 +144,7 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
+            this.renderer.setCityLabelsEnabled(this.mapViewCommands.cityLabelsEnabled());
             this.renderer.setActiveSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()
             );

@@ -6,6 +6,7 @@ import {
 } from "../domain/satellite-networks.data";
 import { SATELLITE_TYPES, type SatelliteType } from "../domain/satellite-types.data";
 import { objectTypeLabel } from "../../../shared/utils/mapping";
+import { parseCsvRows } from "../../../shared/utils/parse-csv-rows";
 
 /** CONSTANTS */
 const SATELLITE_COLUMNS = [
@@ -109,16 +110,17 @@ function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
         throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
     }
 
-    const network = SATELLITE_NETWORK_CODE_TO_NAME[
-        value as keyof typeof SATELLITE_NETWORK_CODE_TO_NAME
-    ];
+    const network =
+        SATELLITE_NETWORK_CODE_TO_NAME[value as keyof typeof SATELLITE_NETWORK_CODE_TO_NAME];
     if (network) return network;
     throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
 }
 
 function satelliteTypeValue(value: string, csvRowNumber: number): SatelliteType {
     if (!/^[0-4]$/.test(value)) {
-        throw new Error(`Invalid object type code in satellite CSV row ${csvRowNumber}: "${value}".`);
+        throw new Error(
+            `Invalid object type code in satellite CSV row ${csvRowNumber}: "${value}".`
+        );
     }
 
     const label = objectTypeLabel(Number(value));
@@ -133,52 +135,4 @@ function expandCosparId(id: string, launchDate: string): string {
 
     const year = launchDate.slice(0, 4);
     return /^\d{4}$/.test(year) ? `${year}-${id}` : id;
-}
-
-function parseCsvRows(csv: string): string[][] {
-    const rows: string[][] = [];
-    let row: string[] = [];
-    let field = "";
-    let insideQuotes = false;
-
-    for (let index = 0; index < csv.length; index += 1) {
-        const character = csv[index];
-
-        if (insideQuotes) {
-            if (character === '"' && csv[index + 1] === '"') {
-                field += '"';
-                index += 1;
-            } else if (character === '"') {
-                insideQuotes = false;
-            } else {
-                field += character;
-            }
-            continue;
-        }
-
-        if (character === '"' && field.length === 0) {
-            insideQuotes = true;
-        } else if (character === ",") {
-            row.push(field);
-            field = "";
-        } else if (character === "\n" || character === "\r") {
-            row.push(field);
-            rows.push(row);
-            row = [];
-            field = "";
-            if (character === "\r" && csv[index + 1] === "\n") index += 1;
-        } else {
-            field += character;
-        }
-    }
-
-    if (insideQuotes) {
-        throw new Error("The satellite CSV contains an unterminated quoted field.");
-    }
-    if (field.length > 0 || row.length > 0) {
-        row.push(field);
-        rows.push(row);
-    }
-
-    return rows;
 }

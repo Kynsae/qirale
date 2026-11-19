@@ -1,4 +1,5 @@
 import type { LandMeshes } from "../geometry/map-geometry.model";
+import type { MapCity } from "../../models/map-city.model";
 
 export interface MapShaderSources {
     landVertex: string;
@@ -13,9 +14,12 @@ export interface MapShaderSources {
     satelliteFragment: string;
     orbitVertex: string;
     orbitFragment: string;
+    cityVertex: string;
+    cityFragment: string;
 }
 
 export interface MapAssets {
     landMeshes: LandMeshes;
+    cities: readonly MapCity[];
     shaders: MapShaderSources;
 }
