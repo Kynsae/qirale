@@ -8,6 +8,7 @@ const CITY_LABEL_OPACITY = 0.8;
 const CITY_LABEL_OFFSET_Y = 6;
 const CITY_LABEL_COLLISION_CELL_SIZE = 64;
 const CITY_LABEL_COLLISION_PADDING = 5;
+const LABEL_SPRITE_CACHE_LIMIT = 2048;
 const COUNTRY_LABEL_FONT_SIZE = 11;
 const COUNTRY_LABEL_COLLISION_PADDING = 5;
 const CITY_LABEL_ZOOM = {
@@ -52,6 +53,11 @@ interface LabelBounds {
     bottom: number;
 }
 
+interface LabelSprite {
+    canvas: HTMLCanvasElement;
+    baselineOffsetY: number;
+}
+
 /** Renders decluttered city and country labels on the overlay canvas. */
 export class MapLabelLayer {
     private readonly labelContext: CanvasRenderingContext2D;
@@ -59,6 +65,8 @@ export class MapLabelLayer {
     private readonly labelColor: string;
     private cities: RenderCity[] = [];
     private countryLabels: RenderCountryLabel[] = [];
+    private readonly labelSprites = new Map<string, LabelSprite>();
+    private spritePixelRatio = 0;
     private labelsEnabled = true;
     private labelCanvasHasContent = false;
     private lastLabelViewSignature = "";
@@ -81,10 +89,8 @@ export class MapLabelLayer {
             rootStyle.getPropertyValue("--surface-800").trim() || "rgba(255, 255, 255, 0.94)";
     }
 
-    loadAssets(
-        cities: readonly MapCity[],
-        countryLabels: readonly MapCountryLabel[]
-    ): void {
+    loadAssets(cities: readonly MapCity[], countryLabels: readonly MapCountryLabel[]): void {
+        this.clearLabelSprites();
         this.cities = cities
             .map((city) => ({
                 ...createRenderLocation(city.name, city.latitude, city.longitude),
@@ -109,12 +115,18 @@ export class MapLabelLayer {
     setLabelsEnabled(enabled: boolean): void {
         if (this.labelsEnabled === enabled) return;
         this.labelsEnabled = enabled;
+        if (!enabled) this.clearLabelSprites();
         this.lastLabelViewSignature = "";
         this.onInvalidate();
     }
 
     drawLabels(view: MapCameraView): void {
         const context = this.labelContext;
+        if (this.spritePixelRatio !== view.pixelRatio) {
+            this.clearLabelSprites();
+            this.spritePixelRatio = view.pixelRatio;
+        }
+
         if (this.labelsCanvas.width !== view.width || this.labelsCanvas.height !== view.height) {
             this.labelsCanvas.width = view.width;
             this.labelsCanvas.height = view.height;
@@ -149,7 +161,11 @@ export class MapLabelLayer {
         context.fillStyle = this.labelColor;
 
         const collisionCells = new Map<string, LabelBounds[]>();
-        const placedCountryLabels: Array<{ country: RenderCountryLabel; point: ScreenPoint }> = [];
+        const placedCountryLabels: Array<{
+            country: RenderCountryLabel;
+            point: ScreenPoint;
+            textWidth: number;
+        }> = [];
         if (countryLabelsVisible) {
             context.font = `${COUNTRY_LABEL_FONT_SIZE * view.pixelRatio}px ${this.fontFamily}`;
             context.textBaseline = "middle";
@@ -178,18 +194,25 @@ export class MapLabelLayer {
                 }
 
                 addToCollisionCells(bounds, collisionCells, view.pixelRatio);
-                placedCountryLabels.push({ country, point });
+                placedCountryLabels.push({ country, point, textWidth });
             }
 
-            context.save();
-            context.globalAlpha = 0.5;
-            for (const { country, point } of placedCountryLabels) {
-                context.fillText(country.name, point.x, point.y);
+            for (const { country, point, textWidth } of placedCountryLabels) {
+                this.drawLabelSprite(
+                    country.name,
+                    point.x,
+                    point.y,
+                    COUNTRY_LABEL_FONT_SIZE,
+                    0.5,
+                    "middle",
+                    textWidth,
+                    view.pixelRatio
+                );
             }
-            context.restore();
         }
 
-        const placedCityLabels: Array<{ city: RenderCity; point: ScreenPoint }> = [];
+        const placedCityLabels: Array<{ city: RenderCity; point: ScreenPoint; textWidth: number }> =
+            [];
         context.font = `${CITY_LABEL_FONT_SIZE * view.pixelRatio}px ${this.fontFamily}`;
         context.textBaseline = "bottom";
         const padding = view.pixelRatio * CITY_LABEL_COLLISION_PADDING;
@@ -219,16 +242,22 @@ export class MapLabelLayer {
             }
 
             addToCollisionCells(bounds, collisionCells, view.pixelRatio);
-            placedCityLabels.push({ city, point });
+            placedCityLabels.push({ city, point, textWidth });
         }
 
-        context.save();
-        context.globalAlpha = CITY_LABEL_OPACITY;
-        for (const { city, point } of placedCityLabels) {
+        for (const { city, point, textWidth } of placedCityLabels) {
             const labelY = point.y - CITY_LABEL_OFFSET_Y * view.pixelRatio;
-            context.fillText(city.name, point.x, labelY);
+            this.drawLabelSprite(
+                city.name,
+                point.x,
+                labelY,
+                CITY_LABEL_FONT_SIZE,
+                CITY_LABEL_OPACITY,
+                "bottom",
+                textWidth,
+                view.pixelRatio
+            );
         }
-        context.restore();
 
         this.labelCanvasHasContent = placedCountryLabels.length > 0 || placedCityLabels.length > 0;
         this.lastLabelViewSignature = signature;
@@ -236,6 +265,72 @@ export class MapLabelLayer {
 
     destroy(): void {
         this.labelContext.clearRect(0, 0, this.labelsCanvas.width, this.labelsCanvas.height);
+        this.clearLabelSprites();
+    }
+
+    private drawLabelSprite(
+        name: string,
+        centerX: number,
+        baselineY: number,
+        fontSize: number,
+        opacity: number,
+        textBaseline: CanvasTextBaseline,
+        textWidth: number,
+        pixelRatio: number
+    ): void {
+        const key = `${name}|${fontSize}|${opacity}|${textBaseline}|${pixelRatio}`;
+        let sprite = this.labelSprites.get(key);
+        if (sprite) {
+            this.labelSprites.delete(key);
+            this.labelSprites.set(key, sprite);
+        }
+        if (!sprite) {
+            if (this.labelSprites.size >= LABEL_SPRITE_CACHE_LIMIT) {
+                const oldestKey = this.labelSprites.keys().next().value;
+                if (oldestKey !== undefined) {
+                    const oldestSprite = this.labelSprites.get(oldestKey);
+                    if (oldestSprite) {
+                        oldestSprite.canvas.width = 0;
+                        oldestSprite.canvas.height = 0;
+                    }
+                    this.labelSprites.delete(oldestKey);
+                }
+            }
+
+            const canvas = document.createElement("canvas");
+            const context = canvas.getContext("2d");
+            if (!context) return;
+
+            const padding = 2 * pixelRatio;
+            canvas.width = Math.max(1, Math.ceil(textWidth + padding * 2));
+            canvas.height = Math.max(1, Math.ceil(fontSize * pixelRatio + padding * 2));
+            const spriteBaselineY =
+                textBaseline === "middle" ? canvas.height / 2 : canvas.height - padding;
+
+            context.font = `${fontSize * pixelRatio}px ${this.fontFamily}`;
+            context.textAlign = "center";
+            context.textBaseline = textBaseline;
+            context.fillStyle = this.labelColor;
+            context.globalAlpha = opacity;
+            context.fillText(name, canvas.width / 2, spriteBaselineY);
+
+            sprite = { canvas, baselineOffsetY: spriteBaselineY };
+            this.labelSprites.set(key, sprite);
+        }
+
+        this.labelContext.drawImage(
+            sprite.canvas,
+            centerX - sprite.canvas.width / 2,
+            baselineY - sprite.baselineOffsetY
+        );
+    }
+
+    private clearLabelSprites(): void {
+        for (const { canvas } of this.labelSprites.values()) {
+            canvas.width = 0;
+            canvas.height = 0;
+        }
+        this.labelSprites.clear();
     }
 
     private project(location: RenderLocation, view: MapCameraView): ScreenPoint | null {

@@ -11,6 +11,7 @@ import {
     Component,
     computed,
     ElementRef,
+    effect,
     HostListener,
     inject,
     signal,
@@ -20,6 +21,7 @@ import { SVGViewer } from "../icon/svg-viewer";
 import { SwitchButton } from "../switch-button/switch-button";
 import { ContextMenuAction } from "../../models/context-menu-action.model";
 import { ContextMenuManager } from "../../services/context-menu-manager";
+import type { ContextMenuConfig } from "../../models/context-menu-config.model";
 import { clamp } from "../../utils/math";
 
 @Component({
@@ -40,12 +42,14 @@ export class ContextMenu {
 
     /** SIGNALS */
     private readonly menuSize = signal({ width: 0, height: 0 });
+    private readonly lastDisplayedState = signal<ContextMenuConfig | null>(null);
     protected readonly state = this.contextMenuManager.state;
+    protected readonly displayedState = computed(() => this.state() ?? this.lastDisplayedState());
 
     /** COMPUTED */
     protected readonly isOpen = computed<boolean>(() => this.state() !== null);
     protected readonly position = computed<{ x: number; y: number }>(() => {
-        const state = this.state();
+        const state = this.displayedState();
 
         if (!state) return { x: -200, y: -200 };
 
@@ -54,7 +58,7 @@ export class ContextMenu {
 
         let offset: number = 0;
 
-        if (state.horizontalAlign === "right") {
+        if (state.align === "right") {
             offset = this.menuSize().width;
         }
 
@@ -65,6 +69,11 @@ export class ContextMenu {
     });
 
     constructor() {
+        effect(() => {
+            const state = this.state();
+            if (state) this.lastDisplayedState.set(state);
+        });
+
         afterRenderEffect({
             earlyRead: () => {
                 if (!this.state()) return null;
@@ -94,7 +103,7 @@ export class ContextMenu {
      * Hides the context menu if the user click outside it.
      * @param event PointerEvent.
      */
-    @HostListener("window:pointerdown", ["$event"])
+    @HostListener("window:pointerup", ["$event"])
     onPointerDown(event: PointerEvent): void {
         const menu = this.menuElement()?.nativeElement;
 
@@ -122,6 +131,16 @@ export class ContextMenu {
      */
     protected close(): void {
         this.contextMenuManager.close();
+    }
+
+    protected onTransitionEnd(event: TransitionEvent): void {
+        if (
+            event.target === event.currentTarget &&
+            event.propertyName === "opacity" &&
+            !this.state()
+        ) {
+            this.lastDisplayedState.set(null);
+        }
     }
 
     /**

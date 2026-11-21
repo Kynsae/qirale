@@ -8,15 +8,35 @@
                 class="box__view-highlight"
             ></div>
 
-            <app-svg-viewer (click)="changeView('polar')" [class.box__el--active]="currentView() == 'polar'" class="icon-xs box__el box__el-activable" icon="polar" />
+            <app-svg-viewer
+                (click)="changeView('polar')"
+                [class.box__el--active]="currentView() == 'polar'"
+                class="icon-xs box__el box__el-activable"
+                icon="polar"
+            />
 
-            <app-svg-viewer (click)="changeView('globe')" [class.box__el--active]="currentView() == 'globe'" class="icon-xs box__el box__el-activable" icon="globe" />
+            <app-svg-viewer
+                (click)="changeView('globe')"
+                [class.box__el--active]="currentView() == 'globe'"
+                class="icon-xs box__el box__el-activable"
+                icon="globe"
+            />
 
-            <app-svg-viewer (click)="changeView('map')" [class.box__el--active]="currentView() == 'map'" class="icon-xs box__el box__el-activable" icon="map" />
+            <app-svg-viewer
+                (click)="changeView('map')"
+                [class.box__el--active]="currentView() == 'map'"
+                class="icon-xs box__el box__el-activable"
+                icon="map"
+            />
         </div>
 
         <div class="box">
-            <app-svg-viewer (click)="openMapLayers($event)" class="icon-xs box__el" icon="layers" />
+            <app-svg-viewer
+                (click)="toggleMapLayers($event)"
+                (pointerup)="$event.stopPropagation()"
+                class="icon-xs box__el"
+                [icon]="mapLayersMenuOpen() ? 'close' : 'layers'"
+            />
         </div>
 
         <div class="box">

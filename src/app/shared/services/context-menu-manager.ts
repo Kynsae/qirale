@@ -40,18 +40,8 @@ export class ContextMenuManager {
      * @param align - Horizontal alignment relative to the x position.
      * @param sections - Named sections and their actions displayed in the context menu.
      */
-    public open(
-        x: number,
-        y: number,
-        align: "left" | "right",
-        sections: ContextMenuSection[]
-    ): void {
-        this._state.set({
-            x,
-            y,
-            horizontalAlign: align,
-            sections
-        });
+    public open(config: ContextMenuConfig): void {
+        this._state.set(config);
     }
 
     /**

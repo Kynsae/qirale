@@ -107,8 +107,24 @@ export class MapControls {
         }
     ];
 
-    protected openMapLayers(event: MouseEvent): void {
+    protected readonly mapLayersMenuOpen = computed(
+        () => this.contextMenuManager.state()?.sections === this.MAP_LAYERS_MENU
+    );
+
+    protected toggleMapLayers(event: MouseEvent): void {
+        event.preventDefault();
+
+        if (this.mapLayersMenuOpen()) {
+            this.contextMenuManager.close();
+            return;
+        }
+
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        this.contextMenuManager.open(rect.right, rect.bottom + 20, "right", this.MAP_LAYERS_MENU);
+        this.contextMenuManager.open({
+            x: rect.right,
+            y: rect.bottom + 20,
+            align: "right",
+            sections: this.MAP_LAYERS_MENU
+        });
     }
 }

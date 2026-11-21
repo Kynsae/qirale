@@ -2,24 +2,24 @@
     #menu
     class="context-menu"
     (contextmenu)="preventContextMenu($event)"
+    (transitionend)="onTransitionEnd($event)"
     [class.context-menu--hidden]="!isOpen()"
     [style.left.px]="position().x"
     [style.top.px]="position().y"
 >
-    @for (section of state()?.sections ?? []; track section.id) {
+    @for (section of displayedState()?.sections ?? []; track section.id) {
         <p class="context-menu__section-name">{{ section.name }}</p>
 
         @for (menu of section.actions; track menu.id) {
             <div
                 class="context-menu__item"
-                [class.context-menu__item--disabled]="menu.type == 'toggle' ? !menu.active() : false"
+                [class.context-menu__item--disabled]="
+                    menu.type == 'toggle' ? !menu.active() : false
+                "
                 (click)="onMenuClick(menu)"
             >
                 @if (menu.icon) {
-                    <app-svg-viewer
-                        class="icon-xs"
-                        [icon]="menu.icon"
-                    ></app-svg-viewer>
+                    <app-svg-viewer class="icon-xs" [icon]="menu.icon"></app-svg-viewer>
                 }
 
                 <p class="context-menu__label">{{ menu.label }}</p>
