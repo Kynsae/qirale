@@ -18,7 +18,6 @@ import {
     viewChild
 } from "@angular/core";
 import { SVGViewer } from "../icon/svg-viewer";
-import { SwitchButton } from "../switch-button/switch-button";
 import { ContextMenuAction } from "../../models/context-menu-action.model";
 import { ContextMenuManager } from "../../services/context-menu-manager";
 import type { ContextMenuConfig } from "../../models/context-menu-config.model";
@@ -26,7 +25,7 @@ import { clamp } from "../../utils/math";
 
 @Component({
     selector: "app-context-menu",
-    imports: [SVGViewer, SwitchButton],
+    imports: [SVGViewer],
     templateUrl: "./context-menu.html",
     styleUrl: "./context-menu.scss"
 })

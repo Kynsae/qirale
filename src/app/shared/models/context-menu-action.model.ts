@@ -4,6 +4,7 @@ import { AppIconName } from "../ui/icon/app-icons.data";
 type ContextMenuActionBase = {
     id: string;
     label: string;
+    shortcut?: string[];
     icon?: AppIconName;
 };
 

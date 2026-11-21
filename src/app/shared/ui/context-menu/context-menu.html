@@ -24,12 +24,11 @@
 
                 <p class="context-menu__label">{{ menu.label }}</p>
 
-                @if (menu.type === "toggle") {
-                    <app-switch-button
-                        class="context-menu__switch"
-                        [active]="menu.active()"
-                    ></app-switch-button>
-                }
+                <div class="shortcuts">
+                    @for (shortcut of menu.shortcut; track $index) {
+                        <p class="shortcuts__label">{{ shortcut }}</p>
+                    }
+                </div>
             </div>
         }
     }
