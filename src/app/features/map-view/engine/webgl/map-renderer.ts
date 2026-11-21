@@ -22,6 +22,7 @@ import { SatelliteCoverageLayer } from "./satellite-coverage-layer";
 import { SelectedSatelliteLabelLayer } from "./selected-satellite-label-layer";
 import { MapLabelLayer } from "./map-label-layer";
 import { UserLocationLayer } from "./user-location-layer";
+import { SunLayer } from "./sun-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
 
@@ -65,6 +66,7 @@ export class MapRenderer {
     private readonly selectedSatelliteLabelLayer: SelectedSatelliteLabelLayer;
     private readonly labelLayer: MapLabelLayer;
     private readonly userLocationLayer: UserLocationLayer;
+    private readonly sunLayer: SunLayer;
     private readonly sceneBlitProgram: WebGLProgram;
     private readonly screenQuadBuffer: WebGLBuffer;
     private readonly sceneFramebuffer: WebGLFramebuffer;
@@ -139,6 +141,7 @@ export class MapRenderer {
             this.bindings,
             this.screenQuadBuffer
         );
+        this.sunLayer = new SunLayer(this.gl, this.bindings, this.screenQuadBuffer);
         this.gridLayer = new MapGridLayer(this.gl, this.bindings);
         this.satelliteLayer = new SatelliteLayer(
             this.gl,
@@ -281,6 +284,9 @@ export class MapRenderer {
         if (this.camera.mode === mode) return;
         this.inputController.stopInertia();
         this.camera.setMode(mode);
+        if (mode === "globe" && this.dayNightEnabled) {
+            this.sunDirection = calculateSunDirection(new Date());
+        }
     }
 
     setDayNightEnabled(enabled: boolean): void {
@@ -311,6 +317,7 @@ export class MapRenderer {
         if (!this.resizeObserver) window.removeEventListener("resize", this.resize);
         this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
         this.surfaceLayer.destroy();
+        this.sunLayer.destroy();
         this.gridLayer.destroy();
         this.satelliteLayer.destroy();
         this.satelliteCoverageLayer.destroy();
@@ -690,6 +697,7 @@ export class MapRenderer {
             this.gl.viewport(0, 0, view.width, view.height);
             this.gl.clearColor(...BACKGROUND_COLOR);
             this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+            this.sunLayer.drawBehindEarth(view, this.dayNightAmount, this.sunDirection);
             this.surfaceLayer.drawMapSurface(view, this.dayNightAmount, this.sunDirection);
             if (this.gridEnabled) this.gridLayer.draw(view);
             this.surfaceLayer.drawAtmosphere(view, this.dayNightAmount, this.sunDirection);
