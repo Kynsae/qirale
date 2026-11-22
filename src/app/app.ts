@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, HostListener } from "@angular/core";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { Tooltip } from "./shared/ui/tooltip/tooltip";
 import { SatModelView } from "./features/sat-model-view/sat-model-view";
@@ -12,4 +12,9 @@ import { ContextMenu } from "./shared/ui/context-menu/context-menu";
     styleUrl: "./app.scss",
     templateUrl: "./app.html"
 })
-export class App {}
+export class App {
+    @HostListener("document:contextmenu", ["$event"])
+    private preventNativeContextMenu(event: MouseEvent): void {
+        event.preventDefault();
+    }
+}

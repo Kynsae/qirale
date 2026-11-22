@@ -33,6 +33,7 @@ const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 2;
 const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
+const USER_LOCATION_ZOOM = 5;
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -274,6 +275,7 @@ export class MapRenderer {
         this.setFollowedSatellite(null);
         this.centeredSatelliteCatalogIndex = null;
         this.camera.centerOnLocation((longitude * Math.PI) / 180, latitude);
+        this.camera.zoomTo(USER_LOCATION_ZOOM);
     }
 
     setSelectedOrbit(orbit: SatelliteOrbit | null): void {

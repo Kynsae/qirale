@@ -1,5 +1,16 @@
 @use "transitions" as *;
 
+.background {
+    position: fixed;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+
+    &--show {
+        pointer-events: all;
+    }
+}
+
 .context-menu {
     position: fixed;
     pointer-events: auto;

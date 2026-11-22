@@ -99,19 +99,6 @@ export class ContextMenu {
     }
 
     /**
-     * Hides the context menu if the user click outside it.
-     * @param event PointerEvent.
-     */
-    @HostListener("window:pointerup", ["$event"])
-    onPointerDown(event: PointerEvent): void {
-        const menu = this.menuElement()?.nativeElement;
-
-        if (this.isOpen() && menu && !event.composedPath().includes(menu)) {
-            this.close();
-        }
-    }
-
-    /**
      * Handles on menu click.
      * @param action - The target menu action.
      */

@@ -9,7 +9,7 @@ const MAX_GLOBE_ZOOM = 10;
 const MAX_MAP_ZOOM = 10;
 const ZOOM_SMOOTHING_TIME_MS = 140;
 const ZOOM_SETTLE_THRESHOLD = 0.001;
-const CENTER_ANIMATION_DURATION_MS = 1300;
+const CAMERA_ANIMATION_DURATION_MS = 1300;
 const MIN_ZOOMED_OUT_DRAG_SENSITIVITY = 0.5;
 const GLOBE_ZOOM_ROTATION_SENSITIVITY = 0.75;
 const GLOBE_ZOOM_POLE_STABILITY = 0.1;
@@ -49,6 +49,9 @@ export class MapCamera {
     private centerLatitudeDegrees = 0;
     private zoom = 1;
     private targetZoom: number | null = null;
+    private zoomStartValue = 1;
+    private zoomAnimationStartedAt: number | null = null;
+    private zoomAnimationDurationMs: number | null = null;
     private zoomAnchorX?: number;
     private zoomAnchorY?: number;
     private zoomUsesGlobeAnchor = false;
@@ -112,6 +115,8 @@ export class MapCamera {
     setMode(mode: MapViewMode): void {
         if (this.modeValue === mode) return;
         this.targetZoom = null;
+        this.zoomAnimationStartedAt = null;
+        this.zoomAnimationDurationMs = null;
         this.zoomLastTime = 0;
         this.modeValue = mode;
         this.zoom = clamp(this.zoom, this.minimumZoom(), this.maximumZoom());
@@ -179,12 +184,11 @@ export class MapCamera {
 
         this.centerAnimationStartedAt ??= time;
         const progress = clamp(
-            (time - this.centerAnimationStartedAt) / CENTER_ANIMATION_DURATION_MS,
+            (time - this.centerAnimationStartedAt) / CAMERA_ANIMATION_DURATION_MS,
             0,
             1
         );
-        const easedProgress =
-            progress * progress * progress * (progress * (progress * 6 - 15) + 10);
+        const easedProgress = easeInOutQuintic(progress);
         const longitude =
             this.centerStartLongitude +
             normalizeRadians(targetLongitude - this.centerStartLongitude) * easedProgress;
@@ -248,7 +252,21 @@ export class MapCamera {
 
     zoomBy(factor: number, clientX?: number, clientY?: number): void {
         const currentTarget = this.targetZoom ?? this.zoom;
-        const nextZoom = clamp(currentTarget * factor, this.minimumZoom(), this.maximumZoom());
+        this.startZoomAnimation(currentTarget * factor, clientX, clientY, null);
+    }
+
+    zoomTo(zoom: number, clientX?: number, clientY?: number): void {
+        this.startZoomAnimation(zoom, clientX, clientY, CAMERA_ANIMATION_DURATION_MS);
+    }
+
+    private startZoomAnimation(
+        zoom: number,
+        clientX: number | undefined,
+        clientY: number | undefined,
+        durationMs: number | null
+    ): void {
+        const currentTarget = this.targetZoom ?? this.zoom;
+        const nextZoom = clamp(zoom, this.minimumZoom(), this.maximumZoom());
         if (nextZoom === currentTarget) return;
 
         this.zoomAnchorX = clientX;
@@ -260,14 +278,16 @@ export class MapCamera {
             this.isPointerOverGlobe(clientX, clientY);
 
         if (this.reducedMotionQuery.matches) {
-            this.targetZoom = null;
-            this.zoomLastTime = 0;
+            this.clearZoomAnimation();
             this.applyZoom(nextZoom, clientX, clientY);
             this.onInvalidate();
             return;
         }
 
         this.targetZoom = nextZoom;
+        this.zoomStartValue = this.zoom;
+        this.zoomAnimationStartedAt = null;
+        this.zoomAnimationDurationMs = durationMs;
         this.zoomLastTime = 0;
         this.onInvalidate();
     }
@@ -276,22 +296,52 @@ export class MapCamera {
         const targetZoom = this.targetZoom;
         if (targetZoom === null) return;
 
+        const targetLogZoom = Math.log(targetZoom);
+
+        if (this.zoomAnimationDurationMs !== null) {
+            this.zoomAnimationStartedAt ??= time;
+            const progress = clamp(
+                (time - this.zoomAnimationStartedAt) / this.zoomAnimationDurationMs,
+                0,
+                1
+            );
+            const easedProgress = easeInOutQuintic(progress);
+            const startLogZoom = Math.log(this.zoomStartValue);
+            const nextZoom = Math.exp(
+                startLogZoom + (targetLogZoom - startLogZoom) * easedProgress
+            );
+
+            if (progress === 1) {
+                this.clearZoomAnimation();
+                this.applyZoom(targetZoom, this.zoomAnchorX, this.zoomAnchorY);
+                return;
+            }
+
+            this.applyZoom(nextZoom, this.zoomAnchorX, this.zoomAnchorY);
+            return;
+        }
+
         const elapsed =
             this.zoomLastTime === 0 ? 16.67 : Math.max(0, Math.min(64, time - this.zoomLastTime));
         this.zoomLastTime = time;
         const progress = 1 - Math.exp(-elapsed / ZOOM_SMOOTHING_TIME_MS);
         const currentLogZoom = Math.log(this.zoom);
-        const targetLogZoom = Math.log(targetZoom);
         const nextZoom = Math.exp(currentLogZoom + (targetLogZoom - currentLogZoom) * progress);
 
         if (Math.abs(targetLogZoom - Math.log(nextZoom)) <= ZOOM_SETTLE_THRESHOLD) {
-            this.targetZoom = null;
-            this.zoomLastTime = 0;
+            this.clearZoomAnimation();
             this.applyZoom(targetZoom, this.zoomAnchorX, this.zoomAnchorY);
             return;
         }
 
         this.applyZoom(nextZoom, this.zoomAnchorX, this.zoomAnchorY);
+    }
+
+    private clearZoomAnimation(): void {
+        this.targetZoom = null;
+        this.zoomAnimationStartedAt = null;
+        this.zoomAnimationDurationMs = null;
+        this.zoomLastTime = 0;
     }
 
     snapshot(): MapCameraView {
@@ -655,6 +705,10 @@ function findGlobeOrientationForPoint(
 function smoothstep(value: number): number {
     const clampedValue = clamp(value, 0, 1);
     return clampedValue * clampedValue * (3 - 2 * clampedValue);
+}
+
+function easeInOutQuintic(progress: number): number {
+    return progress * progress * progress * (progress * (progress * 6 - 15) + 10);
 }
 
 function nearestEquivalentAngle(angle: number, reference: number): number {
