@@ -25,6 +25,13 @@ import { UserLocationLayer } from "./user-location-layer";
 import { SunLayer } from "./sun-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
+import type {
+    CameraGoToOptions,
+    CameraPan,
+    MapCameraState,
+    MapCoordinate,
+    MapRendererPort
+} from "../../state/map-api";
 
 export type { MapViewMode } from "../../models/map-view-mode";
 
@@ -33,7 +40,6 @@ const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 2;
 const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
-const USER_LOCATION_ZOOM = 5;
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -55,7 +61,7 @@ void main() {
 }`;
 
 /** Coordinates canvas lifetime and draw order for the WebGL map layers. */
-export class MapRenderer {
+export class MapRenderer implements MapRendererPort {
     /** RENDERER RESOURCES */
     private readonly gl: WebGL2RenderingContext;
     private readonly bindings: WebGLBindings;
@@ -91,6 +97,7 @@ export class MapRenderer {
     private animationFrame = 0;
     private readonly sunRefreshTimer: number;
     private isDestroyed = false;
+    private isFailed = false;
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
     private centeredSatelliteCatalogIndex: number | null = null;
     private followedSatelliteCatalogIndex: number | null = null;
@@ -100,6 +107,7 @@ export class MapRenderer {
     /** CONTEXT EVENT HANDLERS */
     private readonly onContextLost = (event: Event): void => {
         event.preventDefault();
+        this.fail();
         this.onError("The map renderer stopped because the WebGL2 context was lost.");
     };
 
@@ -189,7 +197,7 @@ export class MapRenderer {
     }
 
     loadAssets(assets: MapAssets): void {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.isFailed) return;
         this.surfaceLayer.loadAssets(assets);
         this.satelliteLayer.loadAssets(assets.shaders);
         this.labelLayer.loadAssets(assets.cities, assets.countryLabels);
@@ -197,12 +205,13 @@ export class MapRenderer {
     }
 
     setSatellitePositions(snapshot: SatellitePositionSnapshot | null): void {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.isFailed) return;
         this.satellitePositionSnapshot = snapshot;
         this.satelliteLayer.setPositions(snapshot);
     }
 
     setFollowedSatellite(catalogIndex: number | null): void {
+        if (this.isDestroyed || this.isFailed) return;
         if (this.followedSatelliteCatalogIndex === catalogIndex) {
             if (catalogIndex !== null && !this.followTargetInitialized) {
                 this.updateFollowTarget();
@@ -222,44 +231,47 @@ export class MapRenderer {
     }
 
     setActiveSatelliteCatalogIndex(catalogIndex: number | null): void {
+        if (this.isFailed || this.isDestroyed) return;
         this.satelliteLayer.setActiveCatalogIndex(catalogIndex);
     }
 
     setActiveSatelliteLabel(label: string): void {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.isFailed) return;
         this.selectedSatelliteLabelLayer.setLabel(label);
         this.invalidateMarkers();
     }
 
     setLabelsEnabled(enabled: boolean): void {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.isFailed) return;
         this.labelLayer.setLabelsEnabled(enabled);
     }
 
     setGridEnabled(enabled: boolean): void {
-        if (this.isDestroyed || this.gridEnabled === enabled) return;
+        if (this.isDestroyed || this.isFailed || this.gridEnabled === enabled) return;
         this.gridEnabled = enabled;
         this.invalidate();
     }
 
     setCoverageEnabled(enabled: boolean): void {
-        if (this.isDestroyed || this.coverageEnabled === enabled) return;
+        if (this.isDestroyed || this.isFailed || this.coverageEnabled === enabled) return;
         this.coverageEnabled = enabled;
         this.invalidateMarkers();
     }
 
     setUserLocation(location: GPSCoordinates | null): void {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.isFailed) return;
         this.userLocationLayer.setLocation(location);
         this.invalidateMarkers();
     }
 
     centerOnSatellite(catalogIndex: number, snapshot: SatellitePositionSnapshot): boolean {
+        this.assertActive();
         if (snapshot !== this.satellitePositionSnapshot) this.setSatellitePositions(snapshot);
         const position = this.getSatelliteCenterPosition(catalogIndex, snapshot);
         if (!position) return false;
 
         this.inputController.stopInertia();
+        this.setFollowedSatellite(null);
         this.camera.centerOnLocation(
             position.longitude,
             latitudeFromMercatorY(position.mercatorY),
@@ -269,20 +281,54 @@ export class MapRenderer {
         return true;
     }
 
-    centerOnLocation(coordinates: GPSCoordinates): void {
-        const [latitude, longitude] = coordinates;
+    panBy(delta: CameraPan): void {
+        this.assertActive();
+        this.inputController.stopInertia();
+        this.stopFollowingFromManualPan();
+        this.camera.pan(delta.x, delta.y);
+    }
+
+    zoomBy(factor: number): void {
+        this.assertActive();
+        this.inputController.stopInertia();
+        this.camera.zoomBy(factor);
+    }
+
+    zoomTo(level: number): void {
+        this.assertActive();
+        this.inputController.stopInertia();
+        this.camera.zoomTo(level);
+    }
+
+    goTo(coordinates: MapCoordinate, options?: CameraGoToOptions): void {
+        this.assertActive();
         this.inputController.stopInertia();
         this.setFollowedSatellite(null);
         this.centeredSatelliteCatalogIndex = null;
-        this.camera.centerOnLocation((longitude * Math.PI) / 180, latitude);
-        this.camera.zoomTo(USER_LOCATION_ZOOM);
+        this.camera.centerOnLocation((coordinates.longitude * Math.PI) / 180, coordinates.latitude);
+        if (options?.zoom !== undefined) this.camera.zoomTo(options.zoom);
+    }
+
+    getCameraState(): MapCameraState {
+        this.assertActive();
+        const view = this.camera.snapshot();
+        return Object.freeze({
+            center: Object.freeze({
+                latitude: view.centerLatitudeDegrees,
+                longitude: (view.centerLongitude * 180) / Math.PI
+            }),
+            zoom: view.zoom,
+            mode: view.mode
+        });
     }
 
     setSelectedOrbit(orbit: SatelliteOrbit | null): void {
+        if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setSelectedOrbit(orbit);
     }
 
     setMode(mode: MapViewMode): void {
+        if (this.isDestroyed || this.isFailed) return;
         if (this.camera.mode === mode) return;
         this.inputController.stopInertia();
         this.camera.setMode(mode);
@@ -292,22 +338,13 @@ export class MapRenderer {
     }
 
     setDayNightEnabled(enabled: boolean): void {
+        if (this.isDestroyed || this.isFailed) return;
         if (this.dayNightEnabled === enabled) return;
         this.dayNightEnabled = enabled;
         this.dayNightTransitionStartAmount = this.dayNightAmount;
         this.dayNightTransitionStartTime = performance.now();
         if (enabled) this.sunDirection = calculateSunDirection(new Date());
         this.invalidate();
-    }
-
-    zoomIn(): void {
-        this.inputController.stopInertia();
-        this.camera.zoomBy(1.25);
-    }
-
-    zoomOut(): void {
-        this.inputController.stopInertia();
-        this.camera.zoomBy(1 / 1.25);
     }
 
     destroy(): void {
@@ -334,9 +371,24 @@ export class MapRenderer {
         this.destroyMultisampleSceneFramebuffer();
     }
 
+    fail(_error?: unknown): void {
+        if (this.isDestroyed || this.isFailed) return;
+        this.isFailed = true;
+        this.inputController.destroy();
+        if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
+        this.animationFrame = 0;
+        window.clearInterval(this.sunRefreshTimer);
+    }
+
+    private assertActive(): void {
+        if (this.isDestroyed || this.isFailed) {
+            throw new Error("The map renderer is no longer available.");
+        }
+    }
+
     /** EVENT HANDLERS */
     private readonly resize = (): void => {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.isFailed) return;
         const bounds = this.canvas.getBoundingClientRect();
         const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
         const width = Math.max(1, Math.round(bounds.width * pixelRatio));
@@ -539,14 +591,14 @@ export class MapRenderer {
     }
 
     private scheduleFrame(): void {
-        if (this.isDestroyed || this.animationFrame !== 0) return;
+        if (this.isDestroyed || this.isFailed || this.animationFrame !== 0) return;
         this.animationFrame = requestAnimationFrame(this.renderFrame);
     }
 
     /** FRAME HANDLER */
     private readonly renderFrame = (time: number): void => {
         this.animationFrame = 0;
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.isFailed) return;
 
         const dayNightTransitionActive = this.advanceDayNightTransition(time);
         const zoomWasActive = this.camera.isZoomAnimating;

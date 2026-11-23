@@ -1,38 +1,38 @@
 .circular-loader {
-	height: 100%;
-	stroke-linecap: round;
+    height: 100%;
+    stroke-linecap: round;
 
-	&__arc {
-		stroke: currentColor;
-		stroke-width: 3;
-		animation: circular-loader-dash 1.5s cubic-bezier(0.45, 0.08, 0.3, 0.96) infinite;
-	}
+    &__arc {
+        stroke: currentColor;
+        stroke-width: 3;
+        animation: circular-loader-dash 1.5s cubic-bezier(0.45, 0.08, 0.3, 0.96) infinite;
+    }
 
-	&__arc-spin {
-		transform-origin: center;
-		animation: circular-loader-spin 1s linear infinite;
-	}
+    &__arc-spin {
+        transform-origin: center;
+        animation: circular-loader-spin 1s linear infinite;
+    }
 }
 
 @keyframes circular-loader-spin {
-	to {
-		transform: rotate(360deg);
-	}
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 @keyframes circular-loader-dash {
-	0% {
-		stroke-dasharray: 12 88;
-		stroke-dashoffset: 0;
-	}
+    0% {
+        stroke-dasharray: 12 88;
+        stroke-dashoffset: 0;
+    }
 
-	50% {
-		stroke-dasharray: 48 52;
-		stroke-dashoffset: -50;
-	}
+    50% {
+        stroke-dasharray: 48 52;
+        stroke-dashoffset: -50;
+    }
 
-	100% {
-		stroke-dasharray: 12 88;
-		stroke-dashoffset: -100;
-	}
+    100% {
+        stroke-dasharray: 12 88;
+        stroke-dashoffset: -100;
+    }
 }

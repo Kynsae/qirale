@@ -21,6 +21,7 @@ import { Button } from "../../shared/ui/button/button";
 import { UserLocationService } from "../../shared/services/user-location.service";
 import { SatellitePassService } from "../../shared/services/satellite-pass.service";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
+import { MapApi } from "../map-view/state/map-api";
 
 interface Menu {
     name: string;
@@ -56,6 +57,7 @@ export class SatPanel {
     private readonly tooltipManager = inject(TooltipManager);
     private readonly satellitePassService = inject(SatellitePassService);
     private readonly satellitePositions = inject(SatellitePositionStore);
+    private readonly mapApi = inject(MapApi);
     protected readonly locationService = inject(UserLocationService);
 
     /** INPUTS */
@@ -326,7 +328,9 @@ export class SatPanel {
     }
 
     protected trackSat(): void {
-        this.satellitePositions.startFollowingSelectedSatellite();
+        const satellite = this._satellite();
+        if (!satellite) throw new Error("Cannot follow a satellite when none is selected.");
+        this.mapApi.followSatellite(satellite.id);
     }
 
     protected onMouseEnter(event: MouseEvent, description: string): void {

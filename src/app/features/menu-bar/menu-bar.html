@@ -1,0 +1,9 @@
+<div class="container">
+    <img class="app-logo" src="logo.svg">
+
+    @for (menu of MENUS; track $index) {
+        <div class="menu">
+            <p class="menu__name">{{ menu.name }}</p>
+        </div>
+    }
+</div>

@@ -1,0 +1,29 @@
+.container {
+    display: flex;
+
+    font-size: 11px;
+    padding: var(--space-xs);
+    background-color: var(--surface-050);
+    border-bottom: 1px solid var(--surface-200);
+    backdrop-filter: blur(10px);
+}
+
+.app-logo {
+    width: 1.5lh;
+    margin-inline: var(--space-xs);
+}
+
+.menu {
+    border-radius: var(--border-radius-md);
+    padding: var(--space-xs) var(--space-sm);
+    cursor: pointer;
+
+    &__name {
+        text-transform: uppercase;
+        color: var(--surface-600);
+    }
+
+    &:hover {
+        background-color: var(--surface-200);
+    }
+}

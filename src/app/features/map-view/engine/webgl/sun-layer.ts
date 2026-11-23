@@ -90,11 +90,7 @@ export class SunLayer {
         );
     }
 
-    private drawMarker(
-        view: MapCameraView,
-        viewSunDirection: GlobePoint,
-        intensity: number
-    ): void {
+    private drawMarker(view: MapCameraView, viewSunDirection: GlobePoint, intensity: number): void {
         const distancePixels = Math.min(view.width, view.height) * SUN_DISTANCE_VIEWPORT_RATIO;
         const centerX =
             view.centerOffsetClipX + viewSunDirection.x * ((2 * distancePixels) / view.width);

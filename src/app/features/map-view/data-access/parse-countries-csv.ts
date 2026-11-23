@@ -57,9 +57,7 @@ export function parseCountriesCsv(csvData: string): MapCountryLabel[] {
             latitude,
             longitude,
             labelRank:
-                Number.isInteger(labelRank) && labelRank >= 0
-                    ? labelRank
-                    : Number.POSITIVE_INFINITY
+                Number.isInteger(labelRank) && labelRank >= 0 ? labelRank : Number.POSITIVE_INFINITY
         });
     }
 

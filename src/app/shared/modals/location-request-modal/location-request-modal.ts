@@ -16,64 +16,70 @@ type ModalViews = "main" | "coordinate";
     templateUrl: "./location-request-modal.html"
 })
 export class LocationRequestModal {
-	/** CONSTANTS */
-	private readonly TIMEOUT_MS: number = 800;
+    /** CONSTANTS */
+    private readonly TIMEOUT_MS: number = 800;
 
-	/** SERVICES */
-	private readonly modalRef = inject<ModalRef<GPSCoordinates>>(ModalRef);
-	private readonly appStatusManager = inject(AppStatusManager);
+    /** SERVICES */
+    private readonly modalRef = inject<ModalRef<GPSCoordinates>>(ModalRef);
+    private readonly appStatusManager = inject(AppStatusManager);
 
-	/** INPUTS */
-	public readonly isOpen = input.required<boolean>();
-	public readonly onAskLocation = input.required<() => Promise<GPSCoordinates>>();
-	public readonly onSetLocation = input.required<(value: string) => Promise<GPSCoordinates>>();
+    /** INPUTS */
+    public readonly isOpen = input.required<boolean>();
+    public readonly onAskLocation = input.required<() => Promise<GPSCoordinates>>();
+    public readonly onSetLocation = input.required<(value: string) => Promise<GPSCoordinates>>();
 
-	/** VARIABLES */
-	protected readonly isAskingLocation = signal<boolean>(false);
-	protected readonly isSettingLocation = signal<boolean>(false);
-	protected readonly manualCoordinates = signal("");
-	protected readonly currentView = signal<ModalViews>("main");
+    /** VARIABLES */
+    protected readonly isAskingLocation = signal<boolean>(false);
+    protected readonly isSettingLocation = signal<boolean>(false);
+    protected readonly manualCoordinates = signal("");
+    protected readonly currentView = signal<ModalViews>("main");
 
-	/**
-	 * Dismisses the dialog.
-	 */
-	protected dismiss(): void {
-		this.modalRef.dismiss();
-	}
+    /**
+     * Dismisses the dialog.
+     */
+    protected dismiss(): void {
+        this.modalRef.dismiss();
+    }
 
-	protected switchView(view: ModalViews): void {
-		this.currentView.set(view);
-	}
+    protected switchView(view: ModalViews): void {
+        this.currentView.set(view);
+    }
 
-	protected async askLocation(): Promise<void> {
-		if (this.isAskingLocation()) return;
-		this.isAskingLocation.set(true);
+    protected async askLocation(): Promise<void> {
+        if (this.isAskingLocation()) return;
+        this.isAskingLocation.set(true);
 
-		await new Promise(resolve => setTimeout(resolve, this.TIMEOUT_MS));
+        await new Promise((resolve) => setTimeout(resolve, this.TIMEOUT_MS));
 
-		try {
-			const position = await this.onAskLocation()();
-			this.modalRef.close(position);
-		} catch {
-			this.appStatusManager.show({ type: "error", label: "Could not access your location. Try again." })
-		}
+        try {
+            const position = await this.onAskLocation()();
+            this.modalRef.close(position);
+        } catch {
+            this.appStatusManager.show({
+                type: "error",
+                label: "Could not access your location. Try again."
+            });
+        }
 
-		this.isAskingLocation.set(false);
-	}
+        this.isAskingLocation.set(false);
+    }
 
-	protected async confirmManualLocation(): Promise<void> {
-		if (this.isSettingLocation()) return;
-		this.isSettingLocation.set(true);
+    protected async confirmManualLocation(): Promise<void> {
+        if (this.isSettingLocation()) return;
+        this.isSettingLocation.set(true);
 
-		await new Promise(resolve => setTimeout(resolve, this.TIMEOUT_MS));
+        await new Promise((resolve) => setTimeout(resolve, this.TIMEOUT_MS));
 
-		try {
-			const position = await this.onSetLocation()(this.manualCoordinates());
-			this.modalRef.close(position);
-		} catch {
-			this.appStatusManager.show({type: "error", label: "Enter valid latitude and longitude coordinates."})
-		}
+        try {
+            const position = await this.onSetLocation()(this.manualCoordinates());
+            this.modalRef.close(position);
+        } catch {
+            this.appStatusManager.show({
+                type: "error",
+                label: "Enter valid latitude and longitude coordinates."
+            });
+        }
 
-		this.isSettingLocation.set(false);
-	}
+        this.isSettingLocation.set(false);
+    }
 }

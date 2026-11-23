@@ -1,28 +1,28 @@
 <div
-	class="text-input"
-	[class.text-input--error]="isError()"
-	[class.text-input--initializing]="isInitializing()"
+    class="text-input"
+    [class.text-input--error]="isError()"
+    [class.text-input--initializing]="isInitializing()"
 >
-	<input
-		#inputField
-		class="text-input__field"
-		placeholder=""
-		autocapitalize="none"
-		autocorrect="off"
-		spellcheck="false"
-		[id]="placeholder()"
-		[autocomplete]="autocomplete()"
-		[type]="type()"
-		[disabled]="disabled()"
-		[attr.maxlength]="maxLength()"
-		(input)="onInput(inputField)"
-		(keydown.enter)="onSubmit()"
-	/>
+    <input
+        #inputField
+        class="text-input__field"
+        placeholder=""
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        [id]="placeholder()"
+        [autocomplete]="autocomplete()"
+        [type]="type()"
+        [disabled]="disabled()"
+        [attr.maxlength]="maxLength()"
+        (input)="onInput(inputField)"
+        (keydown.enter)="onSubmit()"
+    />
 
-	<p class="text-input__placeholder">{{ placeholder() }}</p>
+    <p class="text-input__placeholder">{{ placeholder() }}</p>
 
-	@if (submitButton()) {
-		<!-- <app-button
+    @if (submitButton()) {
+        <!-- <app-button
 			class="text-input__submit-button"
 			size="compact"
 			type="primary"
@@ -32,13 +32,13 @@
 			[loading]="loading()"
 			(click)="onSubmit()"
 		/> -->
-	}
+    }
 </div>
 
 @if (isError() && errorMessage()) {
-	<p class="text-input__error-message">
-		<!-- <app-svg-viewer class="text-input__error-icon" icon="warning"></app-svg-viewer> -->
+    <p class="text-input__error-message">
+        <!-- <app-svg-viewer class="text-input__error-icon" icon="warning"></app-svg-viewer> -->
 
-		{{ errorMessage() }}
-	</p>
+        {{ errorMessage() }}
+    </p>
 }

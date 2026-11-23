@@ -1,17 +1,17 @@
 <button type="submit" [disabled]="disabled() || loading()" [class]="buttonClasses()">
-	@if (loading()) {
-		<app-circular-loader class="button__loader"></app-circular-loader>
-	}
+    @if (loading()) {
+        <app-circular-loader class="button__loader"></app-circular-loader>
+    }
 
-	<div class="button__label" [class]="'button__label--anim-' + slideOrientation()">
-		@if (icon() && iconAlign() == "left") {
-			<app-svg-viewer class="button__icon" [icon]="icon()!"></app-svg-viewer>
-		}
+    <div class="button__label" [class]="'button__label--anim-' + slideOrientation()">
+        @if (icon() && iconAlign() == "left") {
+            <app-svg-viewer class="button__icon" [icon]="icon()!"></app-svg-viewer>
+        }
 
-		<ng-content></ng-content>
+        <ng-content></ng-content>
 
-		@if (icon() && iconAlign() == "right") {
-			<app-svg-viewer class="button__icon" [icon]="icon()!"></app-svg-viewer>
-		}
-	</div>
+        @if (icon() && iconAlign() == "right") {
+            <app-svg-viewer class="button__icon" [icon]="icon()!"></app-svg-viewer>
+        }
+    </div>
 </button>

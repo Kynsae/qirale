@@ -35,12 +35,8 @@
                 (click)="toggleMapLayers($event)"
                 (pointerup)="$event.stopPropagation()"
                 class="icon-xs box__el"
-                [icon]="mapLayersMenuOpen() ? 'close' : 'layers'"
+                [icon]="mapLayersMenuOpen() ? 'close' : 'ellipsis'"
             />
-        </div>
-
-        <div class="box">
-            <app-svg-viewer class="icon-xs box__el" icon="ellipsis" />
         </div>
     </div>
 

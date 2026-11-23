@@ -10,11 +10,11 @@ import { Component, inject } from "@angular/core";
 import { ModalManager } from "../../shared/services/modal-manager";
 
 @Component({
-	selector: "app-modal-host",
-	imports: [NgComponentOutlet],
-	templateUrl: "./modal-host.html"
+    selector: "app-modal-host",
+    imports: [NgComponentOutlet],
+    templateUrl: "./modal-host.html"
 })
 export class ModalHost {
-	private readonly modalManager = inject(ModalManager);
-	protected readonly modals = this.modalManager.modals;
+    private readonly modalManager = inject(ModalManager);
+    protected readonly modals = this.modalManager.modals;
 }

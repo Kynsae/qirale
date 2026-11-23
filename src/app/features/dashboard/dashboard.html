@@ -1,11 +1,15 @@
 <div class="interface">
-    <app-search-panel></app-search-panel>
+    <app-menu-bar/>
 
-    <div class="viewport">
-        <app-map-view></app-map-view>
+    <div class="body">
+        <app-search-panel></app-search-panel>
 
-        <app-map-controls></app-map-controls>
+        <div class="viewport">
+            <app-map-view></app-map-view>
+
+            <app-map-controls></app-map-controls>
+        </div>
+
+        <app-sat-panel [satellite]="activeSatellite()"></app-sat-panel>
     </div>
-
-    <app-sat-panel [satellite]="activeSatellite()"></app-sat-panel>
 </div>

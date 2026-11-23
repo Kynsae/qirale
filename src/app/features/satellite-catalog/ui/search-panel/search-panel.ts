@@ -9,6 +9,7 @@ import { SATELLITE_TYPES, type SatelliteType } from "../../domain/satellite-type
 import { SatelliteItem } from "../satellite-item/satellite-item";
 import type { Satellite } from "../../domain/satellite.model";
 import { SatellitePositionStore } from "../../../map-view/state/satellite-position.store";
+import { MapApi, MapTargetUnavailableError } from "../../../map-view/state/map-api";
 
 type FilterValue = SatelliteNetwork | SatelliteType | OrbitalRegime;
 type FilterGroup =
@@ -76,6 +77,7 @@ export class SearchPanel {
     /** SERVICES */
     protected readonly catalog = inject(SatelliteCatalogStore);
     private readonly satellitePositions = inject(SatellitePositionStore);
+    private readonly mapApi = inject(MapApi);
 
     /** CONSTANTS */
     protected readonly filterGroups = FILTER_GROUPS;
@@ -109,9 +111,13 @@ export class SearchPanel {
         const catalogIndex = this.catalog
             .satellites()
             .findIndex((catalogSatellite) => catalogSatellite.id === satellite.id);
-        if (catalogIndex < 0 || !this.satellitePositions.selectSatellite(catalogIndex)) return;
+        if (catalogIndex < 0 || !this.satellitePositions.selectSatellite(catalogIndex)) {
+            throw new MapTargetUnavailableError(
+                `Satellite ${satellite.id} is no longer selectable.`
+            );
+        }
 
-        this.satellitePositions.requestCenterOnSatellite(catalogIndex);
+        this.mapApi.focusSatellite(satellite.id);
     }
 
     protected openPanel(): void {

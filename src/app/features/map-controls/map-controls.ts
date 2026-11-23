@@ -3,12 +3,15 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { fromEvent } from "rxjs";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { UserLocationService } from "../../shared/services/user-location.service";
-import { MapViewCommandStore } from "../map-view/state/map-view-command.store";
+import { gpsCoordinatesToMapCoordinate, MapApi, type MapLayer } from "../map-view/state/map-api";
 import { ContextMenuManager } from "../../shared/services/context-menu-manager";
 import { ContextMenuAction } from "../../shared/models/context-menu-action.model";
 import { ContextMenuSection } from "../../shared/models/context-menu-section.model";
 
 type MapControlView = "polar" | "globe" | "map";
+
+const ZOOM_STEP = 1.25;
+const USER_LOCATION_ZOOM = 5;
 
 @Component({
     imports: [SVGViewer],
@@ -21,12 +24,12 @@ export class MapControls {
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
     private readonly locationService = inject(UserLocationService);
-    private readonly mapViewCommands = inject(MapViewCommandStore);
+    protected readonly mapApi = inject(MapApi);
     private readonly contextMenuManager = inject(ContextMenuManager);
 
     /** SIGNALS */
     protected readonly currentView = computed<MapControlView>(() =>
-        this.mapViewCommands.mode() === "globe" ? "globe" : "map"
+        this.mapApi.mode() === "globe" ? "globe" : "map"
     );
     private readonly testOrbitVisibility = signal(false);
 
@@ -38,21 +41,29 @@ export class MapControls {
 
     protected async onLocationClick(): Promise<void> {
         const location = await this.locationService.getPosition();
-        if (location) this.mapViewCommands.requestCenterOnLocation(location);
+        if (location) {
+            this.mapApi.camera.goTo(gpsCoordinatesToMapCoordinate(location), {
+                zoom: USER_LOCATION_ZOOM
+            });
+        }
     }
 
     protected onZoomIn(): void {
-        this.mapViewCommands.requestZoomIn();
+        this.mapApi.camera.zoomBy(ZOOM_STEP);
     }
 
     protected onZoomOut(): void {
-        this.mapViewCommands.requestZoomOut();
+        this.mapApi.camera.zoomBy(1 / ZOOM_STEP);
     }
 
     protected changeView(name: MapControlView): void {
         if (name === "polar") return;
 
-        this.mapViewCommands.requestMode(name === "map" ? "mercator" : "globe");
+        this.mapApi.setMode(name === "map" ? "mercator" : "globe");
+    }
+
+    protected toggleLayer(layer: MapLayer, enabled: boolean): void {
+        this.mapApi.setLayerEnabled(layer, !enabled);
     }
 
     private readonly MAP_LAYERS_MENU: ContextMenuSection[] = [
@@ -75,11 +86,8 @@ export class MapControls {
                     icon: "cone",
                     type: "toggle",
                     shortcut: ["C"],
-                    active: this.mapViewCommands.coverageEnabled,
-                    toggle: () =>
-                        this.mapViewCommands.setCoverageEnabled(
-                            !this.mapViewCommands.coverageEnabled()
-                        )
+                    active: this.mapApi.coverageEnabled,
+                    toggle: () => this.toggleLayer("coverage", this.mapApi.coverageEnabled())
                 }
             ]
         },
@@ -93,9 +101,8 @@ export class MapControls {
                     icon: "grid",
                     type: "toggle",
                     shortcut: ["G"],
-                    active: this.mapViewCommands.gridEnabled,
-                    toggle: () =>
-                        this.mapViewCommands.setGridEnabled(!this.mapViewCommands.gridEnabled())
+                    active: this.mapApi.gridEnabled,
+                    toggle: () => this.toggleLayer("grid", this.mapApi.gridEnabled())
                 },
                 {
                     id: "sunlight",
@@ -103,11 +110,8 @@ export class MapControls {
                     icon: "sun",
                     type: "toggle",
                     shortcut: ["S"],
-                    active: this.mapViewCommands.dayNightEnabled,
-                    toggle: () =>
-                        this.mapViewCommands.setDayNightEnabled(
-                            !this.mapViewCommands.dayNightEnabled()
-                        )
+                    active: this.mapApi.dayNightEnabled,
+                    toggle: () => this.toggleLayer("dayNight", this.mapApi.dayNightEnabled())
                 },
                 {
                     id: "labels",
@@ -115,16 +119,22 @@ export class MapControls {
                     icon: "text",
                     type: "toggle",
                     shortcut: ["L"],
-                    active: this.mapViewCommands.labelsEnabled,
-                    toggle: () =>
-                        this.mapViewCommands.setLabelsEnabled(!this.mapViewCommands.labelsEnabled())
+                    active: this.mapApi.labelsEnabled,
+                    toggle: () => this.toggleLayer("labels", this.mapApi.labelsEnabled())
                 }
             ]
         }
     ];
 
     private onGlobalKeydown(event: KeyboardEvent): void {
-        if (event.repeat || event.isComposing || this.isEditingText(event.target)) return;
+        if (
+            !this.mapApi.ready() ||
+            event.repeat ||
+            event.isComposing ||
+            this.isEditingText(event.target)
+        ) {
+            return;
+        }
 
         for (const section of this.MAP_LAYERS_MENU) {
             for (const action of section.actions) {

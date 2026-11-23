@@ -8,11 +8,6 @@ import type {
     SatellitePropagationResponse
 } from "../engine/orbit/satellite-position.model";
 
-export interface SatelliteCenterRequest {
-    catalogIndex: number;
-    requestId: number;
-}
-
 @Service()
 export class SatellitePositionStore implements OnDestroy {
     /** SIGNALS */
@@ -26,16 +21,12 @@ export class SatellitePositionStore implements OnDestroy {
     readonly isTracking = computed(() => this.followedSatelliteCatalogIndexState() !== null);
     private readonly selectedOrbitState = signal<SatelliteOrbit | null>(null);
     readonly selectedOrbit = this.selectedOrbitState.asReadonly();
-    private readonly centerRequestState = signal<SatelliteCenterRequest | null>(null);
-    readonly centerRequest = this.centerRequestState.asReadonly();
-
     /** WORKER STATE */
     private readonly worker?: Worker;
     private catalog?: readonly Satellite[];
     private catalogRevision = 0;
     private selectionRevision = 0;
     private orbitRequestId = 0;
-    private centerRequestId = 0;
     private catalogReady = false;
     private selection: readonly Satellite[] = [];
     private readonly selectionIds = new Set<string>();
@@ -83,7 +74,6 @@ export class SatellitePositionStore implements OnDestroy {
         this.selectedSatelliteCatalogIndexState.set(null);
         this.stopFollowingSatellite();
         this.selectedOrbitState.set(null);
-        this.centerRequestState.set(null);
         this.indexById.clear();
         satellites.forEach((satellite, index) => this.indexById.set(satellite.id, index));
 
@@ -126,7 +116,6 @@ export class SatellitePositionStore implements OnDestroy {
         if (this.selectedSatelliteCatalogIndexState() === catalogIndex) return satellite;
 
         this.stopFollowingSatellite();
-        this.centerRequestState.set(null);
         this.selectedSatelliteState.set(satellite);
         this.selectedSatelliteCatalogIndexState.set(catalogIndex);
         this.selectedOrbitState.set(null);
@@ -149,7 +138,6 @@ export class SatellitePositionStore implements OnDestroy {
         this.selectedSatelliteCatalogIndexState.set(null);
         this.stopFollowingSatellite();
         this.selectedOrbitState.set(null);
-        this.centerRequestState.set(null);
         if (this.worker) {
             this.worker.postMessage({
                 type: "clearOrbit",
@@ -159,26 +147,14 @@ export class SatellitePositionStore implements OnDestroy {
         }
     }
 
-    requestCenterOnSatellite(catalogIndex: number): void {
-        this.centerRequestState.set({ catalogIndex, requestId: ++this.centerRequestId });
-    }
-
-    startFollowingSelectedSatellite(): boolean {
-        const catalogIndex = this.selectedSatelliteCatalogIndexState();
-        if (catalogIndex === null) return false;
-
+    startFollowingSatellite(catalogIndex: number): boolean {
+        if (!this.catalog?.[catalogIndex]) return false;
         this.followedSatelliteCatalogIndexState.set(catalogIndex);
         return true;
     }
 
     stopFollowingSatellite(): void {
         this.followedSatelliteCatalogIndexState.set(null);
-    }
-
-    completeCenterRequest(requestId: number): void {
-        if (this.centerRequestState()?.requestId === requestId) {
-            this.centerRequestState.set(null);
-        }
     }
 
     ngOnDestroy(): void {

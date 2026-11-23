@@ -8,7 +8,11 @@
                 class="control__icon"
                 type="button"
             >
-                <app-svg-viewer [class.icon-active]="isTracking() && action.id == 'track'" class="icon-xs" [icon]="action.icon" />
+                <app-svg-viewer
+                    [class.icon-active]="isTracking() && action.id == 'track'"
+                    class="icon-xs"
+                    [icon]="action.icon"
+                />
             </button>
         }
 
@@ -78,11 +82,7 @@
                     @if (!locationService.location()) {
                         <div class="location-warning">
                             <p>SET GROUND STATION LOCATION TO REVEAL</p>
-                            <app-button 
-                                (click)="requestLocation()" 
-                                type="accent" 
-                                size="compact"
-                            >
+                            <app-button (click)="requestLocation()" type="accent" size="compact">
                                 SET LOCATION
                             </app-button>
                         </div>

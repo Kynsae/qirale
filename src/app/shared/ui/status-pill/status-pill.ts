@@ -7,57 +7,57 @@
  */
 
 import {
-	Component,
-	effect,
-	ElementRef,
-	HostListener,
-	inject,
-	signal,
-	viewChild
+    Component,
+    effect,
+    ElementRef,
+    HostListener,
+    inject,
+    signal,
+    viewChild
 } from "@angular/core";
 import { SVGViewer } from "../icon/svg-viewer";
 import { AppStatusManager } from "./app-status-manager";
 
 @Component({
-	selector: "app-status-pill",
-	imports: [SVGViewer],
-	templateUrl: "./status-pill.html",
-	styleUrl: "./status-pill.scss"
+    selector: "app-status-pill",
+    imports: [SVGViewer],
+    templateUrl: "./status-pill.html",
+    styleUrl: "./status-pill.scss"
 })
 export class StatusPill {
-	/** ELEMENTS */
-	private readonly pillElement = viewChild<ElementRef<HTMLElement>>("pill");
+    /** ELEMENTS */
+    private readonly pillElement = viewChild<ElementRef<HTMLElement>>("pill");
 
-	/** SERVICES */
-	private readonly appStatus = inject(AppStatusManager);
+    /** SERVICES */
+    private readonly appStatus = inject(AppStatusManager);
 
-	/** SIGNALS */
-	protected readonly status = this.appStatus.status;
-	protected readonly isOpen = signal<boolean>(false);
+    /** SIGNALS */
+    protected readonly status = this.appStatus.status;
+    protected readonly isOpen = signal<boolean>(false);
 
-	constructor() {
-		effect(() => {
-			this.isOpen.set(this.status() !== null);
-		});
-	}
+    constructor() {
+        effect(() => {
+            this.isOpen.set(this.status() !== null);
+        });
+    }
 
-	/**
-	 * Hides the context menu if the user click outside it.
-	 * @param event PointerEvent.
-	 */
-	@HostListener("window:pointerup", ["$event"])
-	onPointerDown(event: PointerEvent): void {
-		const menu = this.pillElement()?.nativeElement;
+    /**
+     * Hides the context menu if the user click outside it.
+     * @param event PointerEvent.
+     */
+    @HostListener("window:pointerup", ["$event"])
+    onPointerDown(event: PointerEvent): void {
+        const menu = this.pillElement()?.nativeElement;
 
-		if (this.status() && menu && !event.composedPath().includes(menu)) {
-			this.onClose();
-		}
-	}
+        if (this.status() && menu && !event.composedPath().includes(menu)) {
+            this.onClose();
+        }
+    }
 
-	/**
-	 * Handles on close.
-	 */
-	protected onClose(): void {
-		this.isOpen.set(false);
-	}
+    /**
+     * Handles on close.
+     */
+    protected onClose(): void {
+        this.isOpen.set(false);
+    }
 }

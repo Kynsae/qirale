@@ -17,7 +17,7 @@
 
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 10px;
     box-sizing: border-box;
 
     background-color: var(--surface-050);
@@ -37,12 +37,15 @@
     &__section-name {
         color: var(--surface-500);
         padding: var(--space-xs);
-        margin-bottom: var(--space-xs);
         font-size: 11px;
     }
 
     &__label {
         margin-right: var(--space-md);
+    }
+
+    &__items {
+
     }
 
     &__item {
