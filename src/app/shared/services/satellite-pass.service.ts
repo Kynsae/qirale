@@ -19,11 +19,19 @@ import { UserLocationService } from "./user-location.service";
 const PASS_SEARCH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const PASS_SAMPLE_INTERVAL_MS = 60 * 1000;
 const MAX_BACKWARD_SEARCH_MS = 2 * 24 * 60 * 60 * 1000;
+const EMPTY_PASS_CACHE_RETRY_MS = 60 * 1000;
 
 export interface SatellitePass {
     aos: number;
     peak: number;
     los: number;
+}
+
+interface CachedNextPass {
+    locationKey: string;
+    calculatedFrom: number;
+    expiresAt: number;
+    pass: SatellitePass | null;
 }
 
 export interface SatelliteMetrics {
@@ -41,6 +49,7 @@ const BRIGHTNESS_REFERENCE_RANGE_KM = 500;
 @Service()
 export class SatellitePassService {
     private readonly locationService = inject(UserLocationService);
+    private readonly nextPassCache = new WeakMap<Satellite, CachedNextPass>();
 
     /**
      * Calculates the next horizon-to-horizon pass visible from the saved location.
@@ -55,8 +64,22 @@ export class SatellitePassService {
         const coordinates = this.locationService.location();
         if (!coordinates || !satellite) return null;
 
+        const locationKey = `${coordinates[0]},${coordinates[1]}`;
+        const cached = this.nextPassCache.get(satellite);
+        if (
+            cached &&
+            cached.locationKey === locationKey &&
+            fromTime >= cached.calculatedFrom &&
+            fromTime < cached.expiresAt
+        ) {
+            return cached.pass;
+        }
+
         const satrec = this.createSatRec(satellite);
-        if (!satrec) return null;
+        if (!satrec) {
+            this.cacheNextPass(satellite, locationKey, fromTime, null);
+            return null;
+        }
 
         const observer = {
             latitude: degreesToRadians(coordinates[0]),
@@ -74,7 +97,10 @@ export class SatellitePassService {
         };
 
         const startingElevation = elevationAt(fromTime);
-        if (startingElevation === null) return null;
+        if (startingElevation === null) {
+            this.cacheNextPass(satellite, locationKey, fromTime, null);
+            return null;
+        }
 
         let aos: number | null = null;
         if (startingElevation >= 0) {
@@ -85,7 +111,10 @@ export class SatellitePassService {
                 belowTime -= PASS_SAMPLE_INTERVAL_MS
             ) {
                 const elevation = elevationAt(belowTime);
-                if (elevation === null) return null;
+                if (elevation === null) {
+                    this.cacheNextPass(satellite, locationKey, fromTime, null);
+                    return null;
+                }
                 if (elevation < 0) {
                     aos = this.findHorizonCrossing(belowTime, aboveTime, elevationAt);
                     break;
@@ -101,7 +130,10 @@ export class SatellitePassService {
                 aboveTime += PASS_SAMPLE_INTERVAL_MS
             ) {
                 const elevation = elevationAt(aboveTime);
-                if (elevation === null) return null;
+                if (elevation === null) {
+                    this.cacheNextPass(satellite, locationKey, fromTime, null);
+                    return null;
+                }
                 if (elevation >= 0) {
                     aos = this.findHorizonCrossing(belowTime, aboveTime, elevationAt);
                     break;
@@ -110,7 +142,10 @@ export class SatellitePassService {
             }
         }
 
-        if (aos === null) return null;
+        if (aos === null) {
+            this.cacheNextPass(satellite, locationKey, fromTime, null);
+            return null;
+        }
 
         let aboveTime = aos;
         let los: number | null = null;
@@ -129,7 +164,10 @@ export class SatellitePassService {
             aboveTime = belowTime;
         }
 
-        if (los === null) return null;
+        if (los === null) {
+            this.cacheNextPass(satellite, locationKey, fromTime, null);
+            return null;
+        }
 
         let peakTime = aos;
         let peakElevation = elevationAt(aos) ?? Number.NEGATIVE_INFINITY;
@@ -149,7 +187,9 @@ export class SatellitePassService {
         const peakEnd = Math.min(los, peakTime + PASS_SAMPLE_INTERVAL_MS);
         peakTime = this.findPeak(peakStart, peakEnd, elevationAt);
 
-        return { aos, peak: peakTime, los };
+        const pass = { aos, peak: peakTime, los };
+        this.cacheNextPass(satellite, locationKey, fromTime, pass);
+        return pass;
     }
 
     /**
@@ -372,6 +412,20 @@ export class SatellitePassService {
         } catch {
             return null;
         }
+    }
+
+    private cacheNextPass(
+        satellite: Satellite,
+        locationKey: string,
+        fromTime: number,
+        pass: SatellitePass | null
+    ): void {
+        this.nextPassCache.set(satellite, {
+            locationKey,
+            calculatedFrom: fromTime,
+            expiresAt: pass ? pass.los : fromTime + EMPTY_PASS_CACHE_RETRY_MS,
+            pass
+        });
     }
 
     private findHorizonCrossing(

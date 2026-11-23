@@ -31,6 +31,10 @@ export class SatellitePositionStore implements OnDestroy {
     private activeSatellites: readonly Satellite[] = [];
     private readonly activeSatelliteIds = new Set<string>();
     private readonly indexById = new Map<string, number>();
+    private readonly handleVisibilityChange = (): void => {
+        if (typeof document === "undefined") return;
+        this.worker?.postMessage({ type: "setPaused", paused: document.hidden });
+    };
 
     constructor() {
         if (typeof Worker === "undefined") {
@@ -56,6 +60,10 @@ export class SatellitePositionStore implements OnDestroy {
         this.worker.onmessageerror = (): void => {
             console.error("Could not read the satellite propagation worker response.");
         };
+        if (typeof document !== "undefined") {
+            document.addEventListener("visibilitychange", this.handleVisibilityChange);
+            this.handleVisibilityChange();
+        }
     }
 
     setCatalog(satellites: readonly Satellite[]): void {
@@ -160,6 +168,9 @@ export class SatellitePositionStore implements OnDestroy {
     }
 
     ngOnDestroy(): void {
+        if (typeof document !== "undefined") {
+            document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+        }
         this.worker?.terminate();
     }
 

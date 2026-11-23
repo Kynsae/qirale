@@ -7,7 +7,7 @@ export interface SatellitePositionSnapshot {
     positions: Float32Array;
     /** Validity flags aligned with positions; invalid rows keep their slot and are hidden. */
     validPositionMask: Uint8Array;
-    /** Active-state flags and catalog row indexes aligned with the uncompressed position slots. */
+    /** Active flags aligned with positions; zero means inactive. */
     activeSatelliteMask: Uint8Array;
     catalogIndices: Uint32Array;
 }
@@ -38,6 +38,7 @@ export type SatellitePropagationRequest =
           catalogRevision: number;
           requestId: number;
       }
+    | { type: "setPaused"; paused: boolean }
     | {
           type: "setActiveSatellites";
           catalogRevision: number;

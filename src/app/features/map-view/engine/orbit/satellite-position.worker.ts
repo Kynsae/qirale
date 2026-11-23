@@ -25,7 +25,7 @@ import type {
 import { SATELLITE_ORBIT_POSITION_STRIDE } from "./satellite-position.model";
 
 /** CONSTANTS */
-const POSITION_UPDATE_INTERVAL_MS = 1000;
+const POSITION_UPDATE_INTERVAL_MS = 2000;
 // Keep upcoming samples overlapping so the renderer can coast through worker computation time.
 const POSITION_SAMPLE_DURATION_MS = 10_000;
 const ORBIT_REFRESH_INTERVAL_MS = POSITION_UPDATE_INTERVAL_MS;
@@ -50,6 +50,7 @@ let selectedOrbitRequestId = 0;
 let lastOrbitSampleTime = 0;
 let activeSatellitesRevision = 0;
 let catalogReady = false;
+let positionUpdatesPaused = false;
 let pendingActiveSatellitesTimer: number | undefined;
 let periodicTimer: number | undefined;
 let disposeRuntime: (() => void) | undefined;
@@ -67,6 +68,21 @@ workerScope.onmessage = ({ data }): void => {
                 );
             }
         );
+        return;
+    }
+
+    if (data.type === "setPaused") {
+        positionUpdatesPaused = data.paused;
+        if (positionUpdatesPaused) {
+            stopPeriodicUpdates();
+            if (pendingActiveSatellitesTimer !== undefined) {
+                clearTimeout(pendingActiveSatellitesTimer);
+                pendingActiveSatellitesTimer = undefined;
+            }
+        } else if (catalogReady) {
+            startPeriodicUpdates();
+            schedulePositionUpdate(0);
+        }
         return;
     }
 
@@ -191,9 +207,7 @@ async function initializeCatalog(
 
     catalogReady = true;
     workerScope.postMessage({ type: "initialized", catalogRevision });
-    periodicTimer = setInterval(() => {
-        if (catalogRecords.length > 0) publishPositions?.();
-    }, POSITION_UPDATE_INTERVAL_MS);
+    startPeriodicUpdates();
     schedulePositionUpdate(0);
 }
 
@@ -309,6 +323,7 @@ function reportError(catalogRevision: number, message: string): void {
 }
 
 function schedulePositionUpdate(delay: number): void {
+    if (positionUpdatesPaused) return;
     if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
     pendingActiveSatellitesTimer = setTimeout(() => {
         pendingActiveSatellitesTimer = undefined;
@@ -316,11 +331,23 @@ function schedulePositionUpdate(delay: number): void {
     }, delay);
 }
 
+function startPeriodicUpdates(): void {
+    if (positionUpdatesPaused || periodicTimer !== undefined || catalogRecords.length === 0) {
+        return;
+    }
+    periodicTimer = setInterval(() => publishPositions?.(), POSITION_UPDATE_INTERVAL_MS);
+}
+
+function stopPeriodicUpdates(): void {
+    if (periodicTimer === undefined) return;
+    clearInterval(periodicTimer);
+    periodicTimer = undefined;
+}
+
 function stopRuntime(): void {
     catalogReady = false;
-    if (periodicTimer !== undefined) clearInterval(periodicTimer);
+    stopPeriodicUpdates();
     if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
-    periodicTimer = undefined;
     pendingActiveSatellitesTimer = undefined;
     satelliteRecords = [];
     catalogRecords = [];

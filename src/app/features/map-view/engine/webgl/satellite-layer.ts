@@ -27,17 +27,17 @@ import { createShaderProgram } from "./shader-program";
 
 /** CONSTANTS */
 const SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 10;
-const HIGHLIGHTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
-const UNHIGHLIGHTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
-const UNHIGHLIGHTED_SATELLITE_OPACITY = 0.45;
-const HIGHLIGHTED_SATELLITE_OPACITY = 0.85;
+const EMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
+const DEEMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
+const DEEMPHASIZED_SATELLITE_OPACITY = 0.45;
+const EMPHASIZED_SATELLITE_OPACITY = 0.85;
 const SELECTED_SATELLITE_OPACITY = 1;
 const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
 const SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS = 15;
 const SATELLITE_HOVER_RING_GAP_CSS_PIXELS = 4;
 const SATELLITE_HOVER_RING_WIDTH_CSS_PIXELS = 2;
 const SATELLITE_HOVER_DELAY_MS = 30;
-const SATELLITE_HOVER_CHECK_INTERVAL_MS = 1000 / 15;
+const SATELLITE_HOVER_CHECK_INTERVAL_MS = 1000 / 10;
 const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 5;
 const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3.5;
 const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
@@ -66,7 +66,7 @@ interface HoverOptions {
     clientX?: number | null;
     clientY?: number | null;
     applyHoverDelay?: boolean;
-    highlightedOnly?: boolean;
+    emphasizedOnly?: boolean;
     hitRadiusCssPixels?: number;
 }
 
@@ -209,25 +209,25 @@ export class SatelliteLayer {
             const catalogIndex = snapshot.catalogIndices[satellite];
             const isSelected = this.selectedSatelliteCatalogIndex === catalogIndex;
             const isActive = snapshot.activeSatelliteMask[satellite] > 0;
-            const isHighlighted =
+            const isEmphasized =
                 this.selectedSatelliteCatalogIndex === null ? isActive : isSelected;
             if (
                 satelliteOrderUnchanged &&
                 (renderPositions[renderOffset + SATELLITE_POSITION_STRIDE] !==
-                    (isHighlighted ? 1 : 0) ||
+                    (isEmphasized ? 1 : 0) ||
                     renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 3] !==
                         (isSelected ? 1 : 0))
             ) {
                 this.queueAppearanceAnimation(satellite);
             }
-            const targetPointSize = this.getPointSize(isSelected, isHighlighted);
-            const targetOpacity = this.getOpacity(isSelected, isHighlighted);
+            const targetPointSize = this.getPointSize(isSelected, isEmphasized);
+            const targetOpacity = this.getOpacity(isSelected, isEmphasized);
             if (!satelliteOrderUnchanged) opacities[satellite] = targetOpacity;
             for (let component = 0; component < SATELLITE_POSITION_STRIDE; component += 1) {
                 renderPositions[renderOffset + component] =
                     snapshot.positions[sourceOffset + component];
             }
-            renderPositions[renderOffset + SATELLITE_POSITION_STRIDE] = isHighlighted ? 1 : 0;
+            renderPositions[renderOffset + SATELLITE_POSITION_STRIDE] = isEmphasized ? 1 : 0;
             renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 1] = opacities[satellite];
             renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 2] = satelliteOrderUnchanged
                 ? renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 2]
@@ -288,14 +288,14 @@ export class SatelliteLayer {
             const isSelected =
                 catalogIndex !== null && this.satelliteCatalogIndices[index] === catalogIndex;
             const isActive = (this.activeSatelliteMask[index] ?? 0) > 0;
-            const isHighlighted = catalogIndex === null ? isActive : isSelected;
-            const highlightFlagOffset = renderOffset + SATELLITE_POSITION_STRIDE;
-            const opacityOffset = highlightFlagOffset + 1;
-            const pointSizeOffset = highlightFlagOffset + 2;
-            const selectedFlagOffset = highlightFlagOffset + 3;
+            const isEmphasized = catalogIndex === null ? isActive : isSelected;
+            const emphasisFlagOffset = renderOffset + SATELLITE_POSITION_STRIDE;
+            const opacityOffset = emphasisFlagOffset + 1;
+            const pointSizeOffset = emphasisFlagOffset + 2;
+            const selectedFlagOffset = emphasisFlagOffset + 3;
             const selectedFlag = isSelected ? 1 : 0;
-            const targetOpacity = this.getOpacity(isSelected, isHighlighted);
-            const targetPointSize = this.getPointSize(isSelected, isHighlighted);
+            const targetOpacity = this.getOpacity(isSelected, isEmphasized);
+            const targetPointSize = this.getPointSize(isSelected, isEmphasized);
             if (Math.abs(this.satelliteOpacities[index] - targetOpacity) >= 0.002) {
                 this.queueAppearanceAnimation(index);
             } else if (this.satelliteOpacities[index] !== targetOpacity) {
@@ -303,13 +303,13 @@ export class SatelliteLayer {
                 opacityChanged = true;
             }
             if (
-                this.satellitePositions[highlightFlagOffset] === (isHighlighted ? 1 : 0) &&
+                this.satellitePositions[emphasisFlagOffset] === (isEmphasized ? 1 : 0) &&
                 this.satellitePositions[pointSizeOffset] === targetPointSize &&
                 this.satellitePositions[selectedFlagOffset] === selectedFlag
             ) {
                 continue;
             }
-            this.satellitePositions[highlightFlagOffset] = isHighlighted ? 1 : 0;
+            this.satellitePositions[emphasisFlagOffset] = isEmphasized ? 1 : 0;
             this.satellitePositions[opacityOffset] = this.satelliteOpacities[index];
             this.satellitePositions[pointSizeOffset] = targetPointSize;
             this.satellitePositions[selectedFlagOffset] = selectedFlag;
@@ -687,7 +687,7 @@ export class SatelliteLayer {
             clientX,
             clientY,
             applyHoverDelay: false,
-            highlightedOnly: false,
+            emphasizedOnly: false,
             hitRadiusCssPixels: SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS
         });
         if (markerIndex < 0) {
@@ -703,7 +703,7 @@ export class SatelliteLayer {
             this.onSatelliteClick(null);
             return;
         }
-        // Only select a satellite whose delayed active or selected highlight is visible.
+        // Only select a satellite whose delayed active or selected marker is emphasized.
         if (markerIndex !== this.hoveredSatelliteIndex) return;
         this.onSatelliteClick(catalogIndex ?? null);
     }
@@ -725,7 +725,7 @@ export class SatelliteLayer {
             clientX = this.pointerClientX,
             clientY = this.pointerClientY,
             applyHoverDelay = true,
-            highlightedOnly = true,
+            emphasizedOnly = true,
             hitRadiusCssPixels = SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS
         } = options;
         if (clientX === null || clientY === null || this.satelliteCount === 0) {
@@ -765,7 +765,7 @@ export class SatelliteLayer {
             const offset = index * SATELLITE_RENDER_STRIDE;
             if (this.satelliteValidPositionMask[index] === 0) continue;
             if (
-                highlightedOnly &&
+                emphasizedOnly &&
                 this.satellitePositions[offset + SATELLITE_POSITION_STRIDE] < 0.5
             ) {
                 continue;
@@ -904,10 +904,10 @@ export class SatelliteLayer {
             const index = this.appearanceAnimationIndices[cursor];
             if (index === undefined) break;
             const renderOffset = index * SATELLITE_RENDER_STRIDE;
-            const highlightFlagOffset = renderOffset + SATELLITE_POSITION_STRIDE;
-            const isHighlighted = this.satellitePositions[highlightFlagOffset] > 0.5;
-            const isSelected = this.satellitePositions[highlightFlagOffset + 3] > 0.5;
-            const targetOpacity = this.getOpacity(isSelected, isHighlighted);
+            const emphasisFlagOffset = renderOffset + SATELLITE_POSITION_STRIDE;
+            const isEmphasized = this.satellitePositions[emphasisFlagOffset] > 0.5;
+            const isSelected = this.satellitePositions[emphasisFlagOffset + 3] > 0.5;
+            const targetOpacity = this.getOpacity(isSelected, isEmphasized);
             const currentOpacity = this.satelliteOpacities[index];
             const remainingOpacity = targetOpacity - currentOpacity;
             const nextOpacity =
@@ -965,16 +965,16 @@ export class SatelliteLayer {
         this.appearanceAnimationActive = false;
     }
 
-    private getOpacity(isSelected: boolean, isHighlighted: boolean): number {
+    private getOpacity(isSelected: boolean, isEmphasized: boolean): number {
         if (isSelected) return SELECTED_SATELLITE_OPACITY;
-        return isHighlighted ? HIGHLIGHTED_SATELLITE_OPACITY : UNHIGHLIGHTED_SATELLITE_OPACITY;
+        return isEmphasized ? EMPHASIZED_SATELLITE_OPACITY : DEEMPHASIZED_SATELLITE_OPACITY;
     }
 
-    private getPointSize(isSelected: boolean, isHighlighted: boolean): number {
+    private getPointSize(isSelected: boolean, isEmphasized: boolean): number {
         if (isSelected) return SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS;
-        return isHighlighted
-            ? HIGHLIGHTED_SATELLITE_POINT_SIZE_CSS_PIXELS
-            : UNHIGHLIGHTED_SATELLITE_POINT_SIZE_CSS_PIXELS;
+        return isEmphasized
+            ? EMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS
+            : DEEMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS;
     }
 
     private resetHover(): void {
