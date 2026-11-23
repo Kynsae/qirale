@@ -102,7 +102,9 @@ export class MapView implements AfterViewInit, OnDestroy {
                     this.satellitePositions.selectSatellite(catalogIndex);
                     if (satellite) console.log("Selected satellite:", satellite);
                 },
-                () => this.satellitePositions.stopFollowingSatellite()
+                () => this.satellitePositions.stopFollowingSatellite(),
+                () => this.simulationClock.getCurrentTime(),
+                () => this.simulationClock.isPlaying()
             );
             this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSimulationTime(this.simulationClock.currentTime());

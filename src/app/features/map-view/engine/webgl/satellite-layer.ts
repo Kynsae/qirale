@@ -1,3 +1,4 @@
+import { gstime } from "satellite.js";
 import {
     SATELLITE_ORBIT_POSITION_STRIDE,
     SATELLITE_GLOBE_END_OFFSET,
@@ -357,8 +358,8 @@ export class SatelliteLayer {
         const vertexCount = segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE;
         const progressStep = 1 / (orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1);
 
-        // Refresh the active path in place. This keeps its earth orientation aligned with the
-        // live dot without deleting the visible orbit or restarting its reveal animation.
+        // Refresh the active path in place so its first sample continues to meet the live dot,
+        // without deleting the visible orbit or restarting its reveal animation.
         if (isSameSatellite && this.selectedOrbit) {
             const currentOrbit = this.selectedOrbit;
             this.gl.bindBuffer(this.gl.ARRAY_BUFFER, currentOrbit.buffer);
@@ -395,9 +396,9 @@ export class SatelliteLayer {
         this.gl.bufferData(this.gl.ARRAY_BUFFER, segmentVertices, this.gl.DYNAMIC_DRAW);
         const stride = ORBIT_SEGMENT_VERTEX_STRIDE * Float32Array.BYTES_PER_ELEMENT;
         const orbitAttributes: Array<{ name: string; size: number; offset: number }> = [
-            { name: "a_startGlobe", size: 3, offset: 0 },
+            { name: "a_startEci", size: 3, offset: 0 },
             { name: "a_startMap", size: 2, offset: 3 * Float32Array.BYTES_PER_ELEMENT },
-            { name: "a_endGlobe", size: 3, offset: 5 * Float32Array.BYTES_PER_ELEMENT },
+            { name: "a_endEci", size: 3, offset: 5 * Float32Array.BYTES_PER_ELEMENT },
             { name: "a_endMap", size: 2, offset: 8 * Float32Array.BYTES_PER_ELEMENT },
             { name: "a_endpoint", size: 1, offset: 10 * Float32Array.BYTES_PER_ELEMENT },
             { name: "a_side", size: 1, offset: 11 * Float32Array.BYTES_PER_ELEMENT },
@@ -567,6 +568,7 @@ export class SatelliteLayer {
 
         this.gl.useProgram(program);
         this.bindings.setUniform1i(program, "u_isGlobe", view.mode === "globe" ? 1 : 0);
+        this.bindings.setUniform1f(program, "u_globeGmst", gstime(new Date(this.simulationTime)));
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);

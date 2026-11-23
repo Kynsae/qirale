@@ -7,7 +7,6 @@ import {
     GmstCalculator,
     createSingleThreadRuntime,
     constants,
-    eciToEcf,
     eciToGeodetic,
     gstime,
     propagate,
@@ -184,7 +183,6 @@ async function initializeCatalog(
 
         const propagationTime = simulationTime;
         const sampleDurationMs = POSITION_SAMPLE_DURATION_MS * playbackRate;
-        const referenceGmst = gstime(new Date(propagationTime));
         propagator.setSatRecs(catalogRecords);
         propagator.setDates([
             new Date(propagationTime),
@@ -197,15 +195,12 @@ async function initializeCatalog(
         const packedCatalogIndices = new Uint32Array(catalogRecords.length);
         const validPositionMask = new Uint8Array(catalogRecords.length);
         const positions = packSatellitePositions(
-            raw.eci.position,
-            raw.eci.velocity,
             raw.ecfPosition,
             raw.geodeticPosition,
             raw.ecfVelocity,
             raw.eci.error,
             catalogRecords.length,
             sampleDurationMs,
-            referenceGmst,
             catalogRecordIndices,
             activeSatelliteIndices,
             activeSatelliteMask,
@@ -261,7 +256,6 @@ function publishOrbit(catalogIndex: number, requestId: number): void {
     const orbitRecord: SatRec = { ...record };
     const sampleTime = simulationTime;
     lastOrbitSampleTime = sampleTime;
-    const referenceGmst = gstime(new Date(sampleTime));
     const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
     const orbitPathStartTime = sampleTime;
     const orbitPathDurationMs = periodMs;
@@ -276,10 +270,9 @@ function publishOrbit(catalogIndex: number, requestId: number): void {
         const propagated = propagate(orbitRecord, date, { communityDecayCheckEnabled: true });
         if (!propagated?.position) break;
 
-        // The globe path is the orbital plane at the start epoch; the Mercator path is the
-        // future Earth-fixed ground track, so only its longitude advances with GMST.
         const gmst = gstime(date);
-        const ecf = eciToEcf(propagated.position, referenceGmst);
+        // Keep the orbit shape in its inertial frame. The globe renderer rotates the complete
+        // path using the current GMST, while this map path follows Earth's rotation per sample.
         const geodetic = eciToGeodetic(propagated.position, gmst);
         let longitude = geodetic.longitude;
         if (previousLongitude !== null) {
@@ -287,23 +280,23 @@ function publishOrbit(catalogIndex: number, requestId: number): void {
             while (longitude - previousLongitude < -Math.PI) longitude += TWO_PI;
         }
         const offset = sampleCount * SATELLITE_ORBIT_POSITION_STRIDE;
-        const globeX = ecf.y / constants.earthRadius;
-        const globeY = ecf.z / constants.earthRadius;
-        const globeZ = ecf.x / constants.earthRadius;
+        const eciX = propagated.position.x / constants.earthRadius;
+        const eciY = propagated.position.y / constants.earthRadius;
+        const eciZ = propagated.position.z / constants.earthRadius;
         const mapY = mercatorY((geodetic.latitude * 180) / Math.PI);
         if (
-            !Number.isFinite(globeX) ||
-            !Number.isFinite(globeY) ||
-            !Number.isFinite(globeZ) ||
+            !Number.isFinite(eciX) ||
+            !Number.isFinite(eciY) ||
+            !Number.isFinite(eciZ) ||
             !Number.isFinite(longitude) ||
             !Number.isFinite(mapY)
         ) {
             break;
         }
 
-        positions[offset] = globeX;
-        positions[offset + 1] = globeY;
-        positions[offset + 2] = globeZ;
+        positions[offset] = eciX;
+        positions[offset + 1] = eciY;
+        positions[offset + 2] = eciZ;
         positions[offset + 3] = longitude;
         positions[offset + 4] = mapY;
         previousLongitude = longitude;

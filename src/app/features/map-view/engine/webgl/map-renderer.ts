@@ -36,8 +36,6 @@ export type { MapViewMode } from "../../models/map-view-mode";
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
-const DYNAMIC_FRAME_INTERVAL_MS = 1000 / 30;
-const SUN_REFRESH_INTERVAL_MS = 100;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
@@ -93,13 +91,7 @@ export class MapRenderer implements MapRendererPort {
     private dayNightTransitionStartAmount = 0;
     private dayNightTransitionStartTime: number | null = null;
     private sunDirection: Float32Array = DEFAULT_SUN_DIRECTION;
-    private lastSunRefreshTime = Number.NEGATIVE_INFINITY;
     private animationFrame = 0;
-    private dynamicFrameTimer: number | undefined;
-    private forceNextFrame = true;
-    private lastAnimationFrameTime = 0;
-    private animationFrameIntervalMs = 1000 / 60;
-    private lastRenderedFrameTime = 0;
     private isDestroyed = false;
     private isFailed = false;
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
@@ -130,7 +122,9 @@ export class MapRenderer implements MapRendererPort {
         private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
         onSatelliteClick: (catalogIndex: number | null) => void,
-        private readonly onFollowCancelled: () => void
+        private readonly onFollowCancelled: () => void,
+        private readonly getCurrentSimulationTime: () => number,
+        private readonly isSimulationPlaying: () => boolean
     ) {
         const context = canvas.getContext("webgl2", {
             alpha: false,
@@ -345,12 +339,8 @@ export class MapRenderer implements MapRendererPort {
         }
         this.simulationTime = timestamp;
         this.satelliteLayer.setSimulationTime(timestamp);
-        if (
-            this.dayNightEnabled &&
-            performance.now() - this.lastSunRefreshTime >= SUN_REFRESH_INTERVAL_MS
-        ) {
+        if (this.dayNightEnabled) {
             this.sunDirection = calculateSunDirection(new Date(timestamp));
-            this.lastSunRefreshTime = performance.now();
             this.invalidate();
         } else {
             this.invalidateMarkers();
@@ -364,7 +354,6 @@ export class MapRenderer implements MapRendererPort {
         this.camera.setMode(mode);
         if (this.dayNightEnabled) {
             this.sunDirection = calculateSunDirection(new Date(this.simulationTime));
-            this.lastSunRefreshTime = performance.now();
         }
     }
 
@@ -376,7 +365,6 @@ export class MapRenderer implements MapRendererPort {
         this.dayNightTransitionStartTime = performance.now();
         if (enabled) {
             this.sunDirection = calculateSunDirection(new Date(this.simulationTime));
-            this.lastSunRefreshTime = performance.now();
         }
         this.invalidate();
     }
@@ -625,32 +613,7 @@ export class MapRenderer implements MapRendererPort {
 
     private scheduleFrame(): void {
         if (this.isDestroyed || this.isFailed || document.hidden) return;
-        if (this.dynamicFrameTimer !== undefined) {
-            window.clearTimeout(this.dynamicFrameTimer);
-            this.dynamicFrameTimer = undefined;
-        }
-        this.forceNextFrame = true;
         this.scheduleContinuousFrame();
-    }
-
-    private scheduleDynamicFrame(): void {
-        if (
-            this.isDestroyed ||
-            this.isFailed ||
-            document.hidden ||
-            this.animationFrame !== 0 ||
-            this.dynamicFrameTimer !== undefined
-        ) {
-            return;
-        }
-
-        // Leave one display refresh for requestAnimationFrame, avoiding an extra skipped
-        // callback while keeping dynamic map content at its 30 Hz target.
-        const delay = Math.max(0, DYNAMIC_FRAME_INTERVAL_MS - this.animationFrameIntervalMs);
-        this.dynamicFrameTimer = window.setTimeout(() => {
-            this.dynamicFrameTimer = undefined;
-            this.scheduleContinuousFrame();
-        }, delay);
     }
 
     private scheduleContinuousFrame(): void {
@@ -662,39 +625,15 @@ export class MapRenderer implements MapRendererPort {
     private cancelScheduledFrame(): void {
         if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
         this.animationFrame = 0;
-        if (this.dynamicFrameTimer !== undefined) {
-            window.clearTimeout(this.dynamicFrameTimer);
-            this.dynamicFrameTimer = undefined;
-        }
     }
 
     /** FRAME HANDLER */
     private readonly renderFrame = (time: number): void => {
         this.animationFrame = 0;
         if (this.isDestroyed || this.isFailed) return;
-        if (this.lastAnimationFrameTime > 0) {
-            const frameInterval = time - this.lastAnimationFrameTime;
-            if (frameInterval > 0 && frameInterval < 100) {
-                this.animationFrameIntervalMs = frameInterval;
-            }
-        }
-        this.lastAnimationFrameTime = time;
+        this.updateSimulationTimeForFrame();
 
-        const forceFrame = this.forceNextFrame;
-        this.forceNextFrame = false;
         const cameraIsAnimating = this.camera.isZoomAnimating || this.camera.isCenterAnimating;
-        const transitionIsAnimating = this.dayNightTransitionStartTime !== null;
-        if (
-            !forceFrame &&
-            !cameraIsAnimating &&
-            !transitionIsAnimating &&
-            time - this.lastRenderedFrameTime < DYNAMIC_FRAME_INTERVAL_MS
-        ) {
-            this.scheduleDynamicFrame();
-            return;
-        }
-        this.lastRenderedFrameTime = time;
-
         const dayNightTransitionActive = this.advanceDayNightTransition(time);
         const zoomWasActive = this.camera.isZoomAnimating;
         const centerWasActive = this.camera.isCenterAnimating;
@@ -730,15 +669,24 @@ export class MapRenderer implements MapRendererPort {
             (this.satelliteLayer.hasSatellites &&
                 this.surfaceLayer.isReady &&
                 this.satelliteLayer.isReady) ||
-            this.satelliteLayer.hasSelectedOrbit;
-        if (shouldContinueRendering) {
-            if (cameraStillAnimating || dayNightTransitionActive) {
-                this.scheduleContinuousFrame();
-            } else {
-                this.scheduleDynamicFrame();
-            }
-        }
+            this.satelliteLayer.hasSelectedOrbit ||
+            (this.dayNightEnabled &&
+                this.isSimulationPlaying() &&
+                this.surfaceLayer.isReady &&
+                this.satelliteLayer.isReady);
+        if (shouldContinueRendering) this.scheduleContinuousFrame();
     };
+
+    private updateSimulationTimeForFrame(): void {
+        const timestamp = this.getCurrentSimulationTime();
+        if (!Number.isFinite(timestamp) || timestamp === this.simulationTime) return;
+        this.simulationTime = timestamp;
+        this.satelliteLayer.setSimulationTime(timestamp);
+        if (this.dayNightEnabled) {
+            this.sunDirection = calculateSunDirection(new Date(timestamp));
+            this.baseSceneDirty = true;
+        }
+    }
 
     private advanceDayNightTransition(time: number): boolean {
         const startTime = this.dayNightTransitionStartTime;

@@ -31,15 +31,12 @@ interface ProjectedTangent {
 
 /** Pack two propagated samples and their projected velocities for Hermite interpolation. */
 export function packSatellitePositions(
-    eciPositions: Float64Array,
-    eciVelocities: Float64Array,
     ecfPositions: Float64Array,
     geodeticPositions: Float64Array,
     ecfVelocities: Float64Array,
     errors: Int8Array,
     satelliteCount: number,
     sampleDurationMs: number,
-    referenceGmst: number,
     catalogIndices: readonly number[],
     activeSatelliteIndices: ReadonlySet<number>,
     activeSatelliteMask: Uint8Array,
@@ -49,8 +46,6 @@ export function packSatellitePositions(
     const packed = new Float32Array(satelliteCount * SATELLITE_POSITION_STRIDE);
     const earthRadius = constants.earthRadius;
     const durationSeconds = sampleDurationMs / 1000;
-    const cosReferenceGmst = Math.cos(referenceGmst);
-    const sinReferenceGmst = Math.sin(referenceGmst);
 
     for (let satellite = 0; satellite < satelliteCount; satellite += 1) {
         const catalogIndex = catalogIndices[satellite] ?? satellite;
@@ -60,8 +55,6 @@ export function packSatellitePositions(
         const secondDateIndex = firstDateIndex + 1;
         if (errors[firstDateIndex] !== 0 || errors[secondDateIndex] !== 0) continue;
 
-        const firstEciOffset = firstDateIndex * 3;
-        const secondEciOffset = secondDateIndex * 3;
         const firstEcfOffset = firstDateIndex * 3;
         const secondEcfOffset = secondDateIndex * 3;
         const firstGeoOffset = firstDateIndex * 3;
@@ -72,50 +65,29 @@ export function packSatellitePositions(
         while (secondLongitude - firstLongitude > Math.PI) secondLongitude -= TWO_PI;
         while (secondLongitude - firstLongitude < -Math.PI) secondLongitude += TWO_PI;
 
-        // Keep the globe orbit in one inertial orientation for this snapshot. The Mercator
-        // coordinates below remain Earth-fixed at each sample time, so they form a ground track.
-        const firstGlobeX =
-            (-eciPositions[firstEciOffset] * sinReferenceGmst +
-                eciPositions[firstEciOffset + 1] * cosReferenceGmst) /
-            earthRadius;
-        const firstGlobeY = eciPositions[firstEciOffset + 2] / earthRadius;
-        const firstGlobeZ =
-            (eciPositions[firstEciOffset] * cosReferenceGmst +
-                eciPositions[firstEciOffset + 1] * sinReferenceGmst) /
-            earthRadius;
+        // Each endpoint is Earth-fixed at its own propagation time, including Earth's rotation.
+        const firstGlobeX = ecfPositions[firstEcfOffset + 1] / earthRadius;
+        const firstGlobeY = ecfPositions[firstEcfOffset + 2] / earthRadius;
+        const firstGlobeZ = ecfPositions[firstEcfOffset] / earthRadius;
         const firstMapY = mercatorY((geodeticPositions[firstGeoOffset] * 180) / Math.PI);
-        const secondGlobeX =
-            (-eciPositions[secondEciOffset] * sinReferenceGmst +
-                eciPositions[secondEciOffset + 1] * cosReferenceGmst) /
-            earthRadius;
-        const secondGlobeY = eciPositions[secondEciOffset + 2] / earthRadius;
-        const secondGlobeZ =
-            (eciPositions[secondEciOffset] * cosReferenceGmst +
-                eciPositions[secondEciOffset + 1] * sinReferenceGmst) /
-            earthRadius;
+        const secondGlobeX = ecfPositions[secondEcfOffset + 1] / earthRadius;
+        const secondGlobeY = ecfPositions[secondEcfOffset + 2] / earthRadius;
+        const secondGlobeZ = ecfPositions[secondEcfOffset] / earthRadius;
         const secondMapY = mercatorY((geodeticPositions[secondGeoOffset] * 180) / Math.PI);
         const firstTangent = getProjectedTangent(
-            eciVelocities,
             ecfPositions,
             geodeticPositions,
             ecfVelocities,
-            firstEciOffset,
             firstEcfOffset,
             firstGeoOffset,
-            cosReferenceGmst,
-            sinReferenceGmst,
             durationSeconds
         );
         const secondTangent = getProjectedTangent(
-            eciVelocities,
             ecfPositions,
             geodeticPositions,
             ecfVelocities,
-            secondEciOffset,
             secondEcfOffset,
             secondGeoOffset,
-            cosReferenceGmst,
-            sinReferenceGmst,
             durationSeconds
         );
 
@@ -165,29 +137,15 @@ export function packSatellitePositions(
 }
 
 function getProjectedTangent(
-    eciVelocities: Float64Array,
     ecfPositions: Float64Array,
     geodeticPositions: Float64Array,
     ecfAxisVelocities: Float64Array,
-    eciOffset: number,
     ecfOffset: number,
     geodeticOffset: number,
-    cosReferenceGmst: number,
-    sinReferenceGmst: number,
     durationSeconds: number
 ): ProjectedTangent {
-    // Globe positions use a fixed frame for the duration of each snapshot, so rotate their
-    // inertial velocity into that same frame without subtracting Earth's rotation.
-    const globeXVelocity =
-        -eciVelocities[eciOffset] * sinReferenceGmst +
-        eciVelocities[eciOffset + 1] * cosReferenceGmst;
-    const globeZVelocity =
-        eciVelocities[eciOffset] * cosReferenceGmst +
-        eciVelocities[eciOffset + 1] * sinReferenceGmst;
-    const globeYVelocity = eciVelocities[eciOffset + 2];
-
-    // satellite.js 7.1 rotates ECI velocity into ECF axes but leaves the rotating-frame
-    // component in place. Remove omega x r to get the derivative of the ECF position.
+    // satellite.js 7.1 rotates ECI velocity into ECF axes without subtracting the frame
+    // rotation term. Apply v_ecef = Rv_eci - omega x r_ecef for Earth-fixed motion.
     const velocityX =
         ecfAxisVelocities[ecfOffset] +
         EARTH_ROTATION_RATE_RADIANS_PER_SECOND * ecfPositions[ecfOffset + 1];
@@ -219,9 +177,9 @@ function getProjectedTangent(
         Math.abs(latitudeDegrees) >= MERCATOR_MAX_LATITUDE ? 0 : latitudeRate / cosLatitude;
 
     return {
-        globeX: (globeXVelocity / constants.earthRadius) * durationSeconds,
-        globeY: (globeYVelocity / constants.earthRadius) * durationSeconds,
-        globeZ: (globeZVelocity / constants.earthRadius) * durationSeconds,
+        globeX: (velocityY / constants.earthRadius) * durationSeconds,
+        globeY: (velocityZ / constants.earthRadius) * durationSeconds,
+        globeZ: (velocityX / constants.earthRadius) * durationSeconds,
         longitude: longitudeRate * durationSeconds,
         mercatorY: mercatorYRate * durationSeconds
     };

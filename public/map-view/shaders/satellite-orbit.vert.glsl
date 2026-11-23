@@ -2,15 +2,16 @@
 precision highp float;
 precision highp int;
 
-layout(location = 0) in vec3 a_startGlobe;
+layout(location = 0) in vec3 a_startEci;
 layout(location = 1) in vec2 a_startMap;
-layout(location = 2) in vec3 a_endGlobe;
+layout(location = 2) in vec3 a_endEci;
 layout(location = 3) in vec2 a_endMap;
 layout(location = 4) in float a_endpoint;
 layout(location = 5) in float a_side;
 layout(location = 6) in float a_pathProgress;
 
 uniform int u_isGlobe;
+uniform float u_globeGmst;
 uniform mat3 u_rotation;
 uniform vec2 u_globeScale;
 uniform vec2 u_mapScale;
@@ -42,8 +43,20 @@ void main() {
   float endRelativeLongitude = 0.0;
 
   if (u_isGlobe == 1) {
-    startView = u_rotation * a_startGlobe;
-    endView = u_rotation * a_endGlobe;
+    float sinGmst = sin(u_globeGmst);
+    float cosGmst = cos(u_globeGmst);
+    vec3 startGlobe = vec3(
+      -a_startEci.x * sinGmst + a_startEci.y * cosGmst,
+      a_startEci.z,
+      a_startEci.x * cosGmst + a_startEci.y * sinGmst
+    );
+    vec3 endGlobe = vec3(
+      -a_endEci.x * sinGmst + a_endEci.y * cosGmst,
+      a_endEci.z,
+      a_endEci.x * cosGmst + a_endEci.y * sinGmst
+    );
+    startView = u_rotation * startGlobe;
+    endView = u_rotation * endGlobe;
     startClip = vec4(startView.x * u_globeScale.x, startView.y * u_globeScale.y, 0.0, 1.0);
     endClip = vec4(endView.x * u_globeScale.x, endView.y * u_globeScale.y, 0.0, 1.0);
   } else {

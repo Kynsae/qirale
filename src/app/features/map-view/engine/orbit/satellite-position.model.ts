@@ -15,7 +15,7 @@ export interface SatellitePositionSnapshot {
 
 export interface SatelliteOrbit {
     catalogIndex: number;
-    /** Interleaved globe xyz and Mercator xy coordinates for each orbit sample. */
+    /** Interleaved inertial ECI xyz and Earth-fixed Mercator xy for each orbit sample. */
     positions: Float32Array;
 }
 
