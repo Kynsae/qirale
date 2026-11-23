@@ -131,9 +131,9 @@
             <div class="satellites__header satellites__header--sticky">
                 <app-svg-viewer class="icon-xs" icon="satellite" />
 
-                <p>RESULTS</p>
+                <p>ACTIVE</p>
 
-                <p class="satellites__count-label">{{ catalog.searchResults().length }}</p>
+                <p class="satellites__count-label">{{ catalog.activeSatellites().length }}</p>
 
                 <span aria-hidden="true" class="satellites__border-bottom"></span>
             </div>
@@ -141,7 +141,7 @@
             <app-virtual-scroll
                 class="satellites__list"
                 [scrollContainer]="panelScroll"
-                [items]="catalog.searchResults()"
+                [items]="catalog.activeSatellites()"
                 [trackBy]="trackSatellite"
             >
                 <ng-template let-satellite>

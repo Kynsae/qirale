@@ -56,7 +56,7 @@ export class SatelliteCatalogStore {
         }))
     );
 
-    readonly searchResults = computed(() => {
+    readonly activeSatellites = computed(() => {
         const query = this._searchQuery().trim().toLowerCase();
         const filters = this._filters();
         const networks = new Set(filters.networks);

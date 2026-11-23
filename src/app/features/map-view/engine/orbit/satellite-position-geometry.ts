@@ -41,8 +41,8 @@ export function packSatellitePositions(
     sampleDurationMs: number,
     referenceGmst: number,
     catalogIndices: readonly number[],
-    searchResultIndices: ReadonlySet<number>,
-    searchResultMask: Uint8Array,
+    activeSatelliteIndices: ReadonlySet<number>,
+    activeSatelliteMask: Uint8Array,
     packedCatalogIndices: Uint32Array,
     validPositionMask: Uint8Array
 ): Float32Array {
@@ -54,7 +54,7 @@ export function packSatellitePositions(
 
     for (let satellite = 0; satellite < satelliteCount; satellite += 1) {
         const catalogIndex = catalogIndices[satellite] ?? satellite;
-        searchResultMask[satellite] = searchResultIndices.has(catalogIndex) ? 1 : 0;
+        activeSatelliteMask[satellite] = activeSatelliteIndices.has(catalogIndex) ? 1 : 0;
         packedCatalogIndices[satellite] = catalogIndex;
         const firstDateIndex = satellite * 2;
         const secondDateIndex = firstDateIndex + 1;

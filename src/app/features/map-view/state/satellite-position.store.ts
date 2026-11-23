@@ -25,11 +25,11 @@ export class SatellitePositionStore implements OnDestroy {
     private readonly worker?: Worker;
     private catalog?: readonly Satellite[];
     private catalogRevision = 0;
-    private selectionRevision = 0;
+    private activeSatellitesRevision = 0;
     private orbitRequestId = 0;
     private catalogReady = false;
-    private selection: readonly Satellite[] = [];
-    private readonly selectionIds = new Set<string>();
+    private activeSatellites: readonly Satellite[] = [];
+    private readonly activeSatelliteIds = new Set<string>();
     private readonly indexById = new Map<string, number>();
 
     constructor() {
@@ -86,33 +86,35 @@ export class SatellitePositionStore implements OnDestroy {
         this.worker.postMessage(request, [orbitalElements.buffer]);
     }
 
-    setSelection(satellites: readonly Satellite[]): void {
+    setActiveSatellites(satellites: readonly Satellite[]): void {
         if (
-            satellites.length === this.selectionIds.size &&
-            satellites.every((satellite) => this.selectionIds.has(satellite.id))
+            satellites.length === this.activeSatelliteIds.size &&
+            satellites.every((satellite) => this.activeSatelliteIds.has(satellite.id))
         ) {
             return;
         }
 
-        this.selection = satellites;
-        this.selectionIds.clear();
-        satellites.forEach((satellite) => this.selectionIds.add(satellite.id));
-        const activeCatalogIndex = this.selectedSatelliteCatalogIndexState();
-        const activeSatellite =
-            activeCatalogIndex === null ? undefined : this.catalog?.[activeCatalogIndex];
+        this.activeSatellites = satellites;
+        this.activeSatelliteIds.clear();
+        satellites.forEach((satellite) => this.activeSatelliteIds.add(satellite.id));
+        const selectedSatelliteCatalogIndex = this.selectedSatelliteCatalogIndexState();
+        const selectedSatellite =
+            selectedSatelliteCatalogIndex === null
+                ? undefined
+                : this.catalog?.[selectedSatelliteCatalogIndex];
         if (
-            activeCatalogIndex !== null &&
-            (!activeSatellite || !this.selectionIds.has(activeSatellite.id))
+            selectedSatelliteCatalogIndex !== null &&
+            (!selectedSatellite || !this.activeSatelliteIds.has(selectedSatellite.id))
         ) {
             this.clearSelectedSatellite();
         }
-        this.selectionRevision += 1;
-        this.sendSelection();
+        this.activeSatellitesRevision += 1;
+        this.sendActiveSatellites();
     }
 
     selectSatellite(catalogIndex: number): Satellite | null {
         const satellite = this.catalog?.[catalogIndex];
-        if (!satellite || !this.selectionIds.has(satellite.id)) return null;
+        if (!satellite || !this.activeSatelliteIds.has(satellite.id)) return null;
         if (this.selectedSatelliteCatalogIndexState() === catalogIndex) return satellite;
 
         this.stopFollowingSatellite();
@@ -166,7 +168,7 @@ export class SatellitePositionStore implements OnDestroy {
 
         if (response.type === "initialized") {
             this.catalogReady = true;
-            this.sendSelection();
+            this.sendActiveSatellites();
             return;
         }
 
@@ -182,28 +184,28 @@ export class SatellitePositionStore implements OnDestroy {
             return;
         }
 
-        if (response.snapshot.revision === this.selectionRevision) {
+        if (response.snapshot.revision === this.activeSatellitesRevision) {
             this.positions.set(response.snapshot);
         }
     }
 
-    private sendSelection(): void {
+    private sendActiveSatellites(): void {
         if (!this.worker || !this.catalogReady) return;
 
         const indices: number[] = [];
-        for (const satellite of this.selection) {
+        for (const satellite of this.activeSatellites) {
             const index = this.indexById.get(satellite.id);
             if (index !== undefined) indices.push(index);
         }
         indices.sort((left, right) => left - right);
 
-        const selectedIndices = new Uint32Array(indices);
+        const activeSatelliteIndices = new Uint32Array(indices);
         const request: SatellitePropagationRequest = {
-            type: "select",
+            type: "setActiveSatellites",
             catalogRevision: this.catalogRevision,
-            revision: this.selectionRevision,
-            indices: selectedIndices
+            revision: this.activeSatellitesRevision,
+            activeSatelliteIndices
         };
-        this.worker.postMessage(request, [selectedIndices.buffer]);
+        this.worker.postMessage(request, [activeSatelliteIndices.buffer]);
     }
 }

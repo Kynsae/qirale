@@ -112,7 +112,7 @@ export interface SatelliteCoveragePosition {
     latitudeRadians: number;
 }
 
-/** Draws only Earth surface pixels inside the active satellite's line-of-sight footprint. */
+/** Draws only Earth surface pixels inside the selected satellite's line-of-sight footprint. */
 export class SatelliteCoverageLayer {
     private readonly globeProgram: WebGLProgram;
     private readonly mercatorProgram: WebGLProgram;

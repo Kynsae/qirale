@@ -230,12 +230,12 @@ export class MapRenderer implements MapRendererPort {
         this.scheduleFrame();
     }
 
-    setActiveSatelliteCatalogIndex(catalogIndex: number | null): void {
+    setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.isFailed || this.isDestroyed) return;
-        this.satelliteLayer.setActiveCatalogIndex(catalogIndex);
+        this.satelliteLayer.setSelectedSatelliteCatalogIndex(catalogIndex);
     }
 
-    setActiveSatelliteLabel(label: string): void {
+    setSelectedSatelliteLabel(label: string): void {
         if (this.isDestroyed || this.isFailed) return;
         this.selectedSatelliteLabelLayer.setLabel(label);
         this.invalidateMarkers();
@@ -779,15 +779,18 @@ export class MapRenderer implements MapRendererPort {
         this.drawCachedBaseScene();
         this.gl.viewport(0, 0, view.width, view.height);
         if (this.coverageEnabled) {
-            this.satelliteCoverageLayer.draw(view, this.satelliteLayer.getActiveCoveragePosition());
+            this.satelliteCoverageLayer.draw(
+                view,
+                this.satelliteLayer.getSelectedCoveragePosition()
+            );
         }
         this.labelLayer.drawLabels(view);
         this.userLocationLayer.draw(view);
         this.satelliteLayer.drawMarkers(view);
         this.satelliteLayer.drawOrbit(view, time);
-        this.satelliteLayer.drawActiveMarker(view);
+        this.satelliteLayer.drawSelectedMarker(view);
         this.selectedSatelliteLabelLayer.draw(
-            this.satelliteLayer.getActiveScreenPosition(view),
+            this.satelliteLayer.getSelectedScreenPosition(view),
             view
         );
     }
