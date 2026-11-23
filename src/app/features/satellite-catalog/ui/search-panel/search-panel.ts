@@ -1,4 +1,13 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import {
+    AfterViewInit,
+    Component,
+    computed,
+    ElementRef,
+    inject,
+    OnDestroy,
+    signal,
+    viewChild
+} from "@angular/core";
 import { Checkbox } from "../../../../shared/ui/checkbox/checkbox";
 import { SVGViewer } from "../../../../shared/ui/icon/svg-viewer";
 import { VirtualScroll } from "../../../../shared/ui/virtual-scroll/virtual-scroll";
@@ -73,7 +82,9 @@ const SORT_OPTIONS: readonly SortOption[] = [
     styleUrl: "./search-panel.scss",
     templateUrl: "./search-panel.html"
 })
-export class SearchPanel {
+export class SearchPanel implements AfterViewInit, OnDestroy {
+    private readonly panelScroll = viewChild.required<ElementRef<HTMLDivElement>>("panelScroll");
+
     /** SERVICES */
     protected readonly catalog = inject(SatelliteCatalogStore);
     private readonly satellitePositions = inject(SatellitePositionStore);
@@ -87,10 +98,102 @@ export class SearchPanel {
     protected readonly activeSort = this.catalog.sort;
     protected readonly isOpen = signal(false);
 
+    private headerBorderFrame?: number;
+    private mutationObserver?: MutationObserver;
+    private resizeObserver?: ResizeObserver;
+
+    private readonly onPanelScroll = (): void => this.scheduleHeaderBorderUpdate();
+
     /** COMPUTED SIGNALS */
     protected readonly activeFilterCount = computed(() =>
         Object.values(this.catalog.filters()).reduce((count, values) => count + values.length, 0)
     );
+
+    public ngAfterViewInit(): void {
+        const panel = this.panelScroll().nativeElement;
+        panel.addEventListener("scroll", this.onPanelScroll, { passive: true });
+
+        if (typeof ResizeObserver !== "undefined") {
+            this.resizeObserver = new ResizeObserver(this.onPanelScroll);
+            this.observeHeaderBorderTargets(panel);
+        }
+
+        if (typeof MutationObserver !== "undefined") {
+            this.mutationObserver = new MutationObserver(() => {
+                this.observeHeaderBorderTargets(panel);
+                this.scheduleHeaderBorderUpdate();
+            });
+            this.mutationObserver.observe(panel, {
+                attributes: true,
+                attributeFilter: ["open"],
+                childList: true,
+                subtree: true
+            });
+        }
+
+        this.updateHeaderBorders();
+    }
+
+    public ngOnDestroy(): void {
+        this.panelScroll().nativeElement.removeEventListener("scroll", this.onPanelScroll);
+        this.mutationObserver?.disconnect();
+        this.resizeObserver?.disconnect();
+
+        if (this.headerBorderFrame !== undefined && typeof cancelAnimationFrame === "function") {
+            cancelAnimationFrame(this.headerBorderFrame);
+        }
+    }
+
+    private observeHeaderBorderTargets(panel: HTMLDivElement): void {
+        if (!this.resizeObserver) return;
+
+        this.resizeObserver.disconnect();
+        this.resizeObserver.observe(panel);
+
+        panel
+            .querySelectorAll<HTMLElement>(
+                ".box__header--sticky, .satellites__header--sticky, .box__content, .box__child, .sort-item, .virtual-scroll__item"
+            )
+            .forEach((element) => this.resizeObserver?.observe(element));
+    }
+
+    private scheduleHeaderBorderUpdate(): void {
+        if (this.headerBorderFrame !== undefined) return;
+
+        if (typeof requestAnimationFrame !== "function") {
+            this.updateHeaderBorders();
+            return;
+        }
+
+        this.headerBorderFrame = requestAnimationFrame(() => {
+            this.headerBorderFrame = undefined;
+            this.updateHeaderBorders();
+        });
+    }
+
+    private updateHeaderBorders(): void {
+        const panel = this.panelScroll().nativeElement;
+        const scrollportTop = panel.getBoundingClientRect().top + panel.clientTop;
+        const headers = panel.querySelectorAll<HTMLElement>(
+            ".box__header--sticky, .satellites__header--sticky"
+        );
+        const content = panel.querySelectorAll<HTMLElement>(
+            ".box__header:not(.box__header--sticky), .box__child, .sort-item, .virtual-scroll__item"
+        );
+
+        headers.forEach((header) => {
+            const headerBounds = header.getBoundingClientRect();
+            const isStuck = Math.abs(headerBounds.top - scrollportTop) <= 1;
+            const hasContentBehind =
+                isStuck &&
+                Array.from(content).some((element) => {
+                    const bounds = element.getBoundingClientRect();
+                    return bounds.top < headerBounds.bottom && bounds.bottom > headerBounds.top;
+                });
+
+            header.classList.toggle("sticky-header--over-content", hasContentBehind);
+        });
+    }
 
     protected setSort(sort: SortOption): void {
         const activeSort = this.catalog.sort();

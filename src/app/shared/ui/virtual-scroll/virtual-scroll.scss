@@ -1,7 +1,7 @@
 :host {
     display: block;
     min-height: 0;
-    overflow: hidden;
+    overflow: clip;
 }
 
 .virtual-scroll {
@@ -30,5 +30,23 @@
     &__spacer {
         width: 100%;
         pointer-events: none;
+    }
+}
+
+@supports (animation-timeline: view(block 1px 0px)) {
+    :host(.satellites__list) .virtual-scroll__item {
+        animation: clip-result-row-under-sticky-header linear both;
+        animation-timeline: view(block var(--sticky-header-height) 0px);
+        animation-range: exit;
+    }
+}
+
+@keyframes clip-result-row-under-sticky-header {
+    from {
+        clip-path: inset(0 0 0);
+    }
+
+    to {
+        clip-path: inset(100% 0 0);
     }
 }
