@@ -37,8 +37,9 @@ export type { MapViewMode } from "../../models/map-view-mode";
 
 /** CONSTANTS */
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
-const MAX_DEVICE_PIXEL_RATIO = 2;
+const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
+const DYNAMIC_FRAME_INTERVAL_MS = 1000 / 30;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
@@ -95,6 +96,11 @@ export class MapRenderer implements MapRendererPort {
     private dayNightTransitionStartTime: number | null = null;
     private sunDirection: Float32Array = DEFAULT_SUN_DIRECTION;
     private animationFrame = 0;
+    private dynamicFrameTimer: number | undefined;
+    private forceNextFrame = true;
+    private lastAnimationFrameTime = 0;
+    private animationFrameIntervalMs = 1000 / 60;
+    private lastRenderedFrameTime = 0;
     private readonly sunRefreshTimer: number;
     private isDestroyed = false;
     private isFailed = false;
@@ -110,6 +116,13 @@ export class MapRenderer implements MapRendererPort {
         this.fail();
         this.onError("The map renderer stopped because the WebGL2 context was lost.");
     };
+    private readonly onVisibilityChange = (): void => {
+        if (document.hidden) {
+            this.cancelScheduledFrame();
+            return;
+        }
+        this.scheduleFrame();
+    };
 
     /** DEPENDENCIES */
     constructor(
@@ -122,7 +135,9 @@ export class MapRenderer implements MapRendererPort {
     ) {
         const context = canvas.getContext("webgl2", {
             alpha: false,
-            antialias: true,
+            // The scene uses its own multisampled framebuffer; the final screen-space blit has
+            // no edges that benefit from multisampling the browser's default framebuffer.
+            antialias: false,
             depth: false,
             stencil: false
         });
@@ -178,6 +193,7 @@ export class MapRenderer implements MapRendererPort {
             () => this.stopFollowingFromManualPan()
         );
         this.canvas.addEventListener("webglcontextlost", this.onContextLost);
+        document.addEventListener("visibilitychange", this.onVisibilityChange);
 
         if (typeof ResizeObserver !== "undefined") {
             this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -230,12 +246,12 @@ export class MapRenderer implements MapRendererPort {
         this.scheduleFrame();
     }
 
-    setActiveSatelliteCatalogIndex(catalogIndex: number | null): void {
+    setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.isFailed || this.isDestroyed) return;
-        this.satelliteLayer.setActiveCatalogIndex(catalogIndex);
+        this.satelliteLayer.setSelectedSatelliteCatalogIndex(catalogIndex);
     }
 
-    setActiveSatelliteLabel(label: string): void {
+    setSelectedSatelliteLabel(label: string): void {
         if (this.isDestroyed || this.isFailed) return;
         this.selectedSatelliteLabelLayer.setLabel(label);
         this.invalidateMarkers();
@@ -349,8 +365,9 @@ export class MapRenderer implements MapRendererPort {
 
     destroy(): void {
         this.isDestroyed = true;
-        cancelAnimationFrame(this.animationFrame);
+        this.cancelScheduledFrame();
         window.clearInterval(this.sunRefreshTimer);
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
         this.inputController.destroy();
         this.resizeObserver?.disconnect();
         if (!this.resizeObserver) window.removeEventListener("resize", this.resize);
@@ -375,9 +392,9 @@ export class MapRenderer implements MapRendererPort {
         if (this.isDestroyed || this.isFailed) return;
         this.isFailed = true;
         this.inputController.destroy();
-        if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
-        this.animationFrame = 0;
+        this.cancelScheduledFrame();
         window.clearInterval(this.sunRefreshTimer);
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
     }
 
     private assertActive(): void {
@@ -591,14 +608,76 @@ export class MapRenderer implements MapRendererPort {
     }
 
     private scheduleFrame(): void {
-        if (this.isDestroyed || this.isFailed || this.animationFrame !== 0) return;
+        if (this.isDestroyed || this.isFailed || document.hidden) return;
+        if (this.dynamicFrameTimer !== undefined) {
+            window.clearTimeout(this.dynamicFrameTimer);
+            this.dynamicFrameTimer = undefined;
+        }
+        this.forceNextFrame = true;
+        this.scheduleContinuousFrame();
+    }
+
+    private scheduleDynamicFrame(): void {
+        if (
+            this.isDestroyed ||
+            this.isFailed ||
+            document.hidden ||
+            this.animationFrame !== 0 ||
+            this.dynamicFrameTimer !== undefined
+        ) {
+            return;
+        }
+
+        // Leave one display refresh for requestAnimationFrame, avoiding an extra skipped
+        // callback while keeping dynamic map content at its 30 Hz target.
+        const delay = Math.max(0, DYNAMIC_FRAME_INTERVAL_MS - this.animationFrameIntervalMs);
+        this.dynamicFrameTimer = window.setTimeout(() => {
+            this.dynamicFrameTimer = undefined;
+            this.scheduleContinuousFrame();
+        }, delay);
+    }
+
+    private scheduleContinuousFrame(): void {
+        if (this.isDestroyed || this.isFailed || document.hidden || this.animationFrame !== 0)
+            return;
         this.animationFrame = requestAnimationFrame(this.renderFrame);
+    }
+
+    private cancelScheduledFrame(): void {
+        if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
+        this.animationFrame = 0;
+        if (this.dynamicFrameTimer !== undefined) {
+            window.clearTimeout(this.dynamicFrameTimer);
+            this.dynamicFrameTimer = undefined;
+        }
     }
 
     /** FRAME HANDLER */
     private readonly renderFrame = (time: number): void => {
         this.animationFrame = 0;
         if (this.isDestroyed || this.isFailed) return;
+        if (this.lastAnimationFrameTime > 0) {
+            const frameInterval = time - this.lastAnimationFrameTime;
+            if (frameInterval > 0 && frameInterval < 100) {
+                this.animationFrameIntervalMs = frameInterval;
+            }
+        }
+        this.lastAnimationFrameTime = time;
+
+        const forceFrame = this.forceNextFrame;
+        this.forceNextFrame = false;
+        const cameraIsAnimating = this.camera.isZoomAnimating || this.camera.isCenterAnimating;
+        const transitionIsAnimating = this.dayNightTransitionStartTime !== null;
+        if (
+            !forceFrame &&
+            !cameraIsAnimating &&
+            !transitionIsAnimating &&
+            time - this.lastRenderedFrameTime < DYNAMIC_FRAME_INTERVAL_MS
+        ) {
+            this.scheduleDynamicFrame();
+            return;
+        }
+        this.lastRenderedFrameTime = time;
 
         const dayNightTransitionActive = this.advanceDayNightTransition(time);
         const zoomWasActive = this.camera.isZoomAnimating;
@@ -624,9 +703,9 @@ export class MapRenderer implements MapRendererPort {
         if (this.followTargetInitialized) this.baseSceneDirty = true;
         if (!this.camera.isCenterAnimating) this.centeredSatelliteCatalogIndex = null;
         this.draw(time);
-        if (
-            this.camera.isZoomAnimating ||
-            this.camera.isCenterAnimating ||
+        const cameraStillAnimating = this.camera.isZoomAnimating || this.camera.isCenterAnimating;
+        const shouldContinueRendering =
+            cameraStillAnimating ||
             dayNightTransitionActive ||
             (this.followedSatelliteCatalogIndex !== null &&
                 this.followTargetInitialized &&
@@ -635,9 +714,13 @@ export class MapRenderer implements MapRendererPort {
             (this.satelliteLayer.hasSatellites &&
                 this.surfaceLayer.isReady &&
                 this.satelliteLayer.isReady) ||
-            this.satelliteLayer.hasSelectedOrbit
-        ) {
-            this.scheduleFrame();
+            this.satelliteLayer.hasSelectedOrbit;
+        if (shouldContinueRendering) {
+            if (cameraStillAnimating || dayNightTransitionActive) {
+                this.scheduleContinuousFrame();
+            } else {
+                this.scheduleDynamicFrame();
+            }
         }
     };
 
@@ -779,15 +862,18 @@ export class MapRenderer implements MapRendererPort {
         this.drawCachedBaseScene();
         this.gl.viewport(0, 0, view.width, view.height);
         if (this.coverageEnabled) {
-            this.satelliteCoverageLayer.draw(view, this.satelliteLayer.getActiveCoveragePosition());
+            this.satelliteCoverageLayer.draw(
+                view,
+                this.satelliteLayer.getSelectedCoveragePosition()
+            );
         }
         this.labelLayer.drawLabels(view);
         this.userLocationLayer.draw(view);
         this.satelliteLayer.drawMarkers(view);
         this.satelliteLayer.drawOrbit(view, time);
-        this.satelliteLayer.drawActiveMarker(view);
+        this.satelliteLayer.drawSelectedMarker(view);
         this.selectedSatelliteLabelLayer.draw(
-            this.satelliteLayer.getActiveScreenPosition(view),
+            this.satelliteLayer.getSelectedScreenPosition(view),
             view
         );
     }

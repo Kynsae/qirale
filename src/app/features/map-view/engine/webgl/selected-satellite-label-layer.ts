@@ -123,7 +123,6 @@ export class SelectedSatelliteLabelLayer {
         this.gl.uniform2f(this.viewportSizeLocation, view.width, view.height);
         this.gl.uniform1i(this.textureLocation, 0);
         this.gl.activeTexture(this.gl.TEXTURE0);
-        this.gl.activeTexture(this.gl.TEXTURE0);
         this.gl.bindTexture(this.gl.TEXTURE_2D, this.texture);
         this.gl.bindVertexArray(this.vertexArray);
         this.gl.enable(this.gl.BLEND);

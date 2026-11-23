@@ -25,11 +25,11 @@ import type {
 import { SATELLITE_ORBIT_POSITION_STRIDE } from "./satellite-position.model";
 
 /** CONSTANTS */
-const POSITION_UPDATE_INTERVAL_MS = 1000;
+const POSITION_UPDATE_INTERVAL_MS = 2000;
 // Keep upcoming samples overlapping so the renderer can coast through worker computation time.
 const POSITION_SAMPLE_DURATION_MS = 10_000;
 const ORBIT_REFRESH_INTERVAL_MS = POSITION_UPDATE_INTERVAL_MS;
-const SELECTION_DEBOUNCE_MS = 80;
+const ACTIVE_SATELLITES_DEBOUNCE_MS = 80;
 const ORBIT_SAMPLE_COUNT = 361;
 const TWO_PI = 2 * Math.PI;
 
@@ -42,15 +42,16 @@ interface SatelliteWorkerScope {
 const workerScope = self as unknown as SatelliteWorkerScope;
 let activeCatalogRevision = -1;
 let satelliteRecords: (SatRec | null)[] = [];
-let searchResultIndices: ReadonlySet<number> = new Set();
+let activeSatelliteIndices: ReadonlySet<number> = new Set();
 let catalogRecords: SatRec[] = [];
 let catalogRecordIndices: number[] = [];
-let activeOrbitCatalogIndex: number | null = null;
-let activeOrbitRequestId = 0;
+let selectedOrbitCatalogIndex: number | null = null;
+let selectedOrbitRequestId = 0;
 let lastOrbitSampleTime = 0;
-let selectedRevision = 0;
+let activeSatellitesRevision = 0;
 let catalogReady = false;
-let pendingSelectionTimer: number | undefined;
+let positionUpdatesPaused = false;
+let pendingActiveSatellitesTimer: number | undefined;
 let periodicTimer: number | undefined;
 let disposeRuntime: (() => void) | undefined;
 let publishPositions: (() => void) | undefined;
@@ -70,27 +71,42 @@ workerScope.onmessage = ({ data }): void => {
         return;
     }
 
+    if (data.type === "setPaused") {
+        positionUpdatesPaused = data.paused;
+        if (positionUpdatesPaused) {
+            stopPeriodicUpdates();
+            if (pendingActiveSatellitesTimer !== undefined) {
+                clearTimeout(pendingActiveSatellitesTimer);
+                pendingActiveSatellitesTimer = undefined;
+            }
+        } else if (catalogReady) {
+            startPeriodicUpdates();
+            schedulePositionUpdate(0);
+        }
+        return;
+    }
+
     if (data.catalogRevision !== activeCatalogRevision) return;
     if (data.type === "orbit") {
-        activeOrbitCatalogIndex = data.catalogIndex;
-        activeOrbitRequestId = data.requestId;
+        selectedOrbitCatalogIndex = data.catalogIndex;
+        selectedOrbitRequestId = data.requestId;
         lastOrbitSampleTime = 0;
         publishOrbit(data.catalogIndex, data.requestId);
         return;
     }
     if (data.type === "clearOrbit") {
-        if (data.requestId >= activeOrbitRequestId) {
-            activeOrbitCatalogIndex = null;
-            activeOrbitRequestId = data.requestId;
+        if (data.requestId >= selectedOrbitRequestId) {
+            selectedOrbitCatalogIndex = null;
+            selectedOrbitRequestId = data.requestId;
             lastOrbitSampleTime = 0;
         }
         return;
     }
 
-    searchResultIndices = new Set(data.indices);
-    selectedRevision = data.revision;
+    activeSatelliteIndices = new Set(data.activeSatelliteIndices);
+    activeSatellitesRevision = data.revision;
     if (catalogReady) {
-        schedulePositionUpdate(SELECTION_DEBOUNCE_MS);
+        schedulePositionUpdate(ACTIVE_SATELLITES_DEBOUNCE_MS);
     }
 };
 
@@ -147,7 +163,7 @@ async function initializeCatalog(
         propagator.run({ eci: { communityDecayCheckEnabled: true } });
 
         const raw = propagator.getRawOutput();
-        const searchResultMask = new Uint8Array(catalogRecords.length);
+        const activeSatelliteMask = new Uint8Array(catalogRecords.length);
         const packedCatalogIndices = new Uint32Array(catalogRecords.length);
         const validPositionMask = new Uint8Array(catalogRecords.length);
         const positions = packSatellitePositions(
@@ -161,26 +177,26 @@ async function initializeCatalog(
             POSITION_SAMPLE_DURATION_MS,
             referenceGmst,
             catalogRecordIndices,
-            searchResultIndices,
-            searchResultMask,
+            activeSatelliteIndices,
+            activeSatelliteMask,
             packedCatalogIndices,
             validPositionMask
         );
         postSnapshot({
-            revision: selectedRevision,
+            revision: activeSatellitesRevision,
             sampleClockTime,
             sampleDurationMs: POSITION_SAMPLE_DURATION_MS,
             positions,
             validPositionMask,
-            searchResultMask,
+            activeSatelliteMask,
             catalogIndices: packedCatalogIndices
         });
         // Keep the Earth-fixed orbit path aligned with the live satellite snapshot.
         if (
-            activeOrbitCatalogIndex !== null &&
+            selectedOrbitCatalogIndex !== null &&
             Date.now() - lastOrbitSampleTime >= ORBIT_REFRESH_INTERVAL_MS
         ) {
-            publishOrbit(activeOrbitCatalogIndex, activeOrbitRequestId);
+            publishOrbit(selectedOrbitCatalogIndex, selectedOrbitRequestId);
         }
     };
 
@@ -191,20 +207,18 @@ async function initializeCatalog(
 
     catalogReady = true;
     workerScope.postMessage({ type: "initialized", catalogRevision });
-    periodicTimer = setInterval(() => {
-        if (catalogRecords.length > 0) publishPositions?.();
-    }, POSITION_UPDATE_INTERVAL_MS);
+    startPeriodicUpdates();
     schedulePositionUpdate(0);
 }
 
 function postEmptySnapshot(): void {
     postSnapshot({
-        revision: selectedRevision,
+        revision: activeSatellitesRevision,
         sampleClockTime: getMonotonicTimestamp(),
         sampleDurationMs: POSITION_SAMPLE_DURATION_MS,
         positions: new Float32Array(0),
         validPositionMask: new Uint8Array(0),
-        searchResultMask: new Uint8Array(0),
+        activeSatelliteMask: new Uint8Array(0),
         catalogIndices: new Uint32Array(0)
     });
 }
@@ -295,7 +309,7 @@ function postSnapshot(snapshot: SatellitePositionSnapshot): void {
     const transfer: Transferable[] = [snapshot.positions.buffer];
     transfer.push(
         snapshot.validPositionMask.buffer,
-        snapshot.searchResultMask.buffer,
+        snapshot.activeSatelliteMask.buffer,
         snapshot.catalogIndices.buffer
     );
     workerScope.postMessage(
@@ -309,26 +323,39 @@ function reportError(catalogRevision: number, message: string): void {
 }
 
 function schedulePositionUpdate(delay: number): void {
-    if (pendingSelectionTimer !== undefined) clearTimeout(pendingSelectionTimer);
-    pendingSelectionTimer = setTimeout(() => {
-        pendingSelectionTimer = undefined;
+    if (positionUpdatesPaused) return;
+    if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
+    pendingActiveSatellitesTimer = setTimeout(() => {
+        pendingActiveSatellitesTimer = undefined;
         publishPositions?.();
     }, delay);
 }
 
+function startPeriodicUpdates(): void {
+    if (positionUpdatesPaused || periodicTimer !== undefined || catalogRecords.length === 0) {
+        return;
+    }
+    periodicTimer = setInterval(() => publishPositions?.(), POSITION_UPDATE_INTERVAL_MS);
+}
+
+function stopPeriodicUpdates(): void {
+    if (periodicTimer === undefined) return;
+    clearInterval(periodicTimer);
+    periodicTimer = undefined;
+}
+
 function stopRuntime(): void {
     catalogReady = false;
-    if (periodicTimer !== undefined) clearInterval(periodicTimer);
-    if (pendingSelectionTimer !== undefined) clearTimeout(pendingSelectionTimer);
-    periodicTimer = undefined;
-    pendingSelectionTimer = undefined;
+    stopPeriodicUpdates();
+    if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
+    pendingActiveSatellitesTimer = undefined;
     satelliteRecords = [];
     catalogRecords = [];
     catalogRecordIndices = [];
-    activeOrbitCatalogIndex = null;
-    activeOrbitRequestId = 0;
+    selectedOrbitCatalogIndex = null;
+    selectedOrbitRequestId = 0;
     lastOrbitSampleTime = 0;
-    searchResultIndices = new Set();
+    activeSatelliteIndices = new Set();
     disposeRuntime?.();
     disposeRuntime = undefined;
     publishPositions = undefined;

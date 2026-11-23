@@ -17,5 +17,5 @@ export class Dashboard {
     private readonly satPositionStore = inject(SatellitePositionStore);
 
     /** SIGNALS */
-    protected readonly activeSatellite = this.satPositionStore.selectedSatellite;
+    protected readonly selectedSatellite = this.satPositionStore.selectedSatellite;
 }

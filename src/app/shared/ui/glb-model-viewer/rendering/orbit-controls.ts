@@ -14,6 +14,7 @@ const MAX_ROTATION_VELOCITY = 2.9;
 const MAX_ZOOM_VELOCITY = 2.5;
 const VELOCITY_EPSILON = 0.015;
 const AUTO_ROTATION_SPEED = 0.06;
+const DYNAMIC_FRAME_INTERVAL_MS = 1000 / 30;
 
 /** Converts pointer, wheel, and keyboard input into eased camera motion. */
 export class OrbitControls {
@@ -25,7 +26,18 @@ export class OrbitControls {
     private pitchVelocity = 0;
     private zoomVelocity = 0;
     private animationFrame?: number;
+    private forceNextFrame = true;
+    private lastRenderedFrameTime = 0;
     private isDestroyed = false;
+
+    private readonly onVisibilityChange = (): void => {
+        if (document.hidden) {
+            if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
+            this.animationFrame = undefined;
+            return;
+        }
+        this.scheduleAnimation();
+    };
 
     private readonly onPointerDown = (event: PointerEvent): void => {
         this.canvas.setPointerCapture(event.pointerId);
@@ -178,6 +190,19 @@ export class OrbitControls {
         this.animationFrame = undefined;
         if (this.isDestroyed) return;
 
+        const forceFrame = this.forceNextFrame;
+        this.forceNextFrame = false;
+        const userAnimationActive = this.pointers.size > 0 || this.hasInertia;
+        if (
+            !forceFrame &&
+            !userAnimationActive &&
+            time - this.lastRenderedFrameTime < DYNAMIC_FRAME_INTERVAL_MS
+        ) {
+            this.scheduleContinuousAnimation();
+            return;
+        }
+        this.lastRenderedFrameTime = time;
+
         const elapsed = this.lastFrameTime === 0 ? 1 / 60 : (time - this.lastFrameTime) / 1000;
         const deltaSeconds = Math.min(Math.max(elapsed, 0), 0.05);
         this.lastFrameTime = time;
@@ -199,7 +224,7 @@ export class OrbitControls {
 
         if (this.camera.update(deltaSeconds)) this.onChange();
         if (!this.camera.isSettled || (this.pointers.size === 0 && this.hasInertia)) {
-            this.scheduleAnimation();
+            this.scheduleContinuousAnimation();
         } else {
             this.lastFrameTime = 0;
         }
@@ -219,12 +244,14 @@ export class OrbitControls {
         canvas.addEventListener("wheel", this.onWheel, { passive: false });
         canvas.addEventListener("keydown", this.onKeyDown);
         canvas.addEventListener("dblclick", this.onDoubleClick);
+        document.addEventListener("visibilitychange", this.onVisibilityChange);
         this.scheduleAnimation();
     }
 
     destroy(): void {
         this.isDestroyed = true;
         if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
         this.canvas.removeEventListener("pointerdown", this.onPointerDown);
         this.canvas.removeEventListener("pointermove", this.onPointerMove);
         this.canvas.removeEventListener("pointerup", this.onPointerEnd);
@@ -245,7 +272,13 @@ export class OrbitControls {
     }
 
     private scheduleAnimation(): void {
-        if (this.animationFrame !== undefined || this.isDestroyed) return;
+        if (this.isDestroyed || document.hidden) return;
+        this.forceNextFrame = true;
+        this.scheduleContinuousAnimation();
+    }
+
+    private scheduleContinuousAnimation(): void {
+        if (this.animationFrame !== undefined || this.isDestroyed || document.hidden) return;
         this.animationFrame = requestAnimationFrame(this.animate);
     }
 

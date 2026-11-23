@@ -43,7 +43,9 @@ export class MapView implements AfterViewInit, OnDestroy {
 
     constructor() {
         effect(() => this.satellitePositions.setCatalog(this.satelliteCatalog.satellites()));
-        effect(() => this.satellitePositions.setSelection(this.satelliteCatalog.searchResults()));
+        effect(() =>
+            this.satellitePositions.setActiveSatellites(this.satelliteCatalog.activeSatellites())
+        );
         effect(() => {
             const positions = this.satellitePositions.positions();
             this.renderer?.setSatellitePositions(positions);
@@ -53,13 +55,13 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer?.setSelectedOrbit(selectedOrbit);
         });
         effect(() => {
-            const activeCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
-            this.renderer?.setActiveSatelliteCatalogIndex(activeCatalogIndex);
+            const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+            this.renderer?.setSelectedSatelliteCatalogIndex(selectedCatalogIndex);
         });
         effect(() => {
             const label = this.selectedSatellite()?.name ?? "";
             if (!this.mapApi.ready()) return;
-            this.renderer?.setActiveSatelliteLabel(label);
+            this.renderer?.setSelectedSatelliteLabel(label);
         });
         effect(() => {
             const followedCatalogIndex = this.satellitePositions.followedSatelliteCatalogIndex();
@@ -89,14 +91,14 @@ export class MapView implements AfterViewInit, OnDestroy {
 
                     const satellite = this.satelliteCatalog.satellites()[catalogIndex];
                     this.satellitePositions.selectSatellite(catalogIndex);
-                    if (satellite) console.log("Satellite clicked:", satellite);
+                    if (satellite) console.log("Selected satellite:", satellite);
                 },
                 () => this.satellitePositions.stopFollowingSatellite()
             );
             this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
-            this.renderer.setActiveSatelliteCatalogIndex(
+            this.renderer.setSelectedSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()
             );
             this.renderer.setFollowedSatellite(

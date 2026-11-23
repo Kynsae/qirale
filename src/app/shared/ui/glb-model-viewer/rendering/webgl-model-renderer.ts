@@ -9,7 +9,7 @@ import { createOrbitGuideSegments } from "./orbit-guide-geometry";
 import { OrbitGuideRenderer } from "./orbit-guide-renderer";
 import { createProgram } from "./webgl-program";
 
-const RENDER_PIXEL_RATIO = 2;
+const MAX_RENDER_PIXEL_RATIO = 1.5;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
 const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
 
@@ -50,6 +50,10 @@ export class WebGLModelRenderer {
     private readonly uniformDistance: WebGLUniformLocation;
     private readonly uniformAspect: WebGLUniformLocation;
     private readonly uniformZoom: WebGLUniformLocation;
+    private readonly renderPixelRatio = Math.min(
+        window.devicePixelRatio || 1,
+        MAX_RENDER_PIXEL_RATIO
+    );
     private isDestroyed = false;
 
     private readonly onContextLost = (event: Event): void => {
@@ -58,8 +62,8 @@ export class WebGLModelRenderer {
     };
 
     private resizeCanvasToDisplaySize(): boolean {
-        const width = Math.max(1, Math.round(this.canvas.clientWidth * RENDER_PIXEL_RATIO));
-        const height = Math.max(1, Math.round(this.canvas.clientHeight * RENDER_PIXEL_RATIO));
+        const width = Math.max(1, Math.round(this.canvas.clientWidth * this.renderPixelRatio));
+        const height = Math.max(1, Math.round(this.canvas.clientHeight * this.renderPixelRatio));
         if (this.canvas.width === width && this.canvas.height === height) return false;
         this.canvas.width = width;
         this.canvas.height = height;
@@ -205,7 +209,7 @@ export class WebGLModelRenderer {
         this.depthTarget.present();
         const viewportWidth = this.canvas.width;
         const viewportHeight = this.canvas.height;
-        const pixelRatio = RENDER_PIXEL_RATIO;
+        const pixelRatio = this.renderPixelRatio;
         this.lineArt.render(
             createLineArtFrame(
                 this.camera,
