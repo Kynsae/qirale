@@ -69,7 +69,7 @@ export class MapLabelLayer {
     private spritePixelRatio = 0;
     private labelsEnabled = true;
     private labelCanvasHasContent = false;
-    private lastLabelViewSignature = "";
+    private lastLabelView?: MapCameraView;
 
     constructor(
         private readonly labelsCanvas: HTMLCanvasElement,
@@ -108,7 +108,7 @@ export class MapLabelLayer {
             }))
             .sort((first, second) => first.labelRank - second.labelRank);
 
-        this.lastLabelViewSignature = "";
+        this.lastLabelView = undefined;
         this.onInvalidate();
     }
 
@@ -116,7 +116,7 @@ export class MapLabelLayer {
         if (this.labelsEnabled === enabled) return;
         this.labelsEnabled = enabled;
         if (!enabled) this.clearLabelSprites();
-        this.lastLabelViewSignature = "";
+        this.lastLabelView = undefined;
         this.onInvalidate();
     }
 
@@ -130,7 +130,7 @@ export class MapLabelLayer {
         if (this.labelsCanvas.width !== view.width || this.labelsCanvas.height !== view.height) {
             this.labelsCanvas.width = view.width;
             this.labelsCanvas.height = view.height;
-            this.lastLabelViewSignature = "";
+            this.lastLabelView = undefined;
             this.labelCanvasHasContent = false;
         }
 
@@ -153,8 +153,7 @@ export class MapLabelLayer {
             return;
         }
 
-        const signature = labelViewSignature(view);
-        if (signature === this.lastLabelViewSignature) return;
+        if (hasSameLabelView(this.lastLabelView, view)) return;
 
         context.clearRect(0, 0, view.width, view.height);
         context.textAlign = "center";
@@ -260,7 +259,7 @@ export class MapLabelLayer {
         }
 
         this.labelCanvasHasContent = placedCountryLabels.length > 0 || placedCityLabels.length > 0;
-        this.lastLabelViewSignature = signature;
+        this.lastLabelView = view;
     }
 
     destroy(): void {
@@ -278,7 +277,7 @@ export class MapLabelLayer {
         textWidth: number,
         pixelRatio: number
     ): void {
-        const key = `${name}|${fontSize}|${opacity}|${textBaseline}|${pixelRatio}`;
+        const key = labelSpriteKey(name, fontSize, opacity, textBaseline, pixelRatio);
         let sprite = this.labelSprites.get(key);
         if (sprite) {
             this.labelSprites.delete(key);
@@ -416,24 +415,42 @@ function createRenderLocation(name: string, latitude: number, longitude: number)
     };
 }
 
-function labelViewSignature(view: MapCameraView): string {
-    return [
-        view.mode,
-        view.zoom,
-        view.width,
-        view.height,
-        view.pixelRatio,
-        view.centerOffsetX,
-        view.centerOffsetY,
-        view.centerLongitude,
-        view.centerLatitude,
-        view.mapScaleX,
-        view.mapScaleY,
-        view.globeScaleX,
-        view.globeScaleY,
-        view.centerMercatorY,
-        view.wrapOffsets.join(",")
-    ].join("|");
+function hasSameLabelView(previous: MapCameraView | undefined, view: MapCameraView): boolean {
+    if (!previous) return false;
+    if (
+        previous.mode !== view.mode ||
+        previous.zoom !== view.zoom ||
+        previous.width !== view.width ||
+        previous.height !== view.height ||
+        previous.pixelRatio !== view.pixelRatio ||
+        previous.centerOffsetX !== view.centerOffsetX ||
+        previous.centerOffsetY !== view.centerOffsetY ||
+        previous.centerLongitude !== view.centerLongitude ||
+        previous.centerLatitude !== view.centerLatitude ||
+        previous.mapScaleX !== view.mapScaleX ||
+        previous.mapScaleY !== view.mapScaleY ||
+        previous.globeScaleX !== view.globeScaleX ||
+        previous.globeScaleY !== view.globeScaleY ||
+        previous.centerMercatorY !== view.centerMercatorY ||
+        previous.wrapOffsets.length !== view.wrapOffsets.length
+    ) {
+        return false;
+    }
+
+    for (let index = 0; index < view.wrapOffsets.length; index += 1) {
+        if (previous.wrapOffsets[index] !== view.wrapOffsets[index]) return false;
+    }
+    return true;
+}
+
+function labelSpriteKey(
+    name: string,
+    fontSize: number,
+    opacity: number,
+    textBaseline: CanvasTextBaseline,
+    pixelRatio: number
+): string {
+    return `${name}|${fontSize}|${opacity}|${textBaseline}|${pixelRatio}`;
 }
 
 function maximumVisibleCityRank(zoom: number): number {

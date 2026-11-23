@@ -35,24 +35,31 @@ const SATELLITE_COLUMNS = [
 const SATELLITE_TYPE_NAMES = new Set<string>(Object.values(SATELLITE_TYPES));
 
 export function parseSatelliteCsv(csvData: string): Satellite[] {
-    const [headerRow, ...dataRows] = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
+    const rows = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
+    const headerRow = rows[0];
     if (!headerRow) {
         throw new Error("The satellite CSV is empty or has no header.");
     }
 
     const columnIndexes = new Map(headerRow.map((column, index) => [column.trim(), index]));
+    const indexByColumn = {} as Record<(typeof SATELLITE_COLUMNS)[number], number>;
     for (const column of SATELLITE_COLUMNS) {
-        if (!columnIndexes.has(column)) {
+        const index = columnIndexes.get(column);
+        if (index === undefined) {
             throw new Error(`The satellite CSV is missing the "${column}" column.`);
         }
+        indexByColumn[column] = index;
     }
 
-    const rows = dataRows.filter((row) => row.some((value) => value.trim() !== ""));
-    return rows.map((row, index) => {
-        const csvRowNumber = index + 2;
+    const satellites: Satellite[] = [];
+    let csvRowNumber = 1;
+    for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
+        const row = rows[rowIndex]!;
+        if (!row.some((value) => value.trim() !== "")) continue;
+        csvRowNumber += 1;
         const get = (column: (typeof SATELLITE_COLUMNS)[number]): string => {
-            const columnIndex = columnIndexes.get(column);
-            if (columnIndex === undefined || columnIndex >= row.length) {
+            const columnIndex = indexByColumn[column];
+            if (columnIndex >= row.length) {
                 throw new Error(`Satellite CSV row ${csvRowNumber} is missing "${column}".`);
             }
             return row[columnIndex].trim();
@@ -98,11 +105,13 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             periapsis: number("PERIAPSIS")
         };
 
-        return {
+        satellites.push({
             ...satellite,
             orbitalRegime: classifyOrbitalRegime(satellite)
-        };
-    });
+        });
+    }
+
+    return satellites;
 }
 
 function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {

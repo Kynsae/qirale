@@ -86,14 +86,14 @@ export class SatellitePassService {
             longitude: degreesToRadians(coordinates[1]),
             height: 0
         };
+        const calculateElevation = createElevationCalculator(observer);
         const elevationAt = (time: number): number | null => {
             const date = new Date(time);
             const propagated = propagate(satrec, date, { communityDecayCheckEnabled: true });
             if (!propagated?.position) return null;
 
             const ecf = eciToEcf(propagated.position, gstime(date));
-            const elevation = ecfToLookAngles(observer, ecf).elevation;
-            return Number.isFinite(elevation) ? elevation : null;
+            return calculateElevation(ecf);
         };
 
         const startingElevation = elevationAt(fromTime);
@@ -210,13 +210,14 @@ export class SatellitePassService {
         const date = new Date(atTime);
         const propagated = propagate(satrec, date, { communityDecayCheckEnabled: true });
         if (!propagated?.position || !propagated.velocity) return null;
+        const gmst = gstime(date);
 
         const speedKmPerSecond = Math.hypot(
             propagated.velocity.x,
             propagated.velocity.y,
             propagated.velocity.z
         );
-        const geodeticPosition = eciToGeodetic(propagated.position, gstime(date));
+        const geodeticPosition = eciToGeodetic(propagated.position, gmst);
         const altitudeKm = geodeticPosition.height;
         if (
             !Number.isFinite(speedKmPerSecond) ||
@@ -232,11 +233,7 @@ export class SatellitePassService {
             longitude: radiansToDegrees(geodeticPosition.longitude),
             speedKmh: speedKmPerSecond * 3600,
             altitudeKm,
-            brightnessPercent: this.calculateBrightnessPercent(
-                propagated.position,
-                date,
-                gstime(date)
-            )
+            brightnessPercent: this.calculateBrightnessPercent(propagated.position, date, gmst)
         };
     }
 
@@ -466,4 +463,31 @@ export class SatellitePassService {
         }
         return Math.round((left + right) / 2);
     }
+}
+
+/** Precomputes fixed observer geometry for the many samples in a pass search. */
+function createElevationCalculator(observer: {
+    latitude: number;
+    longitude: number;
+    height: number;
+}): (satelliteEcf: { x: number; y: number; z: number }) => number | null {
+    const observerEcf = geodeticToEcf(observer);
+    const sinLatitude = Math.sin(observer.latitude);
+    const cosLatitude = Math.cos(observer.latitude);
+    const sinLongitude = Math.sin(observer.longitude);
+    const cosLongitude = Math.cos(observer.longitude);
+
+    return (satelliteEcf) => {
+        const rx = satelliteEcf.x - observerEcf.x;
+        const ry = satelliteEcf.y - observerEcf.y;
+        const rz = satelliteEcf.z - observerEcf.z;
+        const topS =
+            sinLatitude * cosLongitude * rx + sinLatitude * sinLongitude * ry - cosLatitude * rz;
+        const topE = -sinLongitude * rx + cosLongitude * ry;
+        const topZ =
+            cosLatitude * cosLongitude * rx + cosLatitude * sinLongitude * ry + sinLatitude * rz;
+        const range = Math.sqrt(topS * topS + topE * topE + topZ * topZ);
+        const elevation = Math.asin(topZ / range);
+        return Number.isFinite(elevation) ? elevation : null;
+    };
 }

@@ -96,7 +96,10 @@ export class MapRenderer implements MapRendererPort {
     private dayNightTransitionStartTime: number | null = null;
     private sunDirection: Float32Array = DEFAULT_SUN_DIRECTION;
     private animationFrame = 0;
+    private dynamicFrameTimer: number | undefined;
     private forceNextFrame = true;
+    private lastAnimationFrameTime = 0;
+    private animationFrameIntervalMs = 1000 / 60;
     private lastRenderedFrameTime = 0;
     private readonly sunRefreshTimer: number;
     private isDestroyed = false;
@@ -132,7 +135,9 @@ export class MapRenderer implements MapRendererPort {
     ) {
         const context = canvas.getContext("webgl2", {
             alpha: false,
-            antialias: true,
+            // The scene uses its own multisampled framebuffer; the final screen-space blit has
+            // no edges that benefit from multisampling the browser's default framebuffer.
+            antialias: false,
             depth: false,
             stencil: false
         });
@@ -604,8 +609,32 @@ export class MapRenderer implements MapRendererPort {
 
     private scheduleFrame(): void {
         if (this.isDestroyed || this.isFailed || document.hidden) return;
+        if (this.dynamicFrameTimer !== undefined) {
+            window.clearTimeout(this.dynamicFrameTimer);
+            this.dynamicFrameTimer = undefined;
+        }
         this.forceNextFrame = true;
         this.scheduleContinuousFrame();
+    }
+
+    private scheduleDynamicFrame(): void {
+        if (
+            this.isDestroyed ||
+            this.isFailed ||
+            document.hidden ||
+            this.animationFrame !== 0 ||
+            this.dynamicFrameTimer !== undefined
+        ) {
+            return;
+        }
+
+        // Leave one display refresh for requestAnimationFrame, avoiding an extra skipped
+        // callback while keeping dynamic map content at its 30 Hz target.
+        const delay = Math.max(0, DYNAMIC_FRAME_INTERVAL_MS - this.animationFrameIntervalMs);
+        this.dynamicFrameTimer = window.setTimeout(() => {
+            this.dynamicFrameTimer = undefined;
+            this.scheduleContinuousFrame();
+        }, delay);
     }
 
     private scheduleContinuousFrame(): void {
@@ -617,12 +646,23 @@ export class MapRenderer implements MapRendererPort {
     private cancelScheduledFrame(): void {
         if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
         this.animationFrame = 0;
+        if (this.dynamicFrameTimer !== undefined) {
+            window.clearTimeout(this.dynamicFrameTimer);
+            this.dynamicFrameTimer = undefined;
+        }
     }
 
     /** FRAME HANDLER */
     private readonly renderFrame = (time: number): void => {
         this.animationFrame = 0;
         if (this.isDestroyed || this.isFailed) return;
+        if (this.lastAnimationFrameTime > 0) {
+            const frameInterval = time - this.lastAnimationFrameTime;
+            if (frameInterval > 0 && frameInterval < 100) {
+                this.animationFrameIntervalMs = frameInterval;
+            }
+        }
+        this.lastAnimationFrameTime = time;
 
         const forceFrame = this.forceNextFrame;
         this.forceNextFrame = false;
@@ -634,7 +674,7 @@ export class MapRenderer implements MapRendererPort {
             !transitionIsAnimating &&
             time - this.lastRenderedFrameTime < DYNAMIC_FRAME_INTERVAL_MS
         ) {
-            this.scheduleContinuousFrame();
+            this.scheduleDynamicFrame();
             return;
         }
         this.lastRenderedFrameTime = time;
@@ -676,7 +716,11 @@ export class MapRenderer implements MapRendererPort {
                 this.satelliteLayer.isReady) ||
             this.satelliteLayer.hasSelectedOrbit;
         if (shouldContinueRendering) {
-            this.scheduleContinuousFrame();
+            if (cameraStillAnimating || dayNightTransitionActive) {
+                this.scheduleContinuousFrame();
+            } else {
+                this.scheduleDynamicFrame();
+            }
         }
     };
 

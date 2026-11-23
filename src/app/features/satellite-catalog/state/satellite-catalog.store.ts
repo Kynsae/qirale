@@ -25,6 +25,12 @@ const EMPTY_FILTERS: SatelliteFilters = {
 };
 const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
+interface IndexedSatellite {
+    satellite: Satellite;
+    normalizedName: string;
+    normalizedId: string;
+}
+
 /** Owns satellite catalog state shared by the map and search panel. */
 @Service()
 export class SatelliteCatalogStore {
@@ -49,12 +55,19 @@ export class SatelliteCatalogStore {
 
     /** COMPUTED SIGNALS */
     private readonly indexedCatalog = computed(() =>
-        this.satellites().map((satellite) => ({
+        this.satellites().map((satellite): IndexedSatellite => ({
             satellite,
             normalizedName: satellite.name.toLowerCase(),
             normalizedId: satellite.id.toLowerCase()
         }))
     );
+    private readonly launchTimestamps = computed(() => {
+        const timestamps = new Map<Satellite, number>();
+        for (const satellite of this.satellites()) {
+            timestamps.set(satellite, Date.parse(satellite.launchDate));
+        }
+        return timestamps;
+    });
 
     readonly activeSatellites = computed(() => {
         const query = this._searchQuery().trim().toLowerCase();
@@ -63,28 +76,38 @@ export class SatelliteCatalogStore {
         const objectTypes = new Set(filters.objectTypes);
         const orbitalRegimes = new Set(filters.orbitalRegimes);
         const sort = this._sort();
+        const launchTimestamps = sort?.field === "launchDate" ? this.launchTimestamps() : null;
 
-        const results = this.indexedCatalog()
-            .filter(({ satellite, normalizedName, normalizedId }) => {
-                const matchesQuery =
-                    !query || normalizedName.includes(query) || normalizedId.includes(query);
-                const matchesNetwork = networks.size === 0 || networks.has(satellite.network);
-                const matchesObjectType = objectTypes.size === 0 || objectTypes.has(satellite.type);
-                const matchesOrbitalRegime =
-                    orbitalRegimes.size === 0 || orbitalRegimes.has(satellite.orbitalRegime);
+        const results: IndexedSatellite[] = [];
+        for (const entry of this.indexedCatalog()) {
+            const { satellite, normalizedName, normalizedId } = entry;
+            const matchesQuery =
+                !query || normalizedName.includes(query) || normalizedId.includes(query);
+            const matchesNetwork = networks.size === 0 || networks.has(satellite.network);
+            const matchesObjectType = objectTypes.size === 0 || objectTypes.has(satellite.type);
+            const matchesOrbitalRegime =
+                orbitalRegimes.size === 0 || orbitalRegimes.has(satellite.orbitalRegime);
 
-                return matchesQuery && matchesNetwork && matchesObjectType && matchesOrbitalRegime;
-            })
-            .map(({ satellite }) => satellite);
+            if (matchesQuery && matchesNetwork && matchesObjectType && matchesOrbitalRegime) {
+                results.push(entry);
+            }
+        }
 
-        if (!sort) return results;
+        if (!sort) return results.map(({ satellite }) => satellite);
 
         const direction = sort.direction === "ASC" ? 1 : -1;
-        return results.sort((left, right) => {
+        results.sort((left, right) => {
             if (sort.field === "name")
-                return NAME_COLLATOR.compare(left.name, right.name) * direction;
-            return compareLaunchDates(left.launchDate, right.launchDate, direction);
+                return NAME_COLLATOR.compare(left.satellite.name, right.satellite.name) * direction;
+            return compareLaunchDates(
+                left.satellite.launchDate,
+                right.satellite.launchDate,
+                launchTimestamps?.get(left.satellite) ?? Number.NaN,
+                launchTimestamps?.get(right.satellite) ?? Number.NaN,
+                direction
+            );
         });
+        return results.map(({ satellite }) => satellite);
     });
 
     constructor() {
@@ -112,9 +135,13 @@ export class SatelliteCatalogStore {
 }
 
 /** Keeps unknown launch dates at the end in either sort direction. */
-function compareLaunchDates(left: string, right: string, direction: 1 | -1): number {
-    const leftTime = Date.parse(left);
-    const rightTime = Date.parse(right);
+function compareLaunchDates(
+    left: string,
+    right: string,
+    leftTime: number,
+    rightTime: number,
+    direction: 1 | -1
+): number {
     const leftIsValid = Number.isFinite(leftTime);
     const rightIsValid = Number.isFinite(rightTime);
 

@@ -38,7 +38,7 @@ const SATELLITE_HOVER_RING_GAP_CSS_PIXELS = 4;
 const SATELLITE_HOVER_RING_WIDTH_CSS_PIXELS = 2;
 const SATELLITE_HOVER_DELAY_MS = 30;
 const SATELLITE_HOVER_CHECK_INTERVAL_MS = 1000 / 10;
-const SATELLITE_RENDER_STRIDE = SATELLITE_POSITION_STRIDE + 5;
+const SATELLITE_STATE_STRIDE = 4;
 const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3.5;
 const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
 const SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS = 3000;
@@ -77,13 +77,15 @@ export class SatelliteLayer {
     private orbitProgram?: WebGLProgram;
     private readonly satelliteVertexArray: WebGLVertexArrayObject;
     private readonly satellitePositionBuffer: WebGLBuffer;
+    private readonly satelliteStateBuffer: WebGLBuffer;
     private readonly satelliteOpacityBuffer: WebGLBuffer;
 
     /** SATELLITE STATE */
     private selectedOrbit?: OrbitMesh;
     private selectedOrbitRevealStartedAt = 0;
     private satelliteCount = 0;
-    private satellitePositions = new Float32Array(0);
+    private satellitePositions: Float32Array<ArrayBufferLike> = new Float32Array(0);
+    private satelliteState = new Float32Array(0);
     private satelliteOpacities = new Float32Array(0);
     private activeSatelliteMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteValidPositionMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
@@ -91,6 +93,7 @@ export class SatelliteLayer {
     private selectedSatelliteCatalogIndex: number | null = null;
     private lastSatelliteAppearanceFrameTime = 0;
     private satelliteBufferCapacityBytes = 0;
+    private satelliteStateBufferCapacityBytes = 0;
     private satelliteOpacityBufferCapacityBytes = 0;
     private appearanceAnimationActive = false;
     private appearanceAnimationIndices: number[] = [];
@@ -117,6 +120,7 @@ export class SatelliteLayer {
         const resources = this.createSatelliteResources();
         this.satelliteVertexArray = resources.vertexArray;
         this.satellitePositionBuffer = resources.positionBuffer;
+        this.satelliteStateBuffer = resources.stateBuffer;
         this.satelliteOpacityBuffer = resources.opacityBuffer;
     }
 
@@ -149,6 +153,7 @@ export class SatelliteLayer {
         if (!snapshot || snapshot.positions.length === 0) {
             this.satelliteCount = 0;
             this.satellitePositions = new Float32Array(0);
+            this.satelliteState = new Float32Array(0);
             this.satelliteOpacities = new Float32Array(0);
             this.activeSatelliteMask = new Uint8Array(0);
             this.satelliteValidPositionMask = new Uint8Array(0);
@@ -197,15 +202,14 @@ export class SatelliteLayer {
             this.lastHoverCheckTime = 0;
         }
 
-        const renderPositions = satelliteOrderUnchanged
-            ? this.satellitePositions
-            : new Float32Array(snapshotSatelliteCount * SATELLITE_RENDER_STRIDE);
+        const satelliteState = satelliteOrderUnchanged
+            ? this.satelliteState
+            : new Float32Array(snapshotSatelliteCount * SATELLITE_STATE_STRIDE);
         const opacities = satelliteOrderUnchanged
             ? this.satelliteOpacities
             : new Float32Array(snapshotSatelliteCount);
         for (let satellite = 0; satellite < snapshotSatelliteCount; satellite += 1) {
-            const sourceOffset = satellite * SATELLITE_POSITION_STRIDE;
-            const renderOffset = satellite * SATELLITE_RENDER_STRIDE;
+            const stateOffset = satellite * SATELLITE_STATE_STRIDE;
             const catalogIndex = snapshot.catalogIndices[satellite];
             const isSelected = this.selectedSatelliteCatalogIndex === catalogIndex;
             const isActive = snapshot.activeSatelliteMask[satellite] > 0;
@@ -213,30 +217,18 @@ export class SatelliteLayer {
                 this.selectedSatelliteCatalogIndex === null ? isActive : isSelected;
             if (
                 satelliteOrderUnchanged &&
-                (renderPositions[renderOffset + SATELLITE_POSITION_STRIDE] !==
-                    (isEmphasized ? 1 : 0) ||
-                    renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 3] !==
-                        (isSelected ? 1 : 0))
+                (satelliteState[stateOffset] !== (isEmphasized ? 1 : 0) ||
+                    satelliteState[stateOffset + 2] !== (isSelected ? 1 : 0))
             ) {
                 this.queueAppearanceAnimation(satellite);
             }
             const targetPointSize = this.getPointSize(isSelected, isEmphasized);
             const targetOpacity = this.getOpacity(isSelected, isEmphasized);
             if (!satelliteOrderUnchanged) opacities[satellite] = targetOpacity;
-            for (let component = 0; component < SATELLITE_POSITION_STRIDE; component += 1) {
-                renderPositions[renderOffset + component] =
-                    snapshot.positions[sourceOffset + component];
-            }
-            renderPositions[renderOffset + SATELLITE_POSITION_STRIDE] = isEmphasized ? 1 : 0;
-            renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 1] = opacities[satellite];
-            renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 2] = satelliteOrderUnchanged
-                ? renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 2]
-                : targetPointSize;
-            renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 3] = isSelected ? 1 : 0;
-            renderPositions[renderOffset + SATELLITE_POSITION_STRIDE + 4] = snapshot
-                .validPositionMask[satellite]
-                ? 1
-                : 0;
+            satelliteState[stateOffset] = isEmphasized ? 1 : 0;
+            if (!satelliteOrderUnchanged) satelliteState[stateOffset + 1] = targetPointSize;
+            satelliteState[stateOffset + 2] = isSelected ? 1 : 0;
+            satelliteState[stateOffset + 3] = snapshot.validPositionMask[satellite] ? 1 : 0;
         }
 
         if (!satelliteOrderUnchanged) {
@@ -253,17 +245,31 @@ export class SatelliteLayer {
         }
 
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satellitePositionBuffer);
-        if (renderPositions.byteLength > this.satelliteBufferCapacityBytes) {
-            this.satelliteBufferCapacityBytes = renderPositions.byteLength;
+        if (snapshot.positions.byteLength > this.satelliteBufferCapacityBytes) {
+            this.satelliteBufferCapacityBytes = snapshot.positions.byteLength;
             this.gl.bufferData(
                 this.gl.ARRAY_BUFFER,
                 this.satelliteBufferCapacityBytes,
                 this.gl.DYNAMIC_DRAW
             );
         }
-        this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, renderPositions);
+        this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, snapshot.positions);
+
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteStateBuffer);
+        if (satelliteState.byteLength > this.satelliteStateBufferCapacityBytes) {
+            this.satelliteStateBufferCapacityBytes = satelliteState.byteLength;
+            this.gl.bufferData(
+                this.gl.ARRAY_BUFFER,
+                this.satelliteStateBufferCapacityBytes,
+                this.gl.DYNAMIC_DRAW
+            );
+        }
+        this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, satelliteState);
         this.satelliteCount = snapshotSatelliteCount;
-        this.satellitePositions = renderPositions;
+        // Keep the worker's transferred snapshot directly; avoid copying every orbital field
+        // into an interleaved render buffer on each update.
+        this.satellitePositions = snapshot.positions;
+        this.satelliteState = satelliteState;
         this.satelliteOpacities = opacities;
         this.activeSatelliteMask = snapshot.activeSatelliteMask;
         this.satelliteValidPositionMask = snapshot.validPositionMask;
@@ -284,15 +290,11 @@ export class SatelliteLayer {
         let satelliteStateChanged = false;
         let opacityChanged = false;
         for (let index = 0; index < this.satelliteCount; index += 1) {
-            const renderOffset = index * SATELLITE_RENDER_STRIDE;
+            const stateOffset = index * SATELLITE_STATE_STRIDE;
             const isSelected =
                 catalogIndex !== null && this.satelliteCatalogIndices[index] === catalogIndex;
             const isActive = (this.activeSatelliteMask[index] ?? 0) > 0;
             const isEmphasized = catalogIndex === null ? isActive : isSelected;
-            const emphasisFlagOffset = renderOffset + SATELLITE_POSITION_STRIDE;
-            const opacityOffset = emphasisFlagOffset + 1;
-            const pointSizeOffset = emphasisFlagOffset + 2;
-            const selectedFlagOffset = emphasisFlagOffset + 3;
             const selectedFlag = isSelected ? 1 : 0;
             const targetOpacity = this.getOpacity(isSelected, isEmphasized);
             const targetPointSize = this.getPointSize(isSelected, isEmphasized);
@@ -303,22 +305,21 @@ export class SatelliteLayer {
                 opacityChanged = true;
             }
             if (
-                this.satellitePositions[emphasisFlagOffset] === (isEmphasized ? 1 : 0) &&
-                this.satellitePositions[pointSizeOffset] === targetPointSize &&
-                this.satellitePositions[selectedFlagOffset] === selectedFlag
+                this.satelliteState[stateOffset] === (isEmphasized ? 1 : 0) &&
+                this.satelliteState[stateOffset + 1] === targetPointSize &&
+                this.satelliteState[stateOffset + 2] === selectedFlag
             ) {
                 continue;
             }
-            this.satellitePositions[emphasisFlagOffset] = isEmphasized ? 1 : 0;
-            this.satellitePositions[opacityOffset] = this.satelliteOpacities[index];
-            this.satellitePositions[pointSizeOffset] = targetPointSize;
-            this.satellitePositions[selectedFlagOffset] = selectedFlag;
+            this.satelliteState[stateOffset] = isEmphasized ? 1 : 0;
+            this.satelliteState[stateOffset + 1] = targetPointSize;
+            this.satelliteState[stateOffset + 2] = selectedFlag;
             satelliteStateChanged = true;
         }
 
         if (satelliteStateChanged) {
-            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satellitePositionBuffer);
-            this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.satellitePositions);
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteStateBuffer);
+            this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.satelliteState);
         }
         if (opacityChanged) {
             this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteOpacityBuffer);
@@ -438,7 +439,7 @@ export class SatelliteLayer {
         if (satelliteIndex < 0 || this.satelliteValidPositionMask[satelliteIndex] === 0)
             return null;
 
-        const offset = satelliteIndex * SATELLITE_RENDER_STRIDE;
+        const offset = satelliteIndex * SATELLITE_POSITION_STRIDE;
         const progress = clamp(
             (getMonotonicTimestamp() - this.satelliteSampleClockTime) /
                 Math.max(this.satelliteSampleDurationMs, 1),
@@ -522,7 +523,7 @@ export class SatelliteLayer {
         if (satelliteIndex < 0 || this.satelliteValidPositionMask[satelliteIndex] === 0)
             return null;
 
-        const offset = satelliteIndex * SATELLITE_RENDER_STRIDE;
+        const offset = satelliteIndex * SATELLITE_POSITION_STRIDE;
         const progress = clamp(
             (getMonotonicTimestamp() - this.satelliteSampleClockTime) /
                 Math.max(this.satelliteSampleDurationMs, 1),
@@ -713,6 +714,7 @@ export class SatelliteLayer {
         if (this.orbitProgram) this.gl.deleteProgram(this.orbitProgram);
         this.gl.deleteVertexArray(this.satelliteVertexArray);
         this.gl.deleteBuffer(this.satellitePositionBuffer);
+        this.gl.deleteBuffer(this.satelliteStateBuffer);
         this.gl.deleteBuffer(this.satelliteOpacityBuffer);
         if (this.selectedOrbit) {
             this.gl.deleteVertexArray(this.selectedOrbit.vertexArray);
@@ -762,12 +764,9 @@ export class SatelliteLayer {
         let nearestDistanceSquared = hitRadiusSquared;
 
         for (let index = 0; index < this.satelliteCount; index += 1) {
-            const offset = index * SATELLITE_RENDER_STRIDE;
+            const offset = index * SATELLITE_POSITION_STRIDE;
             if (this.satelliteValidPositionMask[index] === 0) continue;
-            if (
-                emphasizedOnly &&
-                this.satellitePositions[offset + SATELLITE_POSITION_STRIDE] < 0.5
-            ) {
+            if (emphasizedOnly && this.satelliteState[index * SATELLITE_STATE_STRIDE] < 0.5) {
                 continue;
             }
             let screenX: number;
@@ -903,10 +902,9 @@ export class SatelliteLayer {
         while (cursor < this.appearanceAnimationIndices.length) {
             const index = this.appearanceAnimationIndices[cursor];
             if (index === undefined) break;
-            const renderOffset = index * SATELLITE_RENDER_STRIDE;
-            const emphasisFlagOffset = renderOffset + SATELLITE_POSITION_STRIDE;
-            const isEmphasized = this.satellitePositions[emphasisFlagOffset] > 0.5;
-            const isSelected = this.satellitePositions[emphasisFlagOffset + 3] > 0.5;
+            const stateOffset = index * SATELLITE_STATE_STRIDE;
+            const isEmphasized = this.satelliteState[stateOffset] > 0.5;
+            const isSelected = this.satelliteState[stateOffset + 2] > 0.5;
             const targetOpacity = this.getOpacity(isSelected, isEmphasized);
             const currentOpacity = this.satelliteOpacities[index];
             const remainingOpacity = targetOpacity - currentOpacity;
@@ -987,14 +985,17 @@ export class SatelliteLayer {
     private createSatelliteResources(): {
         vertexArray: WebGLVertexArrayObject;
         positionBuffer: WebGLBuffer;
+        stateBuffer: WebGLBuffer;
         opacityBuffer: WebGLBuffer;
     } {
         const vertexArray = this.gl.createVertexArray();
         const positionBuffer = this.gl.createBuffer();
+        const stateBuffer = this.gl.createBuffer();
         const opacityBuffer = this.gl.createBuffer();
-        if (!vertexArray || !positionBuffer || !opacityBuffer) {
+        if (!vertexArray || !positionBuffer || !stateBuffer || !opacityBuffer) {
             if (vertexArray) this.gl.deleteVertexArray(vertexArray);
             if (positionBuffer) this.gl.deleteBuffer(positionBuffer);
+            if (stateBuffer) this.gl.deleteBuffer(stateBuffer);
             if (opacityBuffer) this.gl.deleteBuffer(opacityBuffer);
             throw new Error("Could not allocate the WebGL2 satellite marker buffers.");
         }
@@ -1003,34 +1004,74 @@ export class SatelliteLayer {
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, positionBuffer);
         this.gl.bufferData(this.gl.ARRAY_BUFFER, 0, this.gl.DYNAMIC_DRAW);
         const bytesPerFloat = Float32Array.BYTES_PER_ELEMENT;
-        this.configureSatelliteAttribute(0, 3, SATELLITE_GLOBE_START_OFFSET * bytesPerFloat);
-        this.configureSatelliteAttribute(1, 2, SATELLITE_MAP_START_OFFSET * bytesPerFloat);
+        this.configureSatelliteAttribute(
+            0,
+            3,
+            SATELLITE_GLOBE_START_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
+        );
+        this.configureSatelliteAttribute(
+            1,
+            2,
+            SATELLITE_MAP_START_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
+        );
         this.configureSatelliteAttribute(
             2,
             3,
-            SATELLITE_GLOBE_START_TANGENT_OFFSET * bytesPerFloat
+            SATELLITE_GLOBE_START_TANGENT_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
         );
-        this.configureSatelliteAttribute(3, 2, SATELLITE_MAP_START_TANGENT_OFFSET * bytesPerFloat);
-        this.configureSatelliteAttribute(4, 3, SATELLITE_GLOBE_END_OFFSET * bytesPerFloat);
-        this.configureSatelliteAttribute(5, 2, SATELLITE_MAP_END_OFFSET * bytesPerFloat);
-        this.configureSatelliteAttribute(6, 3, SATELLITE_GLOBE_END_TANGENT_OFFSET * bytesPerFloat);
-        this.configureSatelliteAttribute(7, 2, SATELLITE_MAP_END_TANGENT_OFFSET * bytesPerFloat);
-        this.configureSatelliteAttribute(8, 1, SATELLITE_POSITION_STRIDE * bytesPerFloat);
-        this.configureSatelliteAttribute(10, 1, (SATELLITE_POSITION_STRIDE + 2) * bytesPerFloat);
-        this.configureSatelliteAttribute(11, 1, (SATELLITE_POSITION_STRIDE + 3) * bytesPerFloat);
-        this.configureSatelliteAttribute(12, 1, (SATELLITE_POSITION_STRIDE + 4) * bytesPerFloat);
+        this.configureSatelliteAttribute(
+            3,
+            2,
+            SATELLITE_MAP_START_TANGENT_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
+        );
+        this.configureSatelliteAttribute(
+            4,
+            3,
+            SATELLITE_GLOBE_END_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
+        );
+        this.configureSatelliteAttribute(
+            5,
+            2,
+            SATELLITE_MAP_END_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
+        );
+        this.configureSatelliteAttribute(
+            6,
+            3,
+            SATELLITE_GLOBE_END_TANGENT_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
+        );
+        this.configureSatelliteAttribute(
+            7,
+            2,
+            SATELLITE_MAP_END_TANGENT_OFFSET * bytesPerFloat,
+            SATELLITE_POSITION_STRIDE * bytesPerFloat
+        );
+
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, stateBuffer);
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, 0, this.gl.DYNAMIC_DRAW);
+        const stateStride = SATELLITE_STATE_STRIDE * bytesPerFloat;
+        this.configureSatelliteAttribute(8, 1, 0, stateStride);
+        this.configureSatelliteAttribute(10, 1, bytesPerFloat, stateStride);
+        this.configureSatelliteAttribute(11, 1, 2 * bytesPerFloat, stateStride);
+        this.configureSatelliteAttribute(12, 1, 3 * bytesPerFloat, stateStride);
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, opacityBuffer);
         this.gl.bufferData(this.gl.ARRAY_BUFFER, 0, this.gl.DYNAMIC_DRAW);
         this.configureSatelliteAttribute(9, 1, 0, 0);
         this.gl.bindVertexArray(null);
-        return { vertexArray, positionBuffer, opacityBuffer };
+        return { vertexArray, positionBuffer, stateBuffer, opacityBuffer };
     }
 
     private configureSatelliteAttribute(
         location: number,
         size: number,
         offset: number,
-        stride = SATELLITE_RENDER_STRIDE * Float32Array.BYTES_PER_ELEMENT
+        stride = SATELLITE_POSITION_STRIDE * Float32Array.BYTES_PER_ELEMENT
     ): void {
         this.gl.enableVertexAttribArray(location);
         this.gl.vertexAttribPointer(location, size, this.gl.FLOAT, false, stride, offset);
