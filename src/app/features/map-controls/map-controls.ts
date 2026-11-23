@@ -5,6 +5,7 @@ import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { UserLocationService } from "../../shared/services/user-location.service";
 import { gpsCoordinatesToMapCoordinate, MapApi, type MapLayer } from "../map-view/state/map-api";
 import { ContextMenuManager } from "../../shared/services/context-menu-manager";
+import { SimulationClockService } from "../../shared/services/simulation-clock.service";
 import { ContextMenuAction } from "../../shared/models/context-menu-action.model";
 import { ContextMenuSection } from "../../shared/models/context-menu-section.model";
 
@@ -25,6 +26,7 @@ export class MapControls {
     private readonly doc = inject(DOCUMENT);
     private readonly locationService = inject(UserLocationService);
     protected readonly mapApi = inject(MapApi);
+    protected readonly simulationClock = inject(SimulationClockService);
     private readonly contextMenuManager = inject(ContextMenuManager);
 
     /** SIGNALS */
@@ -217,5 +219,9 @@ export class MapControls {
             align: "right",
             sections: this.MAP_LAYERS_MENU
         });
+    }
+
+    protected formatClockTime(timestamp: number): string {
+        return new Date(timestamp).toISOString().slice(0, 16).replace("T", " ");
     }
 }

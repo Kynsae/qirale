@@ -48,6 +48,7 @@ export interface MapRendererPort {
     setLabelsEnabled(enabled: boolean): void;
     setGridEnabled(enabled: boolean): void;
     setCoverageEnabled(enabled: boolean): void;
+    setSimulationTime(timestamp: number): void;
 }
 
 type MapApiStatus = "waiting" | "ready" | "failed";

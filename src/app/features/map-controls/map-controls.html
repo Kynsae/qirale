@@ -42,22 +42,36 @@
 
     <div class="time-control">
         <div class="box">
-            <div class="box__el">
-                <app-svg-viewer class="icon-xs" icon="pause" />
-                <!-- <app-svg-viewer class="icon-xs" icon="play"/> -->
+            <div (click)="simulationClock.togglePlayback()" class="box__el">
+                <app-svg-viewer
+                    [icon]="simulationClock.isPlaying() ? 'pause' : 'play'"
+                    class="icon-xs"
+                />
             </div>
 
-            <app-svg-viewer class="icon-xs box__el" icon="speed_backward" />
+            <app-svg-viewer
+                (click)="simulationClock.decreaseRate()"
+                class="icon-xs box__el"
+                icon="speed_backward"
+            />
 
-            <p class="box__el">X1</p>
+            <p class="box__el">X{{ simulationClock.rate() }}</p>
 
-            <app-svg-viewer class="icon-xs box__el" icon="speed_forward" />
+            <app-svg-viewer
+                (click)="simulationClock.increaseRate()"
+                class="icon-xs box__el"
+                icon="speed_forward"
+            />
 
-            <app-svg-viewer class="icon-xs box__el" icon="reset" />
+            <app-svg-viewer
+                (click)="simulationClock.reset()"
+                class="icon-xs box__el"
+                icon="reset"
+            />
 
             <div class="v-separator"></div>
 
-            <p class="box__el">2026-03-12 13:45</p>
+            <p class="box__el">{{ formatClockTime(simulationClock.currentTime()) }}</p>
         </div>
     </div>
 

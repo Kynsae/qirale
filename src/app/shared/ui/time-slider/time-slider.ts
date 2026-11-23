@@ -1,6 +1,5 @@
-import { Component, computed, input, signal } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { interval, map, startWith } from "rxjs";
+import { Component, computed, inject, input } from "@angular/core";
+import { SimulationClockService } from "../../services/simulation-clock.service";
 
 @Component({
     imports: [],
@@ -9,18 +8,12 @@ import { interval, map, startWith } from "rxjs";
     templateUrl: "./time-slider.html"
 })
 export class TimeSlider {
+    private readonly simulationClock = inject(SimulationClockService);
+
     /** INPUTS */
     public readonly aos = input<number>();
     public readonly peak = input<number>();
     public readonly los = input<number>();
-
-    private readonly currentTime = toSignal(
-        interval(1_000).pipe(
-            startWith(0),
-            map(() => Date.now())
-        ),
-        { initialValue: Date.now() }
-    );
 
     // Position between AOS (0%) and LOS (100%) for the current time.
     public readonly cursorPercentage = computed(() => {
@@ -29,7 +22,7 @@ export class TimeSlider {
 
         if (aos === undefined || los === undefined || los <= aos) return 0;
 
-        const percentage = ((this.currentTime() - aos) / (los - aos)) * 100;
+        const percentage = ((this.simulationClock.currentTime() - aos) / (los - aos)) * 100;
         return Math.min(100, Math.max(0, percentage));
     });
 

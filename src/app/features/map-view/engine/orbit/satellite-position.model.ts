@@ -1,7 +1,8 @@
 export interface SatellitePositionSnapshot {
     revision: number;
-    /** Shared monotonic timestamp from performance.timeOrigin + performance.now(). */
-    sampleClockTime: number;
+    /** Unix timestamp in simulated UTC when these samples begin. */
+    sampleTime: number;
+    /** Simulated duration covered by the interpolated samples. */
     sampleDurationMs: number;
     /** Twenty floats per catalog row: two projected positions and their time-scaled tangents. */
     positions: Float32Array;
@@ -39,6 +40,12 @@ export type SatellitePropagationRequest =
           requestId: number;
       }
     | { type: "setPaused"; paused: boolean }
+    | {
+          type: "setClock";
+          simulationTime: number;
+          playing: boolean;
+          rate: number;
+      }
     | {
           type: "setActiveSatellites";
           catalogRevision: number;

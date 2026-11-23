@@ -9,11 +9,6 @@ import {
     SATELLITE_MAP_START_TANGENT_OFFSET
 } from "./satellite-position.model";
 
-/** Return a timestamp that stays comparable between the worker and window clocks. */
-export function getMonotonicTimestamp(): number {
-    return performance.timeOrigin + performance.now();
-}
-
 export interface InterpolatedSatellitePosition {
     globeX: number;
     globeY: number;

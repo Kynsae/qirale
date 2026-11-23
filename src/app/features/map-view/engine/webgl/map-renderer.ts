@@ -5,10 +5,7 @@ import {
     type SatelliteOrbit,
     type SatellitePositionSnapshot
 } from "../orbit/satellite-position.model";
-import {
-    getMonotonicTimestamp,
-    interpolateSatellitePosition
-} from "../orbit/satellite-position-interpolation";
+import { interpolateSatellitePosition } from "../orbit/satellite-position-interpolation";
 import { findSatellitePositionIndex } from "../orbit/satellite-position-index";
 import { calculateSunDirection } from "../geometry/sun-direction";
 import { latitudeFromMercatorY } from "../geometry/projection";
@@ -40,6 +37,7 @@ const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
 const DYNAMIC_FRAME_INTERVAL_MS = 1000 / 30;
+const SUN_REFRESH_INTERVAL_MS = 100;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
@@ -95,13 +93,13 @@ export class MapRenderer implements MapRendererPort {
     private dayNightTransitionStartAmount = 0;
     private dayNightTransitionStartTime: number | null = null;
     private sunDirection: Float32Array = DEFAULT_SUN_DIRECTION;
+    private lastSunRefreshTime = Number.NEGATIVE_INFINITY;
     private animationFrame = 0;
     private dynamicFrameTimer: number | undefined;
     private forceNextFrame = true;
     private lastAnimationFrameTime = 0;
     private animationFrameIntervalMs = 1000 / 60;
     private lastRenderedFrameTime = 0;
-    private readonly sunRefreshTimer: number;
     private isDestroyed = false;
     private isFailed = false;
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
@@ -110,6 +108,7 @@ export class MapRenderer implements MapRendererPort {
     private followTargetInitialized = false;
     private gridEnabled = false;
     private coverageEnabled = false;
+    private simulationTime = Date.now();
     /** CONTEXT EVENT HANDLERS */
     private readonly onContextLost = (event: Event): void => {
         event.preventDefault();
@@ -174,6 +173,7 @@ export class MapRenderer implements MapRendererPort {
             () => this.invalidateMarkers(),
             onSatelliteClick
         );
+        this.satelliteLayer.setSimulationTime(this.simulationTime);
         this.satelliteCoverageLayer = new SatelliteCoverageLayer(
             this.gl,
             this.bindings,
@@ -204,12 +204,6 @@ export class MapRenderer implements MapRendererPort {
         }
 
         this.resize();
-        this.sunRefreshTimer = window.setInterval(() => {
-            if (this.camera.mode === "globe" && this.dayNightEnabled) {
-                this.sunDirection = calculateSunDirection(new Date());
-                this.invalidate();
-            }
-        }, 1000);
     }
 
     loadAssets(assets: MapAssets): void {
@@ -343,13 +337,34 @@ export class MapRenderer implements MapRendererPort {
         this.satelliteLayer.setSelectedOrbit(orbit);
     }
 
+    setSimulationTime(timestamp: number): void {
+        if (this.isDestroyed || this.isFailed || !Number.isFinite(timestamp)) return;
+        if (this.simulationTime === timestamp) {
+            this.satelliteLayer.setSimulationTime(timestamp);
+            return;
+        }
+        this.simulationTime = timestamp;
+        this.satelliteLayer.setSimulationTime(timestamp);
+        if (
+            this.dayNightEnabled &&
+            performance.now() - this.lastSunRefreshTime >= SUN_REFRESH_INTERVAL_MS
+        ) {
+            this.sunDirection = calculateSunDirection(new Date(timestamp));
+            this.lastSunRefreshTime = performance.now();
+            this.invalidate();
+        } else {
+            this.invalidateMarkers();
+        }
+    }
+
     setMode(mode: MapViewMode): void {
         if (this.isDestroyed || this.isFailed) return;
         if (this.camera.mode === mode) return;
         this.inputController.stopInertia();
         this.camera.setMode(mode);
-        if (mode === "globe" && this.dayNightEnabled) {
-            this.sunDirection = calculateSunDirection(new Date());
+        if (this.dayNightEnabled) {
+            this.sunDirection = calculateSunDirection(new Date(this.simulationTime));
+            this.lastSunRefreshTime = performance.now();
         }
     }
 
@@ -359,14 +374,16 @@ export class MapRenderer implements MapRendererPort {
         this.dayNightEnabled = enabled;
         this.dayNightTransitionStartAmount = this.dayNightAmount;
         this.dayNightTransitionStartTime = performance.now();
-        if (enabled) this.sunDirection = calculateSunDirection(new Date());
+        if (enabled) {
+            this.sunDirection = calculateSunDirection(new Date(this.simulationTime));
+            this.lastSunRefreshTime = performance.now();
+        }
         this.invalidate();
     }
 
     destroy(): void {
         this.isDestroyed = true;
         this.cancelScheduledFrame();
-        window.clearInterval(this.sunRefreshTimer);
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
         this.inputController.destroy();
         this.resizeObserver?.disconnect();
@@ -393,7 +410,6 @@ export class MapRenderer implements MapRendererPort {
         this.isFailed = true;
         this.inputController.destroy();
         this.cancelScheduledFrame();
-        window.clearInterval(this.sunRefreshTimer);
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
     }
 
@@ -792,8 +808,7 @@ export class MapRenderer implements MapRendererPort {
         if (snapshot.validPositionMask[positionIndex] === 0) return null;
 
         const progress = clamp(
-            (getMonotonicTimestamp() - snapshot.sampleClockTime) /
-                Math.max(snapshot.sampleDurationMs, 1),
+            (this.simulationTime - snapshot.sampleTime) / Math.max(snapshot.sampleDurationMs, 1),
             0,
             1
         );

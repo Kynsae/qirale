@@ -8,8 +8,6 @@ import {
     linkedSignal,
     viewChild
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { interval, map, startWith } from "rxjs";
 import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
 import { Satellite } from "../satellite-catalog/domain/satellite.model";
 import { AppIconName } from "../../shared/ui/icon/app-icons.data";
@@ -22,6 +20,7 @@ import { UserLocationService } from "../../shared/services/user-location.service
 import { SatellitePassService } from "../../shared/services/satellite-pass.service";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { MapApi } from "../map-view/state/map-api";
+import { SimulationClockService } from "../../shared/services/simulation-clock.service";
 
 interface Menu {
     name: string;
@@ -58,6 +57,7 @@ export class SatPanel {
     private readonly satellitePassService = inject(SatellitePassService);
     private readonly satellitePositions = inject(SatellitePositionStore);
     private readonly mapApi = inject(MapApi);
+    private readonly simulationClock = inject(SimulationClockService);
     protected readonly locationService = inject(UserLocationService);
 
     /** INPUTS */
@@ -85,22 +85,17 @@ export class SatPanel {
         });
     }
 
-    private readonly currentTime = toSignal(
-        interval(1_000).pipe(
-            startWith(0),
-            map(() => Date.now())
-        ),
-        { initialValue: Date.now() }
-    );
-
     protected readonly nextPass = computed(() =>
-        this.satellitePassService.calculateNextPass(this._satellite())
+        this.satellitePassService.calculateNextPass(
+            this._satellite(),
+            this.simulationClock.currentTime()
+        )
     );
 
     public readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
         const nextPass = this.nextPass();
-        const now = this.currentTime();
+        const now = this.simulationClock.currentTime();
         const currentMetrics = this.satellitePassService.calculateCurrentMetrics(satellite, now);
         const visibleInMs = nextPass ? nextPass.aos - now : null;
         const durationMs = nextPass ? nextPass.los - nextPass.aos : null;

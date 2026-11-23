@@ -15,7 +15,6 @@ import {
 } from "satellite.js";
 import { buildSatelliteRecords } from "./satellite-records";
 import { packSatellitePositions } from "./satellite-position-geometry";
-import { getMonotonicTimestamp } from "./satellite-position-interpolation";
 import { mercatorY } from "../geometry/projection";
 import type {
     SatellitePositionSnapshot,
@@ -50,7 +49,10 @@ let selectedOrbitRequestId = 0;
 let lastOrbitSampleTime = 0;
 let activeSatellitesRevision = 0;
 let catalogReady = false;
-let positionUpdatesPaused = false;
+let documentUpdatesPaused = false;
+let simulationPlaying = true;
+let simulationTime = Date.now();
+let playbackRate = 1;
 let pendingActiveSatellitesTimer: number | undefined;
 let periodicTimer: number | undefined;
 let disposeRuntime: (() => void) | undefined;
@@ -72,16 +74,44 @@ workerScope.onmessage = ({ data }): void => {
     }
 
     if (data.type === "setPaused") {
-        positionUpdatesPaused = data.paused;
-        if (positionUpdatesPaused) {
+        documentUpdatesPaused = data.paused;
+        if (isPropagationPaused()) {
             stopPeriodicUpdates();
             if (pendingActiveSatellitesTimer !== undefined) {
                 clearTimeout(pendingActiveSatellitesTimer);
                 pendingActiveSatellitesTimer = undefined;
             }
+            if (!documentUpdatesPaused && catalogReady) schedulePositionUpdate(0, true);
         } else if (catalogReady) {
             startPeriodicUpdates();
             schedulePositionUpdate(0);
+        }
+        return;
+    }
+
+    if (data.type === "setClock") {
+        const wasPlaying = simulationPlaying;
+        const previousRate = playbackRate;
+        const timeMovedBackward = data.simulationTime < simulationTime;
+        simulationTime = data.simulationTime;
+        simulationPlaying = data.playing;
+        playbackRate = data.rate;
+        if (timeMovedBackward) lastOrbitSampleTime = 0;
+
+        if (isPropagationPaused()) {
+            stopPeriodicUpdates();
+            if (pendingActiveSatellitesTimer !== undefined) {
+                clearTimeout(pendingActiveSatellitesTimer);
+                pendingActiveSatellitesTimer = undefined;
+            }
+            if (!documentUpdatesPaused && wasPlaying && catalogReady) {
+                schedulePositionUpdate(0, true);
+            }
+        } else if (catalogReady) {
+            startPeriodicUpdates();
+            if (!wasPlaying || previousRate !== playbackRate || timeMovedBackward) {
+                schedulePositionUpdate(0);
+            }
         }
         return;
     }
@@ -106,7 +136,7 @@ workerScope.onmessage = ({ data }): void => {
     activeSatelliteIndices = new Set(data.activeSatelliteIndices);
     activeSatellitesRevision = data.revision;
     if (catalogReady) {
-        schedulePositionUpdate(ACTIVE_SATELLITES_DEBOUNCE_MS);
+        schedulePositionUpdate(ACTIVE_SATELLITES_DEBOUNCE_MS, true);
     }
 };
 
@@ -152,13 +182,13 @@ async function initializeCatalog(
             return;
         }
 
-        const propagationTime = Date.now();
-        const sampleClockTime = getMonotonicTimestamp();
+        const propagationTime = simulationTime;
+        const sampleDurationMs = POSITION_SAMPLE_DURATION_MS * playbackRate;
         const referenceGmst = gstime(new Date(propagationTime));
         propagator.setSatRecs(catalogRecords);
         propagator.setDates([
             new Date(propagationTime),
-            new Date(propagationTime + POSITION_SAMPLE_DURATION_MS)
+            new Date(propagationTime + sampleDurationMs)
         ]);
         propagator.run({ eci: { communityDecayCheckEnabled: true } });
 
@@ -174,7 +204,7 @@ async function initializeCatalog(
             raw.ecfVelocity,
             raw.eci.error,
             catalogRecords.length,
-            POSITION_SAMPLE_DURATION_MS,
+            sampleDurationMs,
             referenceGmst,
             catalogRecordIndices,
             activeSatelliteIndices,
@@ -184,8 +214,8 @@ async function initializeCatalog(
         );
         postSnapshot({
             revision: activeSatellitesRevision,
-            sampleClockTime,
-            sampleDurationMs: POSITION_SAMPLE_DURATION_MS,
+            sampleTime: propagationTime,
+            sampleDurationMs,
             positions,
             validPositionMask,
             activeSatelliteMask,
@@ -194,7 +224,7 @@ async function initializeCatalog(
         // Keep the Earth-fixed orbit path aligned with the live satellite snapshot.
         if (
             selectedOrbitCatalogIndex !== null &&
-            Date.now() - lastOrbitSampleTime >= ORBIT_REFRESH_INTERVAL_MS
+            simulationTime - lastOrbitSampleTime >= ORBIT_REFRESH_INTERVAL_MS * playbackRate
         ) {
             publishOrbit(selectedOrbitCatalogIndex, selectedOrbitRequestId);
         }
@@ -214,8 +244,8 @@ async function initializeCatalog(
 function postEmptySnapshot(): void {
     postSnapshot({
         revision: activeSatellitesRevision,
-        sampleClockTime: getMonotonicTimestamp(),
-        sampleDurationMs: POSITION_SAMPLE_DURATION_MS,
+        sampleTime: simulationTime,
+        sampleDurationMs: POSITION_SAMPLE_DURATION_MS * playbackRate,
         positions: new Float32Array(0),
         validPositionMask: new Uint8Array(0),
         activeSatelliteMask: new Uint8Array(0),
@@ -229,7 +259,7 @@ function publishOrbit(catalogIndex: number, requestId: number): void {
 
     // Orbit sampling mutates SGP4's cached state, so keep it isolated from live position updates.
     const orbitRecord: SatRec = { ...record };
-    const sampleTime = Date.now();
+    const sampleTime = simulationTime;
     lastOrbitSampleTime = sampleTime;
     const referenceGmst = gstime(new Date(sampleTime));
     const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
@@ -322,8 +352,8 @@ function reportError(catalogRevision: number, message: string): void {
     workerScope.postMessage({ type: "error", catalogRevision, message });
 }
 
-function schedulePositionUpdate(delay: number): void {
-    if (positionUpdatesPaused) return;
+function schedulePositionUpdate(delay: number, allowPaused = false): void {
+    if (documentUpdatesPaused || (!simulationPlaying && !allowPaused)) return;
     if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
     pendingActiveSatellitesTimer = setTimeout(() => {
         pendingActiveSatellitesTimer = undefined;
@@ -332,7 +362,7 @@ function schedulePositionUpdate(delay: number): void {
 }
 
 function startPeriodicUpdates(): void {
-    if (positionUpdatesPaused || periodicTimer !== undefined || catalogRecords.length === 0) {
+    if (isPropagationPaused() || periodicTimer !== undefined || catalogRecords.length === 0) {
         return;
     }
     periodicTimer = setInterval(() => publishPositions?.(), POSITION_UPDATE_INTERVAL_MS);
@@ -359,4 +389,8 @@ function stopRuntime(): void {
     disposeRuntime?.();
     disposeRuntime = undefined;
     publishPositions = undefined;
+}
+
+function isPropagationPaused(): boolean {
+    return documentUpdatesPaused || !simulationPlaying;
 }

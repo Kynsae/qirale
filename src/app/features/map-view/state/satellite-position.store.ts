@@ -120,6 +120,15 @@ export class SatellitePositionStore implements OnDestroy {
         this.sendActiveSatellites();
     }
 
+    setSimulationClock(simulationTime: number, playing: boolean, rate: number): void {
+        this.worker?.postMessage({
+            type: "setClock",
+            simulationTime,
+            playing,
+            rate
+        });
+    }
+
     selectSatellite(catalogIndex: number): Satellite | null {
         const satellite = this.catalog?.[catalogIndex];
         if (!satellite || !this.activeSatelliteIds.has(satellite.id)) return null;

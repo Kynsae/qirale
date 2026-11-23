@@ -14,6 +14,7 @@ import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-cata
 import { SatellitePositionStore } from "./state/satellite-position.store";
 import { UserLocationService } from "../../shared/services/user-location.service";
 import { MapApi } from "./state/map-api";
+import { SimulationClockService } from "../../shared/services/simulation-clock.service";
 
 @Component({
     selector: "app-map-view",
@@ -28,6 +29,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly satellitePositions = inject(SatellitePositionStore);
     private readonly userLocation = inject(UserLocationService);
     private readonly mapApi = inject(MapApi);
+    private readonly simulationClock = inject(SimulationClockService);
 
     /** SIGNALS */
     protected readonly status = signal("Loading map data…");
@@ -68,6 +70,13 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer?.setFollowedSatellite(followedCatalogIndex);
         });
         effect(() => {
+            const simulationTime = this.simulationClock.currentTime();
+            const playing = this.simulationClock.isPlaying();
+            const rate = this.simulationClock.rate();
+            this.satellitePositions.setSimulationClock(simulationTime, playing, rate);
+            this.renderer?.setSimulationTime(simulationTime);
+        });
+        effect(() => {
             const location = this.userLocation.location();
             this.renderer?.setUserLocation(location);
         });
@@ -96,6 +105,12 @@ export class MapView implements AfterViewInit, OnDestroy {
                 () => this.satellitePositions.stopFollowingSatellite()
             );
             this.renderer.setUserLocation(this.userLocation.location());
+            this.renderer.setSimulationTime(this.simulationClock.currentTime());
+            this.satellitePositions.setSimulationClock(
+                this.simulationClock.currentTime(),
+                this.simulationClock.isPlaying(),
+                this.simulationClock.rate()
+            );
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setSelectedSatelliteCatalogIndex(

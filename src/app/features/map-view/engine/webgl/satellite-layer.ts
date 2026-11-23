@@ -13,7 +13,6 @@ import {
     type SatellitePositionSnapshot
 } from "../orbit/satellite-position.model";
 import {
-    getMonotonicTimestamp,
     interpolateSatellitePosition,
     interpolateSatellitePositionComponent
 } from "../orbit/satellite-position-interpolation";
@@ -98,8 +97,9 @@ export class SatelliteLayer {
     private appearanceAnimationActive = false;
     private appearanceAnimationIndices: number[] = [];
     private appearanceAnimationMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
-    private satelliteSampleClockTime = 0;
+    private satelliteSampleTime = 0;
     private satelliteSampleDurationMs = 1000;
+    private simulationTime = Date.now();
 
     /** HOVER STATE */
     private hoveredSatelliteIndex = -1;
@@ -134,6 +134,10 @@ export class SatelliteLayer {
 
     get hasSelectedOrbit(): boolean {
         return this.selectedOrbit !== undefined;
+    }
+
+    setSimulationTime(timestamp: number): void {
+        this.simulationTime = timestamp;
     }
 
     loadAssets(shaders: MapShaderSources): void {
@@ -274,7 +278,7 @@ export class SatelliteLayer {
         this.activeSatelliteMask = snapshot.activeSatelliteMask;
         this.satelliteValidPositionMask = snapshot.validPositionMask;
         this.satelliteCatalogIndices = snapshot.catalogIndices;
-        this.satelliteSampleClockTime = snapshot.sampleClockTime;
+        this.satelliteSampleTime = snapshot.sampleTime;
         this.satelliteSampleDurationMs = snapshot.sampleDurationMs;
         this.onInvalidate();
     }
@@ -441,7 +445,7 @@ export class SatelliteLayer {
 
         const offset = satelliteIndex * SATELLITE_POSITION_STRIDE;
         const progress = clamp(
-            (getMonotonicTimestamp() - this.satelliteSampleClockTime) /
+            (this.simulationTime - this.satelliteSampleTime) /
                 Math.max(this.satelliteSampleDurationMs, 1),
             0,
             1
@@ -525,7 +529,7 @@ export class SatelliteLayer {
 
         const offset = satelliteIndex * SATELLITE_POSITION_STRIDE;
         const progress = clamp(
-            (getMonotonicTimestamp() - this.satelliteSampleClockTime) /
+            (this.simulationTime - this.satelliteSampleTime) /
                 Math.max(this.satelliteSampleDurationMs, 1),
             0,
             1
@@ -634,7 +638,7 @@ export class SatelliteLayer {
         const program = this.satelliteProgram;
         if (!program || count === 0) return;
         const progress = clamp(
-            (getMonotonicTimestamp() - this.satelliteSampleClockTime) /
+            (this.simulationTime - this.satelliteSampleTime) /
                 Math.max(this.satelliteSampleDurationMs, 1),
             0,
             1
@@ -754,7 +758,7 @@ export class SatelliteLayer {
         }
 
         const progress = clamp(
-            (getMonotonicTimestamp() - this.satelliteSampleClockTime) /
+            (this.simulationTime - this.satelliteSampleTime) /
                 Math.max(this.satelliteSampleDurationMs, 1),
             0,
             1
