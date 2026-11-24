@@ -75,6 +75,7 @@ let publishPositions: (() => Promise<void>) | undefined;
 let positionUpdateGeneration = 0;
 let positionUpdateRunning = false;
 let positionUpdateRequested = false;
+let positionUpdateRequestedAllowPaused = false;
 let lastPublishedPositionRevision = -1;
 let positionStreamAllowed = false;
 
@@ -386,7 +387,8 @@ async function initializeCatalog(
 
     catalogReady = true;
     workerScope.postMessage({ type: "initialized", catalogRevision });
-    schedulePositionUpdate(0);
+    // Seed the first positions even when playback was paused during catalog initialization.
+    schedulePositionUpdate(0, true);
 }
 
 function postEmptySnapshot(): void {
@@ -529,7 +531,7 @@ function schedulePositionUpdate(delay: number, allowPaused = false): void {
     if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
     pendingActiveSatellitesTimer = setTimeout(() => {
         pendingActiveSatellitesTimer = undefined;
-        runPositionUpdate();
+        runPositionUpdate(allowPaused);
     }, delay);
 }
 
@@ -555,9 +557,10 @@ function stopPeriodicUpdates(): void {
     periodicTimerIntervalMs = undefined;
 }
 
-function runPositionUpdate(): void {
+function runPositionUpdate(allowPaused = false): void {
     if (positionUpdateRunning) {
         positionUpdateRequested = true;
+        positionUpdateRequestedAllowPaused ||= allowPaused;
         return;
     }
 
@@ -576,8 +579,10 @@ async function executePositionUpdate(): Promise<void> {
     } finally {
         positionUpdateRunning = false;
         if (positionUpdateRequested) {
+            const allowPaused = positionUpdateRequestedAllowPaused;
             positionUpdateRequested = false;
-            schedulePositionUpdate(0);
+            positionUpdateRequestedAllowPaused = false;
+            schedulePositionUpdate(0, allowPaused);
         } else {
             startPeriodicUpdates();
         }
@@ -622,6 +627,7 @@ function stopRuntime(): void {
     catalogReady = false;
     positionUpdateGeneration += 1;
     positionUpdateRequested = false;
+    positionUpdateRequestedAllowPaused = false;
     stopPeriodicUpdates();
     if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
     pendingActiveSatellitesTimer = undefined;
