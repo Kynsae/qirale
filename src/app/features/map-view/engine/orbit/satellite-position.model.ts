@@ -1,12 +1,14 @@
 export interface SatellitePositionSnapshot {
     revision: number;
+    /** Clock discontinuity revision used to calculate this snapshot. */
+    clockRevision: number;
     /** Shared epoch used to express each row's sample start time as a small offset. */
     sampleTime: number;
     /** Default simulated duration for rows without explicit sample timing data. */
     sampleDurationMs: number;
     /** Per row, sample start offset from sampleTime and the simulated sample duration. */
     sampleTimings: Float32Array;
-    /** Fifteen projected position samples per catalog row. */
+    /** Projected position samples per catalog row. */
     positions: Float32Array;
     /** Validity flags aligned with positions; invalid rows keep their slot and are hidden. */
     validPositionMask: Uint8Array;
@@ -18,6 +20,10 @@ export interface SatellitePositionSnapshot {
 export interface SatellitePositionBatchStart {
     batchId: number;
     revision: number;
+    /** Clock discontinuity revision used to calculate this batch. */
+    clockRevision: number;
+    /** Atomic batches replace the current snapshot only after all chunks are ready. */
+    atomic?: boolean;
     sampleTime: number;
     sampleDurationMs: number;
 }
@@ -73,6 +79,7 @@ export type SatellitePropagationRequest =
           simulationTime: number;
           playing: boolean;
           rate: number;
+          clockRevision: number;
           sentAt: number;
       }
     | {
@@ -105,6 +112,7 @@ export type SatellitePropagationResponse =
           catalogRevision: number;
           batchId: number;
           revision: number;
+          clockRevision: number;
       }
     | {
           type: "orbit";

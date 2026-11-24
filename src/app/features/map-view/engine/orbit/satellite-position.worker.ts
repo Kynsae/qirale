@@ -37,7 +37,11 @@ const INITIAL_POSITION_COMPUTE_ESTIMATE_MS = 1000;
 const POSITION_SAMPLE_LATENCY_MARGIN = 1.5;
 const CLOCK_DISCONTINUITY_THRESHOLD_MS = 60_000;
 const ACTIVE_SATELLITES_DEBOUNCE_MS = 80;
-const POSITION_PROPAGATION_CHUNK_SIZE = 1024;
+// Yield often enough that clock changes are not blocked by larger SGP4 sample counts.
+const POSITION_PROPAGATION_TARGET_CHUNK_DURATION_MS = 8;
+// Use a fixed satellite-date work budget until measured chunk timings are available.
+const POSITION_PROPAGATION_FALLBACK_SAMPLE_BUDGET = 4096;
+const POSITION_PROPAGATION_MAX_CHUNK_SIZE = 1024;
 const ORBIT_SAMPLE_COUNT = 721;
 const TWO_PI = 2 * Math.PI;
 
@@ -64,9 +68,12 @@ let simulationPlaying = true;
 let simulationTime = Date.now();
 let simulationClockMonotonicTime = performance.now();
 let lastClockMessageSentAt = 0;
+let simulationClockRevision = 0;
 let playbackRate = 1;
 let lastPositionSampleTime: number | undefined;
+let lastPositionSampleDurationMs: number | undefined;
 let lastPositionComputeDurationMs = INITIAL_POSITION_COMPUTE_ESTIMATE_MS;
+let estimatedPositionChunkMsPerSatellite: number | undefined;
 let pendingActiveSatellitesTimer: number | undefined;
 let periodicTimer: number | undefined;
 let periodicTimerIntervalMs: number | undefined;
@@ -78,6 +85,7 @@ let positionUpdateRequested = false;
 let positionUpdateRequestedAllowPaused = false;
 let lastPublishedPositionRevision = -1;
 let positionStreamAllowed = false;
+let atomicPositionUpdateRequired = false;
 
 workerScope.onmessage = ({ data }): void => {
     if (data.type === "initialize") {
@@ -99,6 +107,7 @@ workerScope.onmessage = ({ data }): void => {
             lastPositionSampleTime = undefined;
             positionUpdateGeneration += 1;
             positionStreamAllowed = false;
+            atomicPositionUpdateRequired = true;
         }
         documentUpdatesPaused = data.paused;
         if (isPropagationPaused()) {
@@ -131,17 +140,21 @@ workerScope.onmessage = ({ data }): void => {
             !playbackChanged &&
             (timeDelta < -clockSyncToleranceMs ||
                 Math.abs(timeDelta) > CLOCK_DISCONTINUITY_THRESHOLD_MS);
+        const clockRevisionChanged = data.clockRevision !== simulationClockRevision;
         simulationTime = correctedSimulationTime;
         simulationClockMonotonicTime = performance.now();
         lastClockMessageSentAt = data.sentAt;
+        simulationClockRevision = data.clockRevision;
         simulationPlaying = data.playing;
         playbackRate = data.rate;
-        if (timeDiscontinuity || rateChanged || playbackChanged) {
+        if (timeDiscontinuity || clockRevisionChanged) {
             lastPositionSampleTime = undefined;
+            lastPositionSampleDurationMs = undefined;
             positionUpdateGeneration += 1;
+            atomicPositionUpdateRequired = true;
         }
         if (timeDiscontinuity) positionStreamAllowed = false;
-        // Playback speed does not change the sampled orbit, so preserve it across rate toggles.
+        // The selected orbit only needs rebuilding when simulation time itself jumps.
         if (timeDiscontinuity) lastOrbitSampleTime = 0;
 
         if (isPropagationPaused()) {
@@ -150,12 +163,21 @@ workerScope.onmessage = ({ data }): void => {
                 clearTimeout(pendingActiveSatellitesTimer);
                 pendingActiveSatellitesTimer = undefined;
             }
-            if (!documentUpdatesPaused && wasPlaying && catalogReady) {
+            if (
+                !documentUpdatesPaused &&
+                (timeDiscontinuity || clockRevisionChanged) &&
+                catalogReady
+            ) {
                 schedulePositionUpdate(0, true);
             }
         } else if (catalogReady) {
-            if (!wasPlaying || rateChanged || timeDiscontinuity) {
+            if (timeDiscontinuity || clockRevisionChanged) {
                 schedulePositionUpdate(0);
+            } else if (!wasPlaying || rateChanged) {
+                // Recompute the refresh deadline for the new playback rate without rebuilding
+                // the currently displayed SGP4 samples.
+                stopPeriodicUpdates();
+                startPeriodicUpdates();
             } else {
                 startPeriodicUpdates();
             }
@@ -229,12 +251,16 @@ async function initializeCatalog(
         const recordIndices = catalogRecordIndices;
         const snapshotActiveSatelliteIndices = activeSatelliteIndices;
         const snapshotRevision = activeSatellitesRevision;
+        const snapshotClockRevision = simulationClockRevision;
         const propagationTime = getCurrentSimulationTime();
         const sampleDurationMs = getPositionSampleDurationMs(propagationTime);
         const computeStartedAt = performance.now();
         const batchId = updateGeneration;
+        const hasPreviousSnapshot = lastPublishedPositionRevision === snapshotRevision;
         const streamChunks =
-            positionStreamAllowed && lastPublishedPositionRevision === snapshotRevision;
+            positionStreamAllowed && hasPreviousSnapshot && !atomicPositionUpdateRequired;
+        const announcePositionBatch =
+            hasPreviousSnapshot && (streamChunks || atomicPositionUpdateRequired);
         propagator.setDates(
             Array.from(
                 { length: SATELLITE_POSITION_SAMPLE_COUNT },
@@ -258,13 +284,15 @@ async function initializeCatalog(
             }
         }
 
-        if (streamChunks) {
+        if (announcePositionBatch) {
             workerScope.postMessage({
                 type: "positionBatchStarted",
                 catalogRevision: activeCatalogRevision,
                 batch: {
                     batchId,
                     revision: snapshotRevision,
+                    clockRevision: snapshotClockRevision,
+                    atomic: atomicPositionUpdateRequired,
                     sampleTime: propagationTime,
                     sampleDurationMs
                 },
@@ -272,15 +300,14 @@ async function initializeCatalog(
             });
         }
 
-        for (
-            let chunkStart = 0;
-            chunkStart < records.length;
-            chunkStart += POSITION_PROPAGATION_CHUNK_SIZE
-        ) {
+        let chunkStart = 0;
+        while (chunkStart < records.length) {
             if (updateGeneration !== positionUpdateGeneration) return;
-            const chunkEnd = Math.min(chunkStart + POSITION_PROPAGATION_CHUNK_SIZE, records.length);
+            const chunkSize = getPositionPropagationChunkSize(records.length - chunkStart);
+            const chunkEnd = Math.min(chunkStart + chunkSize, records.length);
             const chunkRecords = records.slice(chunkStart, chunkEnd);
             const chunkRecordIndices = recordIndices.slice(chunkStart, chunkEnd);
+            const chunkComputeStartedAt = performance.now();
             propagator.setSatRecs(chunkRecords);
             propagator.run({ eci: { communityDecayCheckEnabled: true } });
 
@@ -308,6 +335,7 @@ async function initializeCatalog(
                 postPositionChunk({
                     batchId,
                     revision: snapshotRevision,
+                    clockRevision: snapshotClockRevision,
                     sampleTime: propagationTime,
                     sampleDurationMs,
                     start: chunkStart,
@@ -332,6 +360,8 @@ async function initializeCatalog(
                 );
             }
 
+            updatePositionChunkCost(chunkRecords.length, performance.now() - chunkComputeStartedAt);
+            chunkStart = chunkEnd;
             await yieldWorkerTurn();
             if (updateGeneration !== positionUpdateGeneration) return;
         }
@@ -345,11 +375,13 @@ async function initializeCatalog(
                 type: "positionBatchCompleted",
                 catalogRevision: activeCatalogRevision,
                 batchId,
-                revision: snapshotRevision
+                revision: snapshotRevision,
+                clockRevision: snapshotClockRevision
             });
         } else {
             postSnapshot({
                 revision: snapshotRevision,
+                clockRevision: snapshotClockRevision,
                 sampleTime: propagationTime,
                 sampleDurationMs,
                 sampleTimings: sampleTimings!,
@@ -360,8 +392,10 @@ async function initializeCatalog(
             });
             lastPublishedPositionRevision = snapshotRevision;
             positionStreamAllowed = true;
+            atomicPositionUpdateRequired = false;
         }
         lastPositionSampleTime = propagationTime;
+        lastPositionSampleDurationMs = sampleDurationMs;
         // Share the position sample epoch so propagation latency cannot shift the path ahead.
         if (
             selectedOrbitCatalogIndex !== null &&
@@ -394,8 +428,10 @@ async function initializeCatalog(
 function postEmptySnapshot(): void {
     const sampleTime = getCurrentSimulationTime();
     lastPositionSampleTime = sampleTime;
+    lastPositionSampleDurationMs = getPositionSampleDurationMs(sampleTime);
     postSnapshot({
         revision: activeSatellitesRevision,
+        clockRevision: simulationClockRevision,
         sampleTime,
         sampleDurationMs: getPositionSampleDurationMs(sampleTime),
         sampleTimings: new Float32Array(0),
@@ -536,10 +572,15 @@ function schedulePositionUpdate(delay: number, allowPaused = false): void {
 }
 
 function startPeriodicUpdates(): void {
-    if (isPropagationPaused() || catalogRecords.length === 0) {
+    if (
+        isPropagationPaused() ||
+        catalogRecords.length === 0 ||
+        positionUpdateRunning ||
+        positionUpdateRequested
+    ) {
         return;
     }
-    const intervalMs = getPositionUpdateIntervalMs();
+    const intervalMs = getPositionRefreshDelayMs();
     if (periodicTimer !== undefined && periodicTimerIntervalMs === intervalMs) return;
     stopPeriodicUpdates();
     if (pendingActiveSatellitesTimer !== undefined) return;
@@ -589,6 +630,31 @@ async function executePositionUpdate(): Promise<void> {
     }
 }
 
+function getPositionPropagationChunkSize(remainingSatellites: number): number {
+    const estimatedWorkMs = estimatedPositionChunkMsPerSatellite;
+    const targetChunkSize =
+        estimatedWorkMs === undefined
+            ? Math.floor(
+                  POSITION_PROPAGATION_FALLBACK_SAMPLE_BUDGET / SATELLITE_POSITION_SAMPLE_COUNT
+              )
+            : Math.floor(POSITION_PROPAGATION_TARGET_CHUNK_DURATION_MS / estimatedWorkMs);
+
+    return Math.max(
+        1,
+        Math.min(remainingSatellites, POSITION_PROPAGATION_MAX_CHUNK_SIZE, targetChunkSize)
+    );
+}
+
+function updatePositionChunkCost(satelliteCount: number, durationMs: number): void {
+    if (satelliteCount <= 0 || !Number.isFinite(durationMs)) return;
+
+    const measuredMsPerSatellite = Math.max(0.001, durationMs / satelliteCount);
+    estimatedPositionChunkMsPerSatellite =
+        estimatedPositionChunkMsPerSatellite === undefined
+            ? measuredMsPerSatellite
+            : estimatedPositionChunkMsPerSatellite * 0.5 + measuredMsPerSatellite * 0.5;
+}
+
 function yieldWorkerTurn(): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -605,6 +671,20 @@ function getPositionUpdateIntervalMs(): number {
     );
 
     return Math.max(simulationIntervalMs, workerYieldIntervalMs);
+}
+
+function getPositionRefreshDelayMs(): number {
+    if (lastPositionSampleTime === undefined || lastPositionSampleDurationMs === undefined) {
+        return 0;
+    }
+
+    const rate = Math.max(playbackRate, Number.EPSILON);
+    const sampleCoverageRemainingMs =
+        lastPositionSampleTime + lastPositionSampleDurationMs - getCurrentSimulationTime();
+    const computeLeadWallMs =
+        lastPositionComputeDurationMs * POSITION_SAMPLE_LATENCY_MARGIN;
+
+    return Math.max(0, sampleCoverageRemainingMs / rate - computeLeadWallMs);
 }
 
 function getPositionSampleDurationMs(sampleTime: number): number {
@@ -639,8 +719,10 @@ function stopRuntime(): void {
     lastOrbitSampleTime = 0;
     lastOrbitDurationMs = 0;
     lastPositionSampleTime = undefined;
+    lastPositionSampleDurationMs = undefined;
     lastPublishedPositionRevision = -1;
     positionStreamAllowed = false;
+    atomicPositionUpdateRequired = false;
     activeSatelliteIndices = new Set();
     disposeRuntime?.();
     disposeRuntime = undefined;

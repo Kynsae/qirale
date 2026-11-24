@@ -43,12 +43,14 @@ export class SatellitePositionStore implements OnDestroy {
     private orbitRequestId = 0;
     private activePositionBatchId = -1;
     private catalogReady = false;
+    private clockRevision = 0;
     private lastWorkerClockSync?: WorkerClockSync;
     private activeSatellites: readonly Satellite[] = [];
     private readonly activeSatelliteIds = new Set<string>();
     private readonly indexById = new Map<string, number>();
     private readonly handleVisibilityChange = (): void => {
         if (typeof document === "undefined") return;
+        this.activePositionBatchId = -1;
         this.worker?.postMessage({ type: "setPaused", paused: document.hidden });
     };
 
@@ -149,6 +151,10 @@ export class SatellitePositionStore implements OnDestroy {
             const playbackChanged = previous.playing !== playing || previous.rate !== rate;
             const syncDue = elapsed >= WORKER_CLOCK_SYNC_INTERVAL_MS;
             if (!clockJump && !playbackChanged && !syncDue) return;
+            if (clockJump) {
+                this.clockRevision += 1;
+                this.activePositionBatchId = -1;
+            }
         }
 
         this.lastWorkerClockSync = { sentAt, simulationTime, playing, rate };
@@ -157,6 +163,7 @@ export class SatellitePositionStore implements OnDestroy {
             simulationTime,
             playing,
             rate,
+            clockRevision: this.clockRevision,
             sentAt
         });
     }
@@ -238,6 +245,7 @@ export class SatellitePositionStore implements OnDestroy {
         }
 
         if (response.type === "positionBatchStarted") {
+            if (response.batch.clockRevision !== this.clockRevision) return;
             const snapshot = this.positions();
             if (
                 response.batch.revision !== this.activeSatellitesRevision ||
@@ -247,6 +255,9 @@ export class SatellitePositionStore implements OnDestroy {
                 return;
             }
 
+            this.activePositionBatchId = response.batch.batchId;
+            if (response.batch.atomic) return;
+
             const sampleTimings = snapshot.sampleTimings.slice();
             const previousEpoch = snapshot.sampleTime;
             for (let satellite = 0; satellite < response.satelliteCount; satellite += 1) {
@@ -254,7 +265,6 @@ export class SatellitePositionStore implements OnDestroy {
                 sampleTimings[timingOffset] += previousEpoch - response.batch.sampleTime;
             }
 
-            this.activePositionBatchId = response.batch.batchId;
             snapshot.revision = response.batch.revision;
             snapshot.sampleTime = response.batch.sampleTime;
             snapshot.sampleDurationMs = response.batch.sampleDurationMs;
@@ -273,6 +283,7 @@ export class SatellitePositionStore implements OnDestroy {
             const chunk = response.chunk;
             const satelliteCount = chunk.positions.length / SATELLITE_POSITION_STRIDE;
             if (
+                chunk.clockRevision !== this.clockRevision ||
                 chunk.batchId !== this.activePositionBatchId ||
                 chunk.revision !== this.activeSatellitesRevision ||
                 !snapshot ||
@@ -299,13 +310,19 @@ export class SatellitePositionStore implements OnDestroy {
         }
 
         if (response.type === "positionBatchCompleted") {
-            if (response.batchId === this.activePositionBatchId) {
+            if (
+                response.clockRevision === this.clockRevision &&
+                response.batchId === this.activePositionBatchId
+            ) {
                 this.activePositionBatchId = -1;
             }
             return;
         }
 
-        if (response.snapshot.revision === this.activeSatellitesRevision) {
+        if (
+            response.snapshot.clockRevision === this.clockRevision &&
+            response.snapshot.revision === this.activeSatellitesRevision
+        ) {
             this.activePositionBatchId = -1;
             this.positions.set(response.snapshot);
         }
