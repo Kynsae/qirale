@@ -246,13 +246,13 @@ async function initializeCatalog(
             catalogIndices: packedCatalogIndices
         });
         lastPositionSampleTime = propagationTime;
-        // Refresh the selected orbit alongside the live marker so its start follows the satellite.
+        // Share the position sample epoch so propagation latency cannot shift the path ahead.
         if (
             selectedOrbitCatalogIndex !== null &&
             getCurrentSimulationTime() - lastOrbitSampleTime >=
                 getPositionUpdateIntervalMs() * playbackRate
         ) {
-            publishOrbit(selectedOrbitCatalogIndex, selectedOrbitRequestId);
+            publishOrbit(selectedOrbitCatalogIndex, selectedOrbitRequestId, propagationTime);
         }
         const measuredComputeDurationMs = Math.max(1, performance.now() - computeStartedAt);
         lastPositionComputeDurationMs = Math.max(
@@ -285,13 +285,16 @@ function postEmptySnapshot(): void {
     });
 }
 
-function publishOrbit(catalogIndex: number, requestId: number): void {
+function publishOrbit(
+    catalogIndex: number,
+    requestId: number,
+    sampleTime = getCurrentSimulationTime()
+): void {
     const record = satelliteRecords[catalogIndex];
     if (!record || !Number.isFinite(record.no) || record.no <= 0) return;
 
     // Orbit sampling mutates SGP4's cached state, so keep it isolated from live position updates.
     const orbitRecord: SatRec = { ...record };
-    const sampleTime = getCurrentSimulationTime();
     lastOrbitSampleTime = sampleTime;
     const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
     const orbitPathStartTime = sampleTime;
