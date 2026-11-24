@@ -9,7 +9,7 @@ import {
 
 const TWO_PI = 2 * Math.PI;
 
-/** Pack exact SGP4 samples as globe xyz, unwrapped longitude, and Mercator y. */
+/** Pack exact SGP4 samples into snapshot rows, optionally starting at a chunk offset. */
 export function packSatellitePositions(
     ecfPositions: Float64Array,
     geodeticPositions: Float64Array,
@@ -19,18 +19,20 @@ export function packSatellitePositions(
     activeSatelliteIndices: ReadonlySet<number>,
     activeSatelliteMask: Uint8Array,
     packedCatalogIndices: Uint32Array,
-    validPositionMask: Uint8Array
+    validPositionMask: Uint8Array,
+    packed: Float32Array,
+    satelliteOffset = 0
 ): Float32Array {
-    const packed = new Float32Array(satelliteCount * SATELLITE_POSITION_STRIDE);
     const earthRadius = constants.earthRadius;
 
     for (let satellite = 0; satellite < satelliteCount; satellite += 1) {
-        const catalogIndex = catalogIndices[satellite] ?? satellite;
-        activeSatelliteMask[satellite] = activeSatelliteIndices.has(catalogIndex) ? 1 : 0;
-        packedCatalogIndices[satellite] = catalogIndex;
+        const outputSatellite = satelliteOffset + satellite;
+        const catalogIndex = catalogIndices[satellite] ?? outputSatellite;
+        activeSatelliteMask[outputSatellite] = activeSatelliteIndices.has(catalogIndex) ? 1 : 0;
+        packedCatalogIndices[outputSatellite] = catalogIndex;
 
         const firstDateIndex = satellite * SATELLITE_POSITION_SAMPLE_COUNT;
-        const packedOffset = satellite * SATELLITE_POSITION_STRIDE;
+        const packedOffset = outputSatellite * SATELLITE_POSITION_STRIDE;
         let previousLongitude: number | null = null;
         let valid = true;
 
@@ -74,7 +76,7 @@ export function packSatellitePositions(
         }
 
         if (!valid) continue;
-        validPositionMask[satellite] = 1;
+        validPositionMask[outputSatellite] = 1;
     }
 
     return packed;

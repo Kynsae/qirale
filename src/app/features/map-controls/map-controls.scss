@@ -86,6 +86,11 @@
 
         transition: main(color);
 
+        &--disabled {
+            color: var(--surface-500);
+            pointer-events: none;
+        }
+
         &--active {
             color: var(--surface-800);
         }

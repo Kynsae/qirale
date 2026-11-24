@@ -1,12 +1,15 @@
 import { computed, OnDestroy, Service, signal } from "@angular/core";
+import { Subject } from "rxjs";
 import type { Satellite } from "../../satellite-catalog/domain/satellite.model";
 import { packSatelliteOrbitCatalog } from "../engine/orbit/satellite-orbit-data";
 import type {
     SatelliteOrbit,
     SatellitePositionSnapshot,
+    SatellitePositionStreamEvent,
     SatellitePropagationRequest,
     SatellitePropagationResponse
 } from "../engine/orbit/satellite-position.model";
+import { SATELLITE_POSITION_STRIDE } from "../engine/orbit/satellite-position.model";
 
 const WORKER_CLOCK_SYNC_INTERVAL_MS = 1000;
 
@@ -21,6 +24,8 @@ interface WorkerClockSync {
 export class SatellitePositionStore implements OnDestroy {
     /** SIGNALS */
     readonly positions = signal<SatellitePositionSnapshot | null>(null);
+    private readonly positionStreamState = new Subject<SatellitePositionStreamEvent>();
+    readonly positionStream = this.positionStreamState.asObservable();
     private readonly selectedSatelliteState = signal<Satellite | null>(null);
     readonly selectedSatellite = this.selectedSatelliteState.asReadonly();
     private readonly selectedSatelliteCatalogIndexState = signal<number | null>(null);
@@ -36,6 +41,7 @@ export class SatellitePositionStore implements OnDestroy {
     private catalogRevision = 0;
     private activeSatellitesRevision = 0;
     private orbitRequestId = 0;
+    private activePositionBatchId = -1;
     private catalogReady = false;
     private lastWorkerClockSync?: WorkerClockSync;
     private activeSatellites: readonly Satellite[] = [];
@@ -87,6 +93,7 @@ export class SatellitePositionStore implements OnDestroy {
         this.catalogRevision += 1;
         this.catalogReady = false;
         this.orbitRequestId += 1;
+        this.activePositionBatchId = -1;
         this.positions.set(null);
         this.selectedSatelliteState.set(null);
         this.selectedSatelliteCatalogIndexState.set(null);
@@ -206,6 +213,7 @@ export class SatellitePositionStore implements OnDestroy {
             document.removeEventListener("visibilitychange", this.handleVisibilityChange);
         }
         this.worker?.terminate();
+        this.positionStreamState.complete();
     }
 
     private onWorkerMessage(response: SatellitePropagationResponse): void {
@@ -229,7 +237,76 @@ export class SatellitePositionStore implements OnDestroy {
             return;
         }
 
+        if (response.type === "positionBatchStarted") {
+            const snapshot = this.positions();
+            if (
+                response.batch.revision !== this.activeSatellitesRevision ||
+                !snapshot ||
+                snapshot.positions.length / SATELLITE_POSITION_STRIDE !== response.satelliteCount
+            ) {
+                return;
+            }
+
+            const sampleTimings = snapshot.sampleTimings.slice();
+            const previousEpoch = snapshot.sampleTime;
+            for (let satellite = 0; satellite < response.satelliteCount; satellite += 1) {
+                const timingOffset = satellite * 2;
+                sampleTimings[timingOffset] += previousEpoch - response.batch.sampleTime;
+            }
+
+            this.activePositionBatchId = response.batch.batchId;
+            snapshot.revision = response.batch.revision;
+            snapshot.sampleTime = response.batch.sampleTime;
+            snapshot.sampleDurationMs = response.batch.sampleDurationMs;
+            snapshot.sampleTimings = sampleTimings;
+            this.positionStreamState.next({
+                type: "batchStarted",
+                ...response.batch,
+                satelliteCount: response.satelliteCount,
+                sampleTimings
+            });
+            return;
+        }
+
+        if (response.type === "positionChunk") {
+            const snapshot = this.positions();
+            const chunk = response.chunk;
+            const satelliteCount = chunk.positions.length / SATELLITE_POSITION_STRIDE;
+            if (
+                chunk.batchId !== this.activePositionBatchId ||
+                chunk.revision !== this.activeSatellitesRevision ||
+                !snapshot ||
+                chunk.start < 0 ||
+                chunk.start + satelliteCount > snapshot.catalogIndices.length
+            ) {
+                return;
+            }
+
+            const positionOffset = chunk.start * SATELLITE_POSITION_STRIDE;
+            const timingOffset = chunk.start * 2;
+            snapshot.positions.set(chunk.positions, positionOffset);
+            snapshot.validPositionMask.set(chunk.validPositionMask, chunk.start);
+            snapshot.activeSatelliteMask.set(chunk.activeSatelliteMask, chunk.start);
+            snapshot.catalogIndices.set(chunk.catalogIndices, chunk.start);
+            for (let satellite = 0; satellite < satelliteCount; satellite += 1) {
+                const rowTimingOffset = timingOffset + satellite * 2;
+                snapshot.sampleTimings[rowTimingOffset] = 0;
+                snapshot.sampleTimings[rowTimingOffset + 1] = chunk.sampleDurationMs;
+            }
+
+            this.positionStreamState.next({ type: "chunk", ...chunk });
+            return;
+        }
+
+        if (response.type === "positionBatchCompleted") {
+            if (response.batchId === this.activePositionBatchId) {
+                this.activePositionBatchId = -1;
+            }
+            return;
+        }
+
         if (response.snapshot.revision === this.activeSatellitesRevision) {
+            this.activePositionBatchId = -1;
             this.positions.set(response.snapshot);
         }
     }

@@ -1,9 +1,11 @@
 export interface SatellitePositionSnapshot {
     revision: number;
-    /** Unix timestamp in simulated UTC when these samples begin. */
+    /** Shared epoch used to express each row's sample start time as a small offset. */
     sampleTime: number;
-    /** Simulated duration covered by the interpolated samples. */
+    /** Default simulated duration for rows without explicit sample timing data. */
     sampleDurationMs: number;
+    /** Per row, sample start offset from sampleTime and the simulated sample duration. */
+    sampleTimings: Float32Array;
     /** Fifteen projected position samples per catalog row. */
     positions: Float32Array;
     /** Validity flags aligned with positions; invalid rows keep their slot and are hidden. */
@@ -12,6 +14,28 @@ export interface SatellitePositionSnapshot {
     activeSatelliteMask: Uint8Array;
     catalogIndices: Uint32Array;
 }
+
+export interface SatellitePositionBatchStart {
+    batchId: number;
+    revision: number;
+    sampleTime: number;
+    sampleDurationMs: number;
+}
+
+export interface SatellitePositionChunk extends SatellitePositionBatchStart {
+    start: number;
+    positions: Float32Array;
+    validPositionMask: Uint8Array;
+    activeSatelliteMask: Uint8Array;
+    catalogIndices: Uint32Array;
+}
+
+export type SatellitePositionStreamEvent =
+    | ({ type: "batchStarted" } & SatellitePositionBatchStart & {
+              sampleTimings: Float32Array;
+              satelliteCount: number;
+          })
+    | ({ type: "chunk" } & SatellitePositionChunk);
 
 export interface SatelliteOrbit {
     catalogIndex: number;
@@ -64,6 +88,23 @@ export type SatellitePropagationResponse =
           type: "positions";
           catalogRevision: number;
           snapshot: SatellitePositionSnapshot;
+      }
+    | {
+          type: "positionBatchStarted";
+          catalogRevision: number;
+          batch: SatellitePositionBatchStart;
+          satelliteCount: number;
+      }
+    | {
+          type: "positionChunk";
+          catalogRevision: number;
+          chunk: SatellitePositionChunk;
+      }
+    | {
+          type: "positionBatchCompleted";
+          catalogRevision: number;
+          batchId: number;
+          revision: number;
       }
     | {
           type: "orbit";

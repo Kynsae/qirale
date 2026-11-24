@@ -65,6 +65,7 @@
 
             <app-svg-viewer
                 (click)="simulationClock.reset()"
+                [class.box__el--disabled]="resetTimeDisabled()"
                 class="icon-xs box__el"
                 icon="reset"
             />

@@ -3,7 +3,8 @@ import type { MapViewMode } from "../../models/map-view-mode";
 import {
     SATELLITE_POSITION_STRIDE,
     type SatelliteOrbit,
-    type SatellitePositionSnapshot
+    type SatellitePositionSnapshot,
+    type SatellitePositionStreamEvent
 } from "../orbit/satellite-position.model";
 import {
     getSatellitePositionProgress,
@@ -215,6 +216,11 @@ export class MapRenderer implements MapRendererPort {
         if (this.isDestroyed || this.isFailed) return;
         this.satellitePositionSnapshot = snapshot;
         this.satelliteLayer.setPositions(snapshot);
+    }
+
+    setSatellitePositionStreamEvent(event: SatellitePositionStreamEvent): void {
+        if (this.isDestroyed || this.isFailed) return;
+        this.satelliteLayer.setPositionStreamEvent(event);
     }
 
     setFollowedSatellite(catalogIndex: number | null): void {
@@ -774,10 +780,14 @@ export class MapRenderer implements MapRendererPort {
         }
         if (snapshot.validPositionMask[positionIndex] === 0) return null;
 
+        const timingOffset = positionIndex * 2;
+        const sampleTimeOffset = snapshot.sampleTimings[timingOffset] ?? 0;
+        const sampleDuration =
+            snapshot.sampleTimings[timingOffset + 1] || snapshot.sampleDurationMs;
         const progress = getSatellitePositionProgress(
             this.simulationTime,
-            snapshot.sampleTime,
-            snapshot.sampleDurationMs
+            snapshot.sampleTime + sampleTimeOffset,
+            sampleDuration
         );
         const offset = positionIndex * SATELLITE_POSITION_STRIDE;
         const interpolated = interpolateSatellitePosition(snapshot.positions, offset, progress);

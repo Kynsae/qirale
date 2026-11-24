@@ -8,6 +8,7 @@ import {
     signal,
     viewChild
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { MapAssetsData } from "./data-access/map-assets.data";
 import { MapRenderer } from "./engine/webgl/map-renderer";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
@@ -44,6 +45,9 @@ export class MapView implements AfterViewInit, OnDestroy {
     private renderer?: MapRenderer;
 
     constructor() {
+        this.satellitePositions.positionStream
+            .pipe(takeUntilDestroyed())
+            .subscribe((event) => this.renderer?.setSatellitePositionStreamEvent(event));
         effect(() => this.satellitePositions.setCatalog(this.satelliteCatalog.satellites()));
         effect(() =>
             this.satellitePositions.setActiveSatellites(this.satelliteCatalog.activeSatellites())

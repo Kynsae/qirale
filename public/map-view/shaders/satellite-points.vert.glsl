@@ -4,6 +4,7 @@ precision highp int;
 
 layout(location = 0) in vec4 a_state;
 layout(location = 1) in float a_opacity;
+layout(location = 2) in vec2 a_sampleTiming;
 
 uniform sampler2D u_satelliteSamples;
 uniform int u_satellitesPerTextureRow;
@@ -20,7 +21,7 @@ uniform vec2 u_centerOffset;
 uniform vec2 u_center;
 uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
-uniform float u_progress;
+uniform float u_elapsedSinceSampleEpoch;
 uniform float u_pixelRatio;
 uniform int u_hoveredSatelliteIndex;
 uniform float u_hoverRingGap;
@@ -69,6 +70,13 @@ float getMercatorYSample(int index) {
 
 vec2 getMapSample(int index) {
   return vec2(getPositionSample(index).w, getMercatorYSample(index));
+}
+
+float getSatelliteProgress() {
+  return max(
+    (u_elapsedSinceSampleEpoch - a_sampleTiming.x) / max(a_sampleTiming.y, 1.0),
+    0.0
+  );
 }
 
 vec3 safeNormalize(vec3 vector) {
@@ -173,7 +181,7 @@ void main() {
   if (u_isGlobe == 1) {
     vec3 worldPosition = hasPositionOverride
       ? u_positionOverride.xyz
-      : interpolateGlobePosition(u_progress);
+      : interpolateGlobePosition(getSatelliteProgress());
     vec3 viewPosition = u_rotation * worldPosition;
     float projectedRadiusSquared = dot(viewPosition.xy, viewPosition.xy);
     float nearEarthSurfaceZ = sqrt(max(0.0, 1.0 - projectedRadiusSquared));
@@ -190,7 +198,7 @@ void main() {
   } else {
     vec2 mapPosition = hasPositionOverride
       ? vec2(u_positionOverride.w, u_positionOverrideMercatorY)
-      : interpolateMapPosition(u_progress);
+      : interpolateMapPosition(getSatelliteProgress());
     float relativeLongitude = mapPosition.x + u_wrapOffset - u_center.x;
     v_relativeLongitude = relativeLongitude;
     v_visible = abs(relativeLongitude) <= PI + 0.000001 ? 1.0 : 0.0;

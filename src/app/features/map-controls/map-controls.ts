@@ -13,6 +13,7 @@ type MapControlView = "polar" | "globe" | "map";
 
 const ZOOM_STEP = 1.25;
 const USER_LOCATION_ZOOM = 5;
+const REAL_TIME_TOLERANCE_MS = 100;
 
 @Component({
     imports: [SVGViewer],
@@ -33,6 +34,10 @@ export class MapControls {
     protected readonly currentView = computed<MapControlView>(() =>
         this.mapApi.mode() === "globe" ? "globe" : "map"
     );
+    protected readonly resetTimeDisabled = computed(() => {
+        if (!this.simulationClock.isPlaying() || this.simulationClock.rate() !== 1) return false;
+        return Math.abs(this.simulationClock.currentTime() - Date.now()) <= REAL_TIME_TOLERANCE_MS;
+    });
     private readonly testOrbitVisibility = signal(false);
 
     constructor() {
@@ -222,6 +227,6 @@ export class MapControls {
     }
 
     protected formatClockTime(timestamp: number): string {
-        return new Date(timestamp).toISOString().slice(0, 16).replace("T", " ");
+        return new Date(timestamp).toISOString().slice(0, 19).replace("T", " ");
     }
 }

@@ -16,12 +16,14 @@ import { packSatellitePositions } from "./satellite-position-geometry";
 import { mercatorY } from "../geometry/projection";
 import type {
     SatellitePositionSnapshot,
+    SatellitePositionChunk,
     SatellitePropagationRequest,
     SatellitePropagationResponse
 } from "./satellite-position.model";
 import {
     SATELLITE_ORBIT_POSITION_STRIDE,
-    SATELLITE_POSITION_SAMPLE_COUNT
+    SATELLITE_POSITION_SAMPLE_COUNT,
+    SATELLITE_POSITION_STRIDE
 } from "./satellite-position.model";
 
 /** CONSTANTS */
@@ -35,6 +37,7 @@ const INITIAL_POSITION_COMPUTE_ESTIMATE_MS = 1000;
 const POSITION_SAMPLE_LATENCY_MARGIN = 1.5;
 const CLOCK_DISCONTINUITY_THRESHOLD_MS = 60_000;
 const ACTIVE_SATELLITES_DEBOUNCE_MS = 80;
+const POSITION_PROPAGATION_CHUNK_SIZE = 1024;
 const ORBIT_SAMPLE_COUNT = 721;
 const TWO_PI = 2 * Math.PI;
 
@@ -68,7 +71,12 @@ let pendingActiveSatellitesTimer: number | undefined;
 let periodicTimer: number | undefined;
 let periodicTimerIntervalMs: number | undefined;
 let disposeRuntime: (() => void) | undefined;
-let publishPositions: (() => void) | undefined;
+let publishPositions: (() => Promise<void>) | undefined;
+let positionUpdateGeneration = 0;
+let positionUpdateRunning = false;
+let positionUpdateRequested = false;
+let lastPublishedPositionRevision = -1;
+let positionStreamAllowed = false;
 
 workerScope.onmessage = ({ data }): void => {
     if (data.type === "initialize") {
@@ -86,7 +94,11 @@ workerScope.onmessage = ({ data }): void => {
     }
 
     if (data.type === "setPaused") {
-        if (documentUpdatesPaused !== data.paused) lastPositionSampleTime = undefined;
+        if (documentUpdatesPaused !== data.paused) {
+            lastPositionSampleTime = undefined;
+            positionUpdateGeneration += 1;
+            positionStreamAllowed = false;
+        }
         documentUpdatesPaused = data.paused;
         if (isPropagationPaused()) {
             stopPeriodicUpdates();
@@ -125,8 +137,11 @@ workerScope.onmessage = ({ data }): void => {
         playbackRate = data.rate;
         if (timeDiscontinuity || rateChanged || playbackChanged) {
             lastPositionSampleTime = undefined;
+            positionUpdateGeneration += 1;
         }
-        if (timeDiscontinuity || rateChanged || playbackChanged) lastOrbitSampleTime = 0;
+        if (timeDiscontinuity) positionStreamAllowed = false;
+        // Playback speed does not change the sampled orbit, so preserve it across rate toggles.
+        if (timeDiscontinuity) lastOrbitSampleTime = 0;
 
         if (isPropagationPaused()) {
             stopPeriodicUpdates();
@@ -202,16 +217,23 @@ async function initializeCatalog(
         datesCount: SATELLITE_POSITION_SAMPLE_COUNT
     });
 
-    publishPositions = (): void => {
+    publishPositions = async (): Promise<void> => {
         if (catalogRecords.length === 0) {
             postEmptySnapshot();
             return;
         }
 
-        const computeStartedAt = performance.now();
+        const updateGeneration = positionUpdateGeneration;
+        const records = catalogRecords;
+        const recordIndices = catalogRecordIndices;
+        const snapshotActiveSatelliteIndices = activeSatelliteIndices;
+        const snapshotRevision = activeSatellitesRevision;
         const propagationTime = getCurrentSimulationTime();
         const sampleDurationMs = getPositionSampleDurationMs(propagationTime);
-        propagator.setSatRecs(catalogRecords);
+        const computeStartedAt = performance.now();
+        const batchId = updateGeneration;
+        const streamChunks =
+            positionStreamAllowed && lastPublishedPositionRevision === snapshotRevision;
         propagator.setDates(
             Array.from(
                 { length: SATELLITE_POSITION_SAMPLE_COUNT },
@@ -222,32 +244,122 @@ async function initializeCatalog(
                     )
             )
         );
-        propagator.run({ eci: { communityDecayCheckEnabled: true } });
+        const positions = streamChunks
+            ? undefined
+            : new Float32Array(records.length * SATELLITE_POSITION_STRIDE);
+        const activeSatelliteMask = streamChunks ? undefined : new Uint8Array(records.length);
+        const packedCatalogIndices = streamChunks ? undefined : new Uint32Array(records.length);
+        const validPositionMask = streamChunks ? undefined : new Uint8Array(records.length);
+        const sampleTimings = streamChunks ? undefined : new Float32Array(records.length * 2);
+        if (sampleTimings) {
+            for (let satellite = 0; satellite < records.length; satellite += 1) {
+                sampleTimings[satellite * 2 + 1] = sampleDurationMs;
+            }
+        }
 
-        const raw = propagator.getRawOutput();
-        const activeSatelliteMask = new Uint8Array(catalogRecords.length);
-        const packedCatalogIndices = new Uint32Array(catalogRecords.length);
-        const validPositionMask = new Uint8Array(catalogRecords.length);
-        const positions = packSatellitePositions(
-            raw.ecfPosition,
-            raw.geodeticPosition,
-            raw.eci.error,
-            catalogRecords.length,
-            catalogRecordIndices,
-            activeSatelliteIndices,
-            activeSatelliteMask,
-            packedCatalogIndices,
-            validPositionMask
+        if (streamChunks) {
+            workerScope.postMessage({
+                type: "positionBatchStarted",
+                catalogRevision: activeCatalogRevision,
+                batch: {
+                    batchId,
+                    revision: snapshotRevision,
+                    sampleTime: propagationTime,
+                    sampleDurationMs
+                },
+                satelliteCount: records.length
+            });
+        }
+
+        for (
+            let chunkStart = 0;
+            chunkStart < records.length;
+            chunkStart += POSITION_PROPAGATION_CHUNK_SIZE
+        ) {
+            if (updateGeneration !== positionUpdateGeneration) return;
+            const chunkEnd = Math.min(chunkStart + POSITION_PROPAGATION_CHUNK_SIZE, records.length);
+            const chunkRecords = records.slice(chunkStart, chunkEnd);
+            const chunkRecordIndices = recordIndices.slice(chunkStart, chunkEnd);
+            propagator.setSatRecs(chunkRecords);
+            propagator.run({ eci: { communityDecayCheckEnabled: true } });
+
+            const raw = propagator.getRawOutput();
+
+            if (streamChunks) {
+                const chunkPositions = new Float32Array(
+                    chunkRecords.length * SATELLITE_POSITION_STRIDE
+                );
+                const chunkActiveSatelliteMask = new Uint8Array(chunkRecords.length);
+                const chunkCatalogIndices = new Uint32Array(chunkRecords.length);
+                const chunkValidPositionMask = new Uint8Array(chunkRecords.length);
+                packSatellitePositions(
+                    raw.ecfPosition,
+                    raw.geodeticPosition,
+                    raw.eci.error,
+                    chunkRecords.length,
+                    chunkRecordIndices,
+                    snapshotActiveSatelliteIndices,
+                    chunkActiveSatelliteMask,
+                    chunkCatalogIndices,
+                    chunkValidPositionMask,
+                    chunkPositions
+                );
+                postPositionChunk({
+                    batchId,
+                    revision: snapshotRevision,
+                    sampleTime: propagationTime,
+                    sampleDurationMs,
+                    start: chunkStart,
+                    positions: chunkPositions,
+                    validPositionMask: chunkValidPositionMask,
+                    activeSatelliteMask: chunkActiveSatelliteMask,
+                    catalogIndices: chunkCatalogIndices
+                });
+            } else {
+                packSatellitePositions(
+                    raw.ecfPosition,
+                    raw.geodeticPosition,
+                    raw.eci.error,
+                    chunkRecords.length,
+                    chunkRecordIndices,
+                    snapshotActiveSatelliteIndices,
+                    activeSatelliteMask!,
+                    packedCatalogIndices!,
+                    validPositionMask!,
+                    positions!,
+                    chunkStart
+                );
+            }
+
+            await yieldWorkerTurn();
+            if (updateGeneration !== positionUpdateGeneration) return;
+        }
+
+        lastPositionComputeDurationMs = Math.max(
+            performance.now() - computeStartedAt,
+            lastPositionComputeDurationMs * 0.9
         );
-        postSnapshot({
-            revision: activeSatellitesRevision,
-            sampleTime: propagationTime,
-            sampleDurationMs,
-            positions,
-            validPositionMask,
-            activeSatelliteMask,
-            catalogIndices: packedCatalogIndices
-        });
+        if (streamChunks) {
+            workerScope.postMessage({
+                type: "positionBatchCompleted",
+                catalogRevision: activeCatalogRevision,
+                batchId,
+                revision: snapshotRevision
+            });
+        } else {
+            postSnapshot({
+                revision: snapshotRevision,
+                sampleTime: propagationTime,
+                sampleDurationMs,
+                sampleTimings: sampleTimings!,
+                positions: positions!,
+                validPositionMask: validPositionMask!,
+                activeSatelliteMask: activeSatelliteMask!,
+                catalogIndices: packedCatalogIndices!
+            });
+            lastPublishedPositionRevision = snapshotRevision;
+            positionStreamAllowed = true;
+        }
         lastPositionSampleTime = propagationTime;
         // Share the position sample epoch so propagation latency cannot shift the path ahead.
         if (
@@ -265,11 +377,6 @@ async function initializeCatalog(
         ) {
             publishOrbit(selectedOrbitCatalogIndex, selectedOrbitRequestId, propagationTime);
         }
-        const measuredComputeDurationMs = Math.max(1, performance.now() - computeStartedAt);
-        lastPositionComputeDurationMs = Math.max(
-            measuredComputeDurationMs,
-            lastPositionComputeDurationMs * 0.9
-        );
     };
 
     disposeRuntime = (): void => {
@@ -289,6 +396,7 @@ function postEmptySnapshot(): void {
         revision: activeSatellitesRevision,
         sampleTime,
         sampleDurationMs: getPositionSampleDurationMs(sampleTime),
+        sampleTimings: new Float32Array(0),
         positions: new Float32Array(0),
         validPositionMask: new Uint8Array(0),
         activeSatelliteMask: new Uint8Array(0),
@@ -387,7 +495,7 @@ function rebuildCatalogRecords(): void {
 }
 
 function postSnapshot(snapshot: SatellitePositionSnapshot): void {
-    const transfer: Transferable[] = [snapshot.positions.buffer];
+    const transfer: Transferable[] = [snapshot.positions.buffer, snapshot.sampleTimings.buffer];
     transfer.push(
         snapshot.validPositionMask.buffer,
         snapshot.activeSatelliteMask.buffer,
@@ -396,6 +504,18 @@ function postSnapshot(snapshot: SatellitePositionSnapshot): void {
     workerScope.postMessage(
         { type: "positions", catalogRevision: activeCatalogRevision, snapshot },
         transfer
+    );
+}
+
+function postPositionChunk(chunk: SatellitePositionChunk): void {
+    workerScope.postMessage(
+        { type: "positionChunk", catalogRevision: activeCatalogRevision, chunk },
+        [
+            chunk.positions.buffer,
+            chunk.validPositionMask.buffer,
+            chunk.activeSatelliteMask.buffer,
+            chunk.catalogIndices.buffer
+        ]
     );
 }
 
@@ -436,11 +556,36 @@ function stopPeriodicUpdates(): void {
 }
 
 function runPositionUpdate(): void {
-    try {
-        publishPositions?.();
-    } finally {
-        startPeriodicUpdates();
+    if (positionUpdateRunning) {
+        positionUpdateRequested = true;
+        return;
     }
+
+    positionUpdateRunning = true;
+    void executePositionUpdate();
+}
+
+async function executePositionUpdate(): Promise<void> {
+    try {
+        await publishPositions?.();
+    } catch (error) {
+        reportError(
+            activeCatalogRevision,
+            error instanceof Error ? error.message : "Could not update satellite positions."
+        );
+    } finally {
+        positionUpdateRunning = false;
+        if (positionUpdateRequested) {
+            positionUpdateRequested = false;
+            schedulePositionUpdate(0);
+        } else {
+            startPeriodicUpdates();
+        }
+    }
+}
+
+function yieldWorkerTurn(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function getPositionUpdateIntervalMs(): number {
@@ -475,6 +620,8 @@ function getPositionSampleDurationMs(sampleTime: number): number {
 
 function stopRuntime(): void {
     catalogReady = false;
+    positionUpdateGeneration += 1;
+    positionUpdateRequested = false;
     stopPeriodicUpdates();
     if (pendingActiveSatellitesTimer !== undefined) clearTimeout(pendingActiveSatellitesTimer);
     pendingActiveSatellitesTimer = undefined;
@@ -486,6 +633,8 @@ function stopRuntime(): void {
     lastOrbitSampleTime = 0;
     lastOrbitDurationMs = 0;
     lastPositionSampleTime = undefined;
+    lastPublishedPositionRevision = -1;
+    positionStreamAllowed = false;
     activeSatelliteIndices = new Set();
     disposeRuntime?.();
     disposeRuntime = undefined;
