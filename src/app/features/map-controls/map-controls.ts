@@ -143,6 +143,8 @@ export class MapControls {
             return;
         }
 
+        if (this.handleTimeControlShortcut(event)) return;
+
         for (const section of this.MAP_LAYERS_MENU) {
             for (const action of section.actions) {
                 if (!action.shortcut || !this.matchesShortcut(event, action.shortcut)) continue;
@@ -152,6 +154,36 @@ export class MapControls {
                 return;
             }
         }
+    }
+
+    private handleTimeControlShortcut(event: KeyboardEvent): boolean {
+        if (!event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
+
+        if (event.code === "Space" || event.key === " ") {
+            event.preventDefault();
+            this.simulationClock.togglePlayback();
+            return true;
+        }
+
+        if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            this.simulationClock.decreaseRate();
+            return true;
+        }
+
+        if (event.key === "ArrowRight") {
+            event.preventDefault();
+            this.simulationClock.increaseRate();
+            return true;
+        }
+
+        if (event.key.toLowerCase() === "r") {
+            event.preventDefault();
+            this.simulationClock.reset();
+            return true;
+        }
+
+        return false;
     }
 
     private activateAction(action: ContextMenuAction): void {
