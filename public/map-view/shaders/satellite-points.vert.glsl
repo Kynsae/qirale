@@ -2,22 +2,16 @@
 precision highp float;
 precision highp int;
 
-layout(location = 0) in vec4 a_sample0;
-layout(location = 1) in vec4 a_sample1;
-layout(location = 2) in vec4 a_sample2;
-layout(location = 3) in vec4 a_sample3;
-layout(location = 4) in vec4 a_sample4;
-layout(location = 5) in vec4 a_sample5;
-layout(location = 6) in vec4 a_sample6;
-layout(location = 7) in vec4 a_sample7;
-layout(location = 8) in vec4 a_sample8;
-layout(location = 9) in vec4 a_sample9;
-layout(location = 10) in vec4 a_mercatorY0;
-layout(location = 11) in vec4 a_mercatorY1;
-layout(location = 12) in vec2 a_mercatorY2;
-layout(location = 13) in vec4 a_state;
-layout(location = 14) in float a_opacity;
+layout(location = 0) in vec4 a_state;
+layout(location = 1) in float a_opacity;
 
+uniform sampler2D u_satelliteSamples;
+uniform int u_satellitesPerTextureRow;
+uniform int u_texelsPerSatellite;
+uniform int u_sampleCount;
+uniform int u_positionOverrideIndex;
+uniform vec4 u_positionOverride;
+uniform float u_positionOverrideMercatorY;
 uniform int u_isGlobe;
 uniform mat3 u_rotation;
 uniform vec2 u_globeScale;
@@ -42,21 +36,17 @@ out float v_relativeLongitude;
 
 const float PI = 3.1415926535897932384626433832795;
 const float EARTH_POLAR_RADIUS_RATIO = 0.9966471893352525;
-const float SAMPLE_INTERVALS = 9.0;
-const int LAST_SAMPLE = 9;
-const int LAST_SEGMENT = 8;
+
+ivec2 satelliteTexelCoordinate(int texelIndex) {
+  int satelliteIndex = gl_VertexID;
+  int textureRow = satelliteIndex / u_satellitesPerTextureRow;
+  int satelliteInRow = satelliteIndex - textureRow * u_satellitesPerTextureRow;
+  int firstTexel = satelliteInRow * u_texelsPerSatellite;
+  return ivec2(firstTexel + texelIndex, textureRow);
+}
 
 vec4 getPositionSample(int index) {
-  if (index == 0) return a_sample0;
-  if (index == 1) return a_sample1;
-  if (index == 2) return a_sample2;
-  if (index == 3) return a_sample3;
-  if (index == 4) return a_sample4;
-  if (index == 5) return a_sample5;
-  if (index == 6) return a_sample6;
-  if (index == 7) return a_sample7;
-  if (index == 8) return a_sample8;
-  return a_sample9;
+  return texelFetch(u_satelliteSamples, satelliteTexelCoordinate(index), 0);
 }
 
 vec3 getGlobeSample(int index) {
@@ -64,9 +54,17 @@ vec3 getGlobeSample(int index) {
 }
 
 float getMercatorYSample(int index) {
-  if (index < 4) return a_mercatorY0[index];
-  if (index < 8) return a_mercatorY1[index - 4];
-  return a_mercatorY2[index - 8];
+  int mercatorTexel = u_sampleCount + index / 4;
+  int component = index - (index / 4) * 4;
+  vec4 packedY = texelFetch(
+    u_satelliteSamples,
+    satelliteTexelCoordinate(mercatorTexel),
+    0
+  );
+  if (component == 0) return packedY.x;
+  if (component == 1) return packedY.y;
+  if (component == 2) return packedY.z;
+  return packedY.w;
 }
 
 vec2 getMapSample(int index) {
@@ -102,17 +100,20 @@ vec3 rotateAroundAxis(vec3 vector, vec3 axis, float angle) {
 }
 
 vec3 interpolateGlobePosition(float progress) {
-  float sampleProgress = progress * SAMPLE_INTERVALS;
+  int lastSample = u_sampleCount - 1;
+  int lastSegment = lastSample - 1;
+  float sampleIntervals = float(lastSample);
+  float sampleProgress = progress * sampleIntervals;
   if (progress > 1.0) {
-    vec3 previousPosition = getGlobeSample(LAST_SEGMENT);
-    vec3 endPosition = getGlobeSample(LAST_SAMPLE);
+    vec3 previousPosition = getGlobeSample(lastSegment);
+    vec3 endPosition = getGlobeSample(lastSample);
     float previousRadius = length(previousPosition);
     float endRadius = length(endPosition);
     vec3 previousDirection = safeNormalize(previousPosition);
     vec3 endDirection = safeNormalize(endPosition);
     vec3 axis = safeNormalize(cross(previousDirection, endDirection));
     float angle = acos(clamp(dot(previousDirection, endDirection), -1.0, 1.0));
-    float extraIntervals = sampleProgress - SAMPLE_INTERVALS;
+    float extraIntervals = sampleProgress - sampleIntervals;
     float wrappedAngle = mod(angle * extraIntervals + 3.141592653589793, 6.283185307179586) -
       3.141592653589793;
     vec3 predictedDirection = rotateAroundAxis(endDirection, axis, wrappedAngle);
@@ -122,7 +123,7 @@ vec3 interpolateGlobePosition(float progress) {
     );
     return predictedDirection * radius;
   }
-  int segment = min(int(sampleProgress), LAST_SEGMENT);
+  int segment = min(int(sampleProgress), lastSegment);
   float segmentProgress = sampleProgress - float(segment);
   vec3 start = getGlobeSample(segment);
   vec3 end = getGlobeSample(segment + 1);
@@ -136,16 +137,19 @@ vec3 interpolateGlobePosition(float progress) {
 }
 
 vec2 interpolateMapPosition(float progress) {
-  float sampleProgress = progress * SAMPLE_INTERVALS;
+  int lastSample = u_sampleCount - 1;
+  int lastSegment = lastSample - 1;
+  float sampleIntervals = float(lastSample);
+  float sampleProgress = progress * sampleIntervals;
   if (progress > 1.0) {
     vec2 extrapolatedPosition =
-      getMapSample(LAST_SAMPLE) +
-      (getMapSample(LAST_SAMPLE) - getMapSample(LAST_SEGMENT)) *
-      (sampleProgress - SAMPLE_INTERVALS);
+      getMapSample(lastSample) +
+      (getMapSample(lastSample) - getMapSample(lastSegment)) *
+      (sampleProgress - sampleIntervals);
     extrapolatedPosition.x = mod(extrapolatedPosition.x + PI, 2.0 * PI) - PI;
     return extrapolatedPosition;
   }
-  int segment = min(int(sampleProgress), LAST_SEGMENT);
+  int segment = min(int(sampleProgress), lastSegment);
   float segmentProgress = sampleProgress - float(segment);
   return mix(getMapSample(segment), getMapSample(segment + 1), segmentProgress);
 }
@@ -154,10 +158,11 @@ void main() {
   v_opacity = a_opacity;
   v_isActive = a_state.z;
   v_isHovered = gl_VertexID == u_hoveredSatelliteIndex && a_state.x > 0.5 ? 1.0 : 0.0;
+  bool hasPositionOverride = gl_VertexID == u_positionOverrideIndex;
   v_pointSize = max(a_state.y * u_pixelRatio, 1.0);
   v_renderedSize = v_pointSize +
     2.0 * (u_hoverRingGap + 1.5 * u_hoverRingWidth) * v_isHovered;
-  if (a_state.w < 0.5) {
+  if (a_state.w < 0.5 && !hasPositionOverride) {
     v_visible = 0.0;
     v_relativeLongitude = 0.0;
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
@@ -166,7 +171,9 @@ void main() {
   }
 
   if (u_isGlobe == 1) {
-    vec3 worldPosition = interpolateGlobePosition(u_progress);
+    vec3 worldPosition = hasPositionOverride
+      ? u_positionOverride.xyz
+      : interpolateGlobePosition(u_progress);
     vec3 viewPosition = u_rotation * worldPosition;
     float projectedRadiusSquared = dot(viewPosition.xy, viewPosition.xy);
     float nearEarthSurfaceZ = sqrt(max(0.0, 1.0 - projectedRadiusSquared));
@@ -181,7 +188,9 @@ void main() {
       1.0
     );
   } else {
-    vec2 mapPosition = interpolateMapPosition(u_progress);
+    vec2 mapPosition = hasPositionOverride
+      ? vec2(u_positionOverride.w, u_positionOverrideMercatorY)
+      : interpolateMapPosition(u_progress);
     float relativeLongitude = mapPosition.x + u_wrapOffset - u_center.x;
     v_relativeLongitude = relativeLongitude;
     v_visible = abs(relativeLongitude) <= PI + 0.000001 ? 1.0 : 0.0;

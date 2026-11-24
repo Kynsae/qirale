@@ -4,7 +4,7 @@ export interface SatellitePositionSnapshot {
     sampleTime: number;
     /** Simulated duration covered by the interpolated samples. */
     sampleDurationMs: number;
-    /** Ten projected position samples per catalog row. */
+    /** Fifteen projected position samples per catalog row. */
     positions: Float32Array;
     /** Validity flags aligned with positions; invalid rows keep their slot and are hidden. */
     validPositionMask: Uint8Array;
@@ -85,13 +85,13 @@ export const ORBIT_MEAN_ANOMALY = 6;
 export const ORBIT_BSTAR = 7;
 export const ORBIT_NORAD_ID = 8;
 export const ORBITAL_ELEMENT_STRIDE = 9;
-export const SATELLITE_POSITION_SAMPLE_COUNT = 10;
+export const SATELLITE_POSITION_SAMPLE_COUNT = 15;
 /** Each sample stores globe xyz and unwrapped longitude; Mercator y values follow in a separate block. */
 export const SATELLITE_POSITION_SAMPLE_STRIDE = 4;
 export const SATELLITE_POSITION_MERCATOR_OFFSET =
     SATELLITE_POSITION_SAMPLE_COUNT * SATELLITE_POSITION_SAMPLE_STRIDE;
-export const SATELLITE_POSITION_STRIDE =
-    SATELLITE_POSITION_MERCATOR_OFFSET + SATELLITE_POSITION_SAMPLE_COUNT;
-/** WebGL attributes: one vec4 per sample, then enough vec4s to pack all Mercator y values. */
-export const SATELLITE_POSITION_ATTRIBUTE_COUNT =
+/** RGBA32F texels per satellite row, with up to four Mercator y values packed per texel. */
+export const SATELLITE_POSITION_TEXTURE_TEXELS_PER_SATELLITE =
     SATELLITE_POSITION_SAMPLE_COUNT + Math.ceil(SATELLITE_POSITION_SAMPLE_COUNT / 4);
+/** Pad each row to a complete number of RGBA32F texels for direct texture upload. */
+export const SATELLITE_POSITION_STRIDE = SATELLITE_POSITION_TEXTURE_TEXELS_PER_SATELLITE * 4;
