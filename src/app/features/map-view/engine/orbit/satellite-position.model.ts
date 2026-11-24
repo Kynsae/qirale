@@ -126,7 +126,7 @@ export const ORBIT_MEAN_ANOMALY = 6;
 export const ORBIT_BSTAR = 7;
 export const ORBIT_NORAD_ID = 8;
 export const ORBITAL_ELEMENT_STRIDE = 9;
-export const SATELLITE_POSITION_SAMPLE_COUNT = 15;
+export const SATELLITE_POSITION_SAMPLE_COUNT = 24;
 /** Each sample stores globe xyz and unwrapped longitude; Mercator y values follow in a separate block. */
 export const SATELLITE_POSITION_SAMPLE_STRIDE = 4;
 export const SATELLITE_POSITION_MERCATOR_OFFSET =
