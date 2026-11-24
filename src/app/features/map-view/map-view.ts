@@ -73,7 +73,11 @@ export class MapView implements AfterViewInit, OnDestroy {
             const simulationTime = this.simulationClock.currentTime();
             const playing = this.simulationClock.isPlaying();
             const rate = this.simulationClock.rate();
-            this.satellitePositions.setSimulationClock(simulationTime, playing, rate);
+            this.satellitePositions.setSimulationClock(
+                this.simulationClock.getCurrentTime(),
+                playing,
+                rate
+            );
             this.renderer?.setSimulationTime(simulationTime);
         });
         effect(() => {
@@ -109,7 +113,7 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSimulationTime(this.simulationClock.currentTime());
             this.satellitePositions.setSimulationClock(
-                this.simulationClock.currentTime(),
+                this.simulationClock.getCurrentTime(),
                 this.simulationClock.isPlaying(),
                 this.simulationClock.rate()
             );

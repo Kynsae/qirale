@@ -1,7 +1,7 @@
 import { computed, DestroyRef, inject, Service, signal } from "@angular/core";
 
-const PLAYBACK_RATES = [0.5, 1, 2, 4, 10, 20] as const;
-// UI and worker state cadence; the WebGL renderer reads precise time on every animation frame.
+const PLAYBACK_RATES = [0.5, 1, 10, 50, 100, 500, 1000] as const;
+// UI signal cadence; the renderer reads precise time each frame and worker sync is throttled.
 const CLOCK_UPDATE_INTERVAL_MS = 1000 / 30;
 
 /** Shared simulated UTC clock for map rendering and satellite pass information. */

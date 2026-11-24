@@ -4,7 +4,7 @@ export interface SatellitePositionSnapshot {
     sampleTime: number;
     /** Simulated duration covered by the interpolated samples. */
     sampleDurationMs: number;
-    /** Twenty floats per catalog row: two projected positions and their time-scaled tangents. */
+    /** Five projected position samples per catalog row. */
     positions: Float32Array;
     /** Validity flags aligned with positions; invalid rows keep their slot and are hidden. */
     validPositionMask: Uint8Array;
@@ -45,6 +45,7 @@ export type SatellitePropagationRequest =
           simulationTime: number;
           playing: boolean;
           rate: number;
+          sentAt: number;
       }
     | {
           type: "setActiveSatellites";
@@ -80,14 +81,12 @@ export const ORBIT_MEAN_ANOMALY = 6;
 export const ORBIT_BSTAR = 7;
 export const ORBIT_NORAD_ID = 8;
 export const ORBITAL_ELEMENT_STRIDE = 9;
-export const SATELLITE_POSITION_STRIDE = 20;
+export const SATELLITE_POSITION_SAMPLE_COUNT = 5;
+export const SATELLITE_POSITION_SAMPLE_STRIDE = 5;
+export const SATELLITE_POSITION_STRIDE =
+    SATELLITE_POSITION_SAMPLE_COUNT * SATELLITE_POSITION_SAMPLE_STRIDE;
 
-/** Per-satellite projected-position fields used by the CPU and vertex shader. */
-export const SATELLITE_GLOBE_START_OFFSET = 0;
-export const SATELLITE_MAP_START_OFFSET = 3;
-export const SATELLITE_GLOBE_START_TANGENT_OFFSET = 5;
-export const SATELLITE_MAP_START_TANGENT_OFFSET = 8;
-export const SATELLITE_GLOBE_END_OFFSET = 10;
-export const SATELLITE_MAP_END_OFFSET = 13;
-export const SATELLITE_GLOBE_END_TANGENT_OFFSET = 15;
-export const SATELLITE_MAP_END_TANGENT_OFFSET = 18;
+/** Per-sample projected position fields used by the CPU and vertex shader. */
+export const SATELLITE_SAMPLE_GLOBE_OFFSET = 0;
+export const SATELLITE_SAMPLE_LONGITUDE_OFFSET = 3;
+export const SATELLITE_SAMPLE_MERCATOR_Y_OFFSET = 4;

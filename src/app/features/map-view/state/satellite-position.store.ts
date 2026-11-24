@@ -8,6 +8,15 @@ import type {
     SatellitePropagationResponse
 } from "../engine/orbit/satellite-position.model";
 
+const WORKER_CLOCK_SYNC_INTERVAL_MS = 1000;
+
+interface WorkerClockSync {
+    sentAt: number;
+    simulationTime: number;
+    playing: boolean;
+    rate: number;
+}
+
 @Service()
 export class SatellitePositionStore implements OnDestroy {
     /** SIGNALS */
@@ -28,6 +37,7 @@ export class SatellitePositionStore implements OnDestroy {
     private activeSatellitesRevision = 0;
     private orbitRequestId = 0;
     private catalogReady = false;
+    private lastWorkerClockSync?: WorkerClockSync;
     private activeSatellites: readonly Satellite[] = [];
     private readonly activeSatelliteIds = new Set<string>();
     private readonly indexById = new Map<string, number>();
@@ -121,11 +131,26 @@ export class SatellitePositionStore implements OnDestroy {
     }
 
     setSimulationClock(simulationTime: number, playing: boolean, rate: number): void {
+        const sentAt = monotonicTimestamp();
+        const previous = this.lastWorkerClockSync;
+        if (previous) {
+            const elapsed = sentAt - previous.sentAt;
+            const expectedSimulationTime =
+                previous.simulationTime + (previous.playing ? elapsed * previous.rate : 0);
+            const tolerance = Math.max(1000, rate * 25);
+            const clockJump = Math.abs(simulationTime - expectedSimulationTime) > tolerance;
+            const playbackChanged = previous.playing !== playing || previous.rate !== rate;
+            const syncDue = elapsed >= WORKER_CLOCK_SYNC_INTERVAL_MS;
+            if (!clockJump && !playbackChanged && !syncDue) return;
+        }
+
+        this.lastWorkerClockSync = { sentAt, simulationTime, playing, rate };
         this.worker?.postMessage({
             type: "setClock",
             simulationTime,
             playing,
-            rate
+            rate,
+            sentAt
         });
     }
 
@@ -228,4 +253,9 @@ export class SatellitePositionStore implements OnDestroy {
         };
         this.worker.postMessage(request, [activeSatelliteIndices.buffer]);
     }
+}
+
+function monotonicTimestamp(): number {
+    if (typeof performance === "undefined") return Date.now();
+    return performance.timeOrigin + performance.now();
 }

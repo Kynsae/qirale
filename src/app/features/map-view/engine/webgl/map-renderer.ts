@@ -5,7 +5,10 @@ import {
     type SatelliteOrbit,
     type SatellitePositionSnapshot
 } from "../orbit/satellite-position.model";
-import { interpolateSatellitePosition } from "../orbit/satellite-position-interpolation";
+import {
+    getSatellitePositionProgress,
+    interpolateSatellitePosition
+} from "../orbit/satellite-position-interpolation";
 import { findSatellitePositionIndex } from "../orbit/satellite-position-index";
 import { calculateSunDirection } from "../geometry/sun-direction";
 import { latitudeFromMercatorY } from "../geometry/projection";
@@ -662,14 +665,17 @@ export class MapRenderer implements MapRendererPort {
         const shouldContinueRendering =
             cameraStillAnimating ||
             dayNightTransitionActive ||
-            (this.followedSatelliteCatalogIndex !== null &&
+            (this.isSimulationPlaying() &&
+                this.followedSatelliteCatalogIndex !== null &&
                 this.followTargetInitialized &&
                 this.surfaceLayer.isReady &&
                 this.satelliteLayer.isReady) ||
             (this.satelliteLayer.hasSatellites &&
+                this.isSimulationPlaying() &&
                 this.surfaceLayer.isReady &&
                 this.satelliteLayer.isReady) ||
             this.satelliteLayer.hasSelectedOrbit ||
+            this.satelliteLayer.hasActiveAnimations ||
             (this.dayNightEnabled &&
                 this.isSimulationPlaying() &&
                 this.surfaceLayer.isReady &&
@@ -755,10 +761,10 @@ export class MapRenderer implements MapRendererPort {
         }
         if (snapshot.validPositionMask[positionIndex] === 0) return null;
 
-        const progress = clamp(
-            (this.simulationTime - snapshot.sampleTime) / Math.max(snapshot.sampleDurationMs, 1),
-            0,
-            1
+        const progress = getSatellitePositionProgress(
+            this.simulationTime,
+            snapshot.sampleTime,
+            snapshot.sampleDurationMs
         );
         const offset = positionIndex * SATELLITE_POSITION_STRIDE;
         const interpolated = interpolateSatellitePosition(snapshot.positions, offset, progress);
