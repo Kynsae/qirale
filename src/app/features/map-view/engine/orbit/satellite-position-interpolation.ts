@@ -1,11 +1,9 @@
 import { gstime } from "satellite.js";
 import {
     SATELLITE_ORBIT_POSITION_STRIDE,
+    SATELLITE_POSITION_MERCATOR_OFFSET,
     SATELLITE_POSITION_SAMPLE_COUNT,
     SATELLITE_POSITION_SAMPLE_STRIDE,
-    SATELLITE_SAMPLE_GLOBE_OFFSET,
-    SATELLITE_SAMPLE_LONGITUDE_OFFSET,
-    SATELLITE_SAMPLE_MERCATOR_Y_OFFSET,
     type SatelliteOrbit
 } from "./satellite-position.model";
 
@@ -73,14 +71,14 @@ export function interpolateSatellitePosition(
             positions,
             offset,
             lastSample,
-            SATELLITE_SAMPLE_LONGITUDE_OFFSET,
+            "longitude",
             extraIntervals
         );
         mercatorY = extrapolateMapComponent(
             positions,
             offset,
             lastSample,
-            SATELLITE_SAMPLE_MERCATOR_Y_OFFSET,
+            "mercatorY",
             extraIntervals
         );
     } else {
@@ -107,14 +105,14 @@ export function interpolateSatellitePosition(
             offset,
             segment,
             segmentProgress,
-            SATELLITE_SAMPLE_LONGITUDE_OFFSET
+            "longitude"
         );
         mercatorY = interpolateMapComponent(
             positions,
             offset,
             segment,
             segmentProgress,
-            SATELLITE_SAMPLE_MERCATOR_Y_OFFSET
+            "mercatorY"
         );
     }
 
@@ -181,25 +179,36 @@ function interpolateMapComponent(
     offset: number,
     segment: number,
     progress: number,
-    componentOffset: number
+    component: "longitude" | "mercatorY"
 ): number {
-    const startOffset = offset + segment * SATELLITE_POSITION_SAMPLE_STRIDE + componentOffset;
-    const endOffset = startOffset + SATELLITE_POSITION_SAMPLE_STRIDE;
-    return positions[startOffset] + (positions[endOffset] - positions[startOffset]) * progress;
+    const start = getMapSampleComponent(positions, offset, segment, component);
+    const end = getMapSampleComponent(positions, offset, segment + 1, component);
+    return start + (end - start) * progress;
 }
 
 function extrapolateMapComponent(
     positions: Float32Array,
     offset: number,
     endSample: number,
-    componentOffset: number,
+    component: "longitude" | "mercatorY",
     extraIntervals: number
 ): number {
-    const endOffset = offset + endSample * SATELLITE_POSITION_SAMPLE_STRIDE + componentOffset;
-    const previousOffset = endOffset - SATELLITE_POSITION_SAMPLE_STRIDE;
-    const value =
-        positions[endOffset] + (positions[endOffset] - positions[previousOffset]) * extraIntervals;
-    return componentOffset === SATELLITE_SAMPLE_LONGITUDE_OFFSET ? wrapAngle(value) : value;
+    const end = getMapSampleComponent(positions, offset, endSample, component);
+    const previous = getMapSampleComponent(positions, offset, endSample - 1, component);
+    const value = end + (end - previous) * extraIntervals;
+    return component === "longitude" ? wrapAngle(value) : value;
+}
+
+function getMapSampleComponent(
+    positions: Float32Array,
+    offset: number,
+    sample: number,
+    component: "longitude" | "mercatorY"
+): number {
+    if (component === "longitude") {
+        return positions[offset + sample * SATELLITE_POSITION_SAMPLE_STRIDE + 3];
+    }
+    return positions[offset + SATELLITE_POSITION_MERCATOR_OFFSET + sample];
 }
 
 function getGlobeSample(
@@ -209,9 +218,9 @@ function getGlobeSample(
 ): { x: number; y: number; z: number } {
     const sampleOffset = offset + sample * SATELLITE_POSITION_SAMPLE_STRIDE;
     return {
-        x: positions[sampleOffset + SATELLITE_SAMPLE_GLOBE_OFFSET],
-        y: positions[sampleOffset + SATELLITE_SAMPLE_GLOBE_OFFSET + 1],
-        z: positions[sampleOffset + SATELLITE_SAMPLE_GLOBE_OFFSET + 2]
+        x: positions[sampleOffset],
+        y: positions[sampleOffset + 1],
+        z: positions[sampleOffset + 2]
     };
 }
 

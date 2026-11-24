@@ -3,6 +3,7 @@ import { mercatorY } from "../geometry/projection";
 import {
     SATELLITE_POSITION_SAMPLE_COUNT,
     SATELLITE_POSITION_SAMPLE_STRIDE,
+    SATELLITE_POSITION_MERCATOR_OFFSET,
     SATELLITE_POSITION_STRIDE
 } from "./satellite-position.model";
 
@@ -69,7 +70,7 @@ export function packSatellitePositions(
             packed[sampleOffset + 1] = globeY;
             packed[sampleOffset + 2] = globeZ;
             packed[sampleOffset + 3] = longitude;
-            packed[sampleOffset + 4] = sampleMercatorY;
+            packed[packedOffset + SATELLITE_POSITION_MERCATOR_OFFSET + sample] = sampleMercatorY;
         }
 
         if (!valid) continue;

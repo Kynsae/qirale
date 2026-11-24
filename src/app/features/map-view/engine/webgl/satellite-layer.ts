@@ -1,6 +1,8 @@
 import { gstime } from "satellite.js";
 import {
     SATELLITE_ORBIT_POSITION_STRIDE,
+    SATELLITE_POSITION_ATTRIBUTE_COUNT,
+    SATELLITE_POSITION_MERCATOR_OFFSET,
     SATELLITE_POSITION_SAMPLE_COUNT,
     SATELLITE_POSITION_SAMPLE_STRIDE,
     SATELLITE_POSITION_STRIDE,
@@ -728,7 +730,8 @@ export class SatelliteLayer {
             this.orbitPositionOverride[offset + 1] = position.globeY;
             this.orbitPositionOverride[offset + 2] = position.globeZ;
             this.orbitPositionOverride[offset + 3] = position.longitude;
-            this.orbitPositionOverride[offset + 4] = position.mercatorY;
+            this.orbitPositionOverride[SATELLITE_POSITION_MERCATOR_OFFSET + sample] =
+                position.mercatorY;
         }
 
         const byteOffset =
@@ -1120,22 +1123,29 @@ export class SatelliteLayer {
         const bytesPerFloat = Float32Array.BYTES_PER_ELEMENT;
         for (let sample = 0; sample < SATELLITE_POSITION_SAMPLE_COUNT; sample += 1) {
             const sampleOffset = sample * SATELLITE_POSITION_SAMPLE_STRIDE * bytesPerFloat;
-            const positionLocation = sample * 2;
-            this.configureSatelliteAttribute(positionLocation, 4, sampleOffset);
+            this.configureSatelliteAttribute(sample, 4, sampleOffset);
+        }
+        const mercatorAttributeCount = Math.ceil(SATELLITE_POSITION_SAMPLE_COUNT / 4);
+        for (let group = 0; group < mercatorAttributeCount; group += 1) {
+            const firstSample = group * 4;
+            const componentCount = Math.min(4, SATELLITE_POSITION_SAMPLE_COUNT - firstSample);
+            const mercatorOffset =
+                (SATELLITE_POSITION_MERCATOR_OFFSET + firstSample) * bytesPerFloat;
             this.configureSatelliteAttribute(
-                positionLocation + 1,
-                1,
-                sampleOffset + (SATELLITE_POSITION_SAMPLE_STRIDE - 1) * bytesPerFloat
+                SATELLITE_POSITION_SAMPLE_COUNT + group,
+                componentCount,
+                mercatorOffset
             );
         }
 
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, stateBuffer);
         this.gl.bufferData(this.gl.ARRAY_BUFFER, 0, this.gl.DYNAMIC_DRAW);
         const stateStride = SATELLITE_STATE_STRIDE * bytesPerFloat;
-        this.configureSatelliteAttribute(10, 4, 0, stateStride);
+        const stateAttributeLocation = SATELLITE_POSITION_ATTRIBUTE_COUNT;
+        this.configureSatelliteAttribute(stateAttributeLocation, 4, 0, stateStride);
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, opacityBuffer);
         this.gl.bufferData(this.gl.ARRAY_BUFFER, 0, this.gl.DYNAMIC_DRAW);
-        this.configureSatelliteAttribute(11, 1, 0, 0);
+        this.configureSatelliteAttribute(stateAttributeLocation + 1, 1, 0, 0);
         this.gl.bindVertexArray(null);
         return { vertexArray, positionBuffer, stateBuffer, opacityBuffer };
     }

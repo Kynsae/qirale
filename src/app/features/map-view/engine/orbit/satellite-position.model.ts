@@ -4,7 +4,7 @@ export interface SatellitePositionSnapshot {
     sampleTime: number;
     /** Simulated duration covered by the interpolated samples. */
     sampleDurationMs: number;
-    /** Five projected position samples per catalog row. */
+    /** Ten projected position samples per catalog row. */
     positions: Float32Array;
     /** Validity flags aligned with positions; invalid rows keep their slot and are hidden. */
     validPositionMask: Uint8Array;
@@ -85,12 +85,13 @@ export const ORBIT_MEAN_ANOMALY = 6;
 export const ORBIT_BSTAR = 7;
 export const ORBIT_NORAD_ID = 8;
 export const ORBITAL_ELEMENT_STRIDE = 9;
-export const SATELLITE_POSITION_SAMPLE_COUNT = 5;
-export const SATELLITE_POSITION_SAMPLE_STRIDE = 5;
-export const SATELLITE_POSITION_STRIDE =
+export const SATELLITE_POSITION_SAMPLE_COUNT = 10;
+/** Each sample stores globe xyz and unwrapped longitude; Mercator y values follow in a separate block. */
+export const SATELLITE_POSITION_SAMPLE_STRIDE = 4;
+export const SATELLITE_POSITION_MERCATOR_OFFSET =
     SATELLITE_POSITION_SAMPLE_COUNT * SATELLITE_POSITION_SAMPLE_STRIDE;
-
-/** Per-sample projected position fields used by the CPU and vertex shader. */
-export const SATELLITE_SAMPLE_GLOBE_OFFSET = 0;
-export const SATELLITE_SAMPLE_LONGITUDE_OFFSET = 3;
-export const SATELLITE_SAMPLE_MERCATOR_Y_OFFSET = 4;
+export const SATELLITE_POSITION_STRIDE =
+    SATELLITE_POSITION_MERCATOR_OFFSET + SATELLITE_POSITION_SAMPLE_COUNT;
+/** WebGL attributes: one vec4 per sample, then enough vec4s to pack all Mercator y values. */
+export const SATELLITE_POSITION_ATTRIBUTE_COUNT =
+    SATELLITE_POSITION_SAMPLE_COUNT + Math.ceil(SATELLITE_POSITION_SAMPLE_COUNT / 4);

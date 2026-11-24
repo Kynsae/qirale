@@ -3,17 +3,20 @@ precision highp float;
 precision highp int;
 
 layout(location = 0) in vec4 a_sample0;
-layout(location = 1) in float a_sample0MercatorY;
-layout(location = 2) in vec4 a_sample1;
-layout(location = 3) in float a_sample1MercatorY;
-layout(location = 4) in vec4 a_sample2;
-layout(location = 5) in float a_sample2MercatorY;
-layout(location = 6) in vec4 a_sample3;
-layout(location = 7) in float a_sample3MercatorY;
-layout(location = 8) in vec4 a_sample4;
-layout(location = 9) in float a_sample4MercatorY;
-layout(location = 10) in vec4 a_state;
-layout(location = 11) in float a_opacity;
+layout(location = 1) in vec4 a_sample1;
+layout(location = 2) in vec4 a_sample2;
+layout(location = 3) in vec4 a_sample3;
+layout(location = 4) in vec4 a_sample4;
+layout(location = 5) in vec4 a_sample5;
+layout(location = 6) in vec4 a_sample6;
+layout(location = 7) in vec4 a_sample7;
+layout(location = 8) in vec4 a_sample8;
+layout(location = 9) in vec4 a_sample9;
+layout(location = 10) in vec4 a_mercatorY0;
+layout(location = 11) in vec4 a_mercatorY1;
+layout(location = 12) in vec2 a_mercatorY2;
+layout(location = 13) in vec4 a_state;
+layout(location = 14) in float a_opacity;
 
 uniform int u_isGlobe;
 uniform mat3 u_rotation;
@@ -39,21 +42,35 @@ out float v_relativeLongitude;
 
 const float PI = 3.1415926535897932384626433832795;
 const float EARTH_POLAR_RADIUS_RATIO = 0.9966471893352525;
+const float SAMPLE_INTERVALS = 9.0;
+const int LAST_SAMPLE = 9;
+const int LAST_SEGMENT = 8;
+
+vec4 getPositionSample(int index) {
+  if (index == 0) return a_sample0;
+  if (index == 1) return a_sample1;
+  if (index == 2) return a_sample2;
+  if (index == 3) return a_sample3;
+  if (index == 4) return a_sample4;
+  if (index == 5) return a_sample5;
+  if (index == 6) return a_sample6;
+  if (index == 7) return a_sample7;
+  if (index == 8) return a_sample8;
+  return a_sample9;
+}
 
 vec3 getGlobeSample(int index) {
-  if (index == 0) return a_sample0.xyz;
-  if (index == 1) return a_sample1.xyz;
-  if (index == 2) return a_sample2.xyz;
-  if (index == 3) return a_sample3.xyz;
-  return a_sample4.xyz;
+  return getPositionSample(index).xyz;
+}
+
+float getMercatorYSample(int index) {
+  if (index < 4) return a_mercatorY0[index];
+  if (index < 8) return a_mercatorY1[index - 4];
+  return a_mercatorY2[index - 8];
 }
 
 vec2 getMapSample(int index) {
-  if (index == 0) return vec2(a_sample0.w, a_sample0MercatorY);
-  if (index == 1) return vec2(a_sample1.w, a_sample1MercatorY);
-  if (index == 2) return vec2(a_sample2.w, a_sample2MercatorY);
-  if (index == 3) return vec2(a_sample3.w, a_sample3MercatorY);
-  return vec2(a_sample4.w, a_sample4MercatorY);
+  return vec2(getPositionSample(index).w, getMercatorYSample(index));
 }
 
 vec3 safeNormalize(vec3 vector) {
@@ -85,17 +102,17 @@ vec3 rotateAroundAxis(vec3 vector, vec3 axis, float angle) {
 }
 
 vec3 interpolateGlobePosition(float progress) {
-  float sampleProgress = progress * 4.0;
+  float sampleProgress = progress * SAMPLE_INTERVALS;
   if (progress > 1.0) {
-    vec3 previousPosition = getGlobeSample(3);
-    vec3 endPosition = getGlobeSample(4);
+    vec3 previousPosition = getGlobeSample(LAST_SEGMENT);
+    vec3 endPosition = getGlobeSample(LAST_SAMPLE);
     float previousRadius = length(previousPosition);
     float endRadius = length(endPosition);
     vec3 previousDirection = safeNormalize(previousPosition);
     vec3 endDirection = safeNormalize(endPosition);
     vec3 axis = safeNormalize(cross(previousDirection, endDirection));
     float angle = acos(clamp(dot(previousDirection, endDirection), -1.0, 1.0));
-    float extraIntervals = sampleProgress - 4.0;
+    float extraIntervals = sampleProgress - SAMPLE_INTERVALS;
     float wrappedAngle = mod(angle * extraIntervals + 3.141592653589793, 6.283185307179586) -
       3.141592653589793;
     vec3 predictedDirection = rotateAroundAxis(endDirection, axis, wrappedAngle);
@@ -105,7 +122,7 @@ vec3 interpolateGlobePosition(float progress) {
     );
     return predictedDirection * radius;
   }
-  int segment = min(int(sampleProgress), 3);
+  int segment = min(int(sampleProgress), LAST_SEGMENT);
   float segmentProgress = sampleProgress - float(segment);
   vec3 start = getGlobeSample(segment);
   vec3 end = getGlobeSample(segment + 1);
@@ -119,14 +136,16 @@ vec3 interpolateGlobePosition(float progress) {
 }
 
 vec2 interpolateMapPosition(float progress) {
-  float sampleProgress = progress * 4.0;
+  float sampleProgress = progress * SAMPLE_INTERVALS;
   if (progress > 1.0) {
     vec2 extrapolatedPosition =
-      getMapSample(4) + (getMapSample(4) - getMapSample(3)) * (sampleProgress - 4.0);
+      getMapSample(LAST_SAMPLE) +
+      (getMapSample(LAST_SAMPLE) - getMapSample(LAST_SEGMENT)) *
+      (sampleProgress - SAMPLE_INTERVALS);
     extrapolatedPosition.x = mod(extrapolatedPosition.x + PI, 2.0 * PI) - PI;
     return extrapolatedPosition;
   }
-  int segment = min(int(sampleProgress), 3);
+  int segment = min(int(sampleProgress), LAST_SEGMENT);
   float segmentProgress = sampleProgress - float(segment);
   return mix(getMapSample(segment), getMapSample(segment + 1), segmentProgress);
 }
