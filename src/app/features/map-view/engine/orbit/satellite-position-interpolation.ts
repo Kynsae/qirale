@@ -1,9 +1,12 @@
+import { gstime } from "satellite.js";
 import {
+    SATELLITE_ORBIT_POSITION_STRIDE,
     SATELLITE_POSITION_SAMPLE_COUNT,
     SATELLITE_POSITION_SAMPLE_STRIDE,
     SATELLITE_SAMPLE_GLOBE_OFFSET,
     SATELLITE_SAMPLE_LONGITUDE_OFFSET,
-    SATELLITE_SAMPLE_MERCATOR_Y_OFFSET
+    SATELLITE_SAMPLE_MERCATOR_Y_OFFSET,
+    type SatelliteOrbit
 } from "./satellite-position.model";
 
 const EARTH_POLAR_RADIUS_RATIO = 6356.7523142 / 6378.137;
@@ -116,6 +119,61 @@ export function interpolateSatellitePosition(
     }
 
     return { globeX, globeY, globeZ, longitude, mercatorY };
+}
+
+/** Interpolate on the selected orbit's rendered segments so its marker stays on the line. */
+export function interpolateSatelliteOrbitPosition(
+    orbit: SatelliteOrbit,
+    simulationTime: number
+): InterpolatedSatellitePosition | null {
+    const sampleCount = orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
+    if (sampleCount < 2 || orbit.durationMs <= 0) return null;
+
+    const progress =
+        clamp((simulationTime - orbit.sampleTime) / orbit.durationMs, 0, 1) * (sampleCount - 1);
+    const segment = Math.min(Math.floor(progress), sampleCount - 2);
+    const segmentProgress = progress - segment;
+    const startOffset = segment * SATELLITE_ORBIT_POSITION_STRIDE;
+    const endOffset = startOffset + SATELLITE_ORBIT_POSITION_STRIDE;
+    const eciX = interpolateComponent(orbit.positions, startOffset, endOffset, 0, segmentProgress);
+    const eciY = interpolateComponent(orbit.positions, startOffset, endOffset, 1, segmentProgress);
+    const eciZ = interpolateComponent(orbit.positions, startOffset, endOffset, 2, segmentProgress);
+    const longitude = interpolateComponent(
+        orbit.positions,
+        startOffset,
+        endOffset,
+        3,
+        segmentProgress
+    );
+    const mercatorY = interpolateComponent(
+        orbit.positions,
+        startOffset,
+        endOffset,
+        4,
+        segmentProgress
+    );
+    const gmst = gstime(new Date(simulationTime));
+    const sinGmst = Math.sin(gmst);
+    const cosGmst = Math.cos(gmst);
+
+    return {
+        globeX: -eciX * sinGmst + eciY * cosGmst,
+        globeY: eciZ,
+        globeZ: eciX * cosGmst + eciY * sinGmst,
+        longitude,
+        mercatorY
+    };
+}
+
+function interpolateComponent(
+    positions: Float32Array,
+    startOffset: number,
+    endOffset: number,
+    componentOffset: number,
+    progress: number
+): number {
+    const start = positions[startOffset + componentOffset];
+    return start + (positions[endOffset + componentOffset] - start) * progress;
 }
 
 function interpolateMapComponent(

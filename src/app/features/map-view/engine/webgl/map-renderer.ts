@@ -750,6 +750,19 @@ export class MapRenderer implements MapRendererPort {
         mercatorY: number;
         globePosition: GlobePoint;
     } | null {
+        const orbitPosition = this.satelliteLayer.getOrbitPosition(catalogIndex);
+        if (orbitPosition) {
+            return {
+                longitude: orbitPosition.longitude,
+                mercatorY: orbitPosition.mercatorY,
+                globePosition: {
+                    x: orbitPosition.globeX,
+                    y: orbitPosition.globeY,
+                    z: orbitPosition.globeZ
+                }
+            };
+        }
+
         const satelliteCount = snapshot.positions.length / SATELLITE_POSITION_STRIDE;
         const positionIndex = snapshot.catalogIndices
             ? findSatellitePositionIndex(snapshot.catalogIndices, catalogIndex)

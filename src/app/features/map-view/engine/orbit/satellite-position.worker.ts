@@ -35,7 +35,7 @@ const INITIAL_POSITION_COMPUTE_ESTIMATE_MS = 1000;
 const POSITION_SAMPLE_LATENCY_MARGIN = 1.5;
 const CLOCK_DISCONTINUITY_THRESHOLD_MS = 60_000;
 const ACTIVE_SATELLITES_DEBOUNCE_MS = 80;
-const ORBIT_SAMPLE_COUNT = 361;
+const ORBIT_SAMPLE_COUNT = 721;
 const TWO_PI = 2 * Math.PI;
 
 interface SatelliteWorkerScope {
@@ -350,7 +350,12 @@ function publishOrbit(
             type: "orbit",
             catalogRevision: activeCatalogRevision,
             requestId,
-            orbit: { catalogIndex, positions: orbitPositions }
+            orbit: {
+                catalogIndex,
+                sampleTime,
+                durationMs: (orbitPathDurationMs * (sampleCount - 1)) / (ORBIT_SAMPLE_COUNT - 1),
+                positions: orbitPositions
+            }
         },
         [orbitPositions.buffer]
     );

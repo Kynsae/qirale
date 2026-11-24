@@ -15,6 +15,10 @@ export interface SatellitePositionSnapshot {
 
 export interface SatelliteOrbit {
     catalogIndex: number;
+    /** Unix timestamp in simulated UTC when these orbit samples begin. */
+    sampleTime: number;
+    /** Simulated duration covered by the orbit samples. */
+    durationMs: number;
     /** Interleaved inertial ECI xyz and Earth-fixed Mercator xy for each orbit sample. */
     positions: Float32Array;
 }
