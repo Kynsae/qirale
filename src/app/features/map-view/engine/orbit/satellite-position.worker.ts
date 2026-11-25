@@ -154,8 +154,18 @@ workerScope.onmessage = ({ data }): void => {
             atomicPositionUpdateRequired = true;
         }
         if (timeDiscontinuity) positionStreamAllowed = false;
-        // The selected orbit only needs rebuilding when simulation time itself jumps.
-        if (timeDiscontinuity) lastOrbitSampleTime = 0;
+        // Refresh the selected path immediately on a clock jump. A reset can also change the
+        // playback rate, which suppresses timeDiscontinuity above, so use the clock revision too.
+        if (timeDiscontinuity || clockRevisionChanged) {
+            lastOrbitSampleTime = 0;
+            if (selectedOrbitCatalogIndex !== null) {
+                publishOrbit(
+                    selectedOrbitCatalogIndex,
+                    selectedOrbitRequestId,
+                    correctedSimulationTime
+                );
+            }
+        }
 
         if (isPropagationPaused()) {
             stopPeriodicUpdates();

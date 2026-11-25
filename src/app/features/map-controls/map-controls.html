@@ -42,7 +42,17 @@
 
     <div class="time-control">
         <div class="box">
-            <div (click)="simulationClock.togglePlayback()" class="box__el">
+            <div
+                (click)="simulationClock.togglePlayback()"
+                (mouseenter)="
+                    onTimeControlMouseEnter(
+                        $event,
+                        simulationClock.isPlaying() ? 'Pause simulation' : 'Start simulation'
+                    )
+                "
+                (mouseleave)="onTimeControlMouseLeave()"
+                class="box__el"
+            >
                 <app-svg-viewer
                     [icon]="simulationClock.isPlaying() ? 'pause' : 'play'"
                     class="icon-xs"
@@ -51,6 +61,8 @@
 
             <app-svg-viewer
                 (click)="simulationClock.decreaseRate()"
+                (mouseenter)="onTimeControlMouseEnter($event, 'Decrease playback speed')"
+                (mouseleave)="onTimeControlMouseLeave()"
                 class="icon-xs box__el"
                 icon="speed_backward"
             />
@@ -59,12 +71,16 @@
 
             <app-svg-viewer
                 (click)="simulationClock.increaseRate()"
+                (mouseenter)="onTimeControlMouseEnter($event, 'Increase playback speed')"
+                (mouseleave)="onTimeControlMouseLeave()"
                 class="icon-xs box__el"
                 icon="speed_forward"
             />
 
             <app-svg-viewer
                 (click)="simulationClock.reset()"
+                (mouseenter)="onTimeControlMouseEnter($event, 'Reset time to now')"
+                (mouseleave)="onTimeControlMouseLeave()"
                 [class.box__el--disabled]="resetTimeDisabled()"
                 class="icon-xs box__el"
                 icon="reset"
@@ -78,12 +94,24 @@
 
     <div class="map-control">
         <div class="box box--vertical">
-            <app-svg-viewer (click)="onLocationClick()" class="icon-xs box__el" icon="tracker" />
+            <app-svg-viewer
+                (click)="onLocationClick()"
+                class="icon-xs box__el"
+                icon="tracker"
+            />
         </div>
 
         <div class="box box--vertical">
-            <app-svg-viewer (click)="onZoomIn()" class="icon-xs box__el" icon="plus" />
-            <app-svg-viewer (click)="onZoomOut()" class="icon-xs box__el" icon="minus" />
+            <app-svg-viewer
+                (click)="onZoomIn()"
+                class="icon-xs box__el"
+                icon="plus"
+            />
+            <app-svg-viewer
+                (click)="onZoomOut()"
+                class="icon-xs box__el"
+                icon="minus"
+            />
         </div>
     </div>
 </div>

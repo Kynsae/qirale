@@ -8,6 +8,7 @@ import { ContextMenuManager } from "../../shared/services/context-menu-manager";
 import { SimulationClockService } from "../../shared/services/simulation-clock.service";
 import { ContextMenuAction } from "../../shared/models/context-menu-action.model";
 import { ContextMenuSection } from "../../shared/models/context-menu-section.model";
+import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
 
 type MapControlView = "polar" | "globe" | "map";
 
@@ -29,6 +30,7 @@ export class MapControls {
     protected readonly mapApi = inject(MapApi);
     protected readonly simulationClock = inject(SimulationClockService);
     private readonly contextMenuManager = inject(ContextMenuManager);
+    private readonly tooltipManager = inject(TooltipManager);
 
     /** SIGNALS */
     protected readonly currentView = computed<MapControlView>(() =>
@@ -53,6 +55,15 @@ export class MapControls {
                 zoom: USER_LOCATION_ZOOM
             });
         }
+    }
+
+    protected onTimeControlMouseEnter(event: MouseEvent, text: string): void {
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        this.tooltipManager.show(text, rect, TooltipAlignment.TOP);
+    }
+
+    protected onTimeControlMouseLeave(): void {
+        this.tooltipManager.hide();
     }
 
     protected onZoomIn(): void {

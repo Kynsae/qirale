@@ -1,4 +1,4 @@
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, HostListener, inject } from "@angular/core";
 import { TooltipAlignment, TooltipManager } from "./tooltip-manager";
 
 @Component({
@@ -10,6 +10,16 @@ import { TooltipAlignment, TooltipManager } from "./tooltip-manager";
 export class Tooltip {
     /** SERVICES */
     private readonly tooltipManager = inject(TooltipManager);
+
+    @HostListener("document:click")
+    private hideOnClick(): void {
+        this.tooltipManager.hide();
+    }
+
+    @HostListener("document:keydown")
+    private hideOnKeydown(): void {
+        this.tooltipManager.hide();
+    }
 
     /** SIGNALS */
     protected readonly config = this.tooltipManager.config.asReadonly();
