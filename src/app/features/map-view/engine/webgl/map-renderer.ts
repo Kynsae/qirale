@@ -268,6 +268,7 @@ export class MapRenderer implements MapRendererPort {
     setCoverageEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed || this.coverageEnabled === enabled) return;
         this.coverageEnabled = enabled;
+        this.satelliteCoverageLayer.setEnabled(enabled, performance.now());
         this.invalidateMarkers();
     }
 
@@ -642,6 +643,7 @@ export class MapRenderer implements MapRendererPort {
         if (this.isDestroyed || this.isFailed) return;
         this.updateSimulationTimeForFrame();
 
+        const coverageTransitionActive = this.satelliteCoverageLayer.advanceTransition(time);
         const cameraIsAnimating = this.camera.isZoomAnimating || this.camera.isCenterAnimating;
         const dayNightTransitionActive = this.advanceDayNightTransition(time);
         const zoomWasActive = this.camera.isZoomAnimating;
@@ -682,6 +684,7 @@ export class MapRenderer implements MapRendererPort {
                 this.satelliteLayer.isReady) ||
             this.satelliteLayer.hasSelectedOrbit ||
             this.satelliteLayer.hasActiveAnimations ||
+            coverageTransitionActive ||
             (this.dayNightEnabled &&
                 this.isSimulationPlaying() &&
                 this.surfaceLayer.isReady &&
@@ -853,7 +856,7 @@ export class MapRenderer implements MapRendererPort {
 
         this.drawCachedBaseScene();
         this.gl.viewport(0, 0, view.width, view.height);
-        if (this.coverageEnabled) {
+        if (this.satelliteCoverageLayer.isVisible) {
             this.satelliteCoverageLayer.draw(
                 view,
                 this.satelliteLayer.getSelectedCoveragePosition()

@@ -5,6 +5,8 @@ import { WebGLBindings } from "./webgl-bindings";
 const COVERAGE_COLOR: [number, number, number, number] = [0.25, 0.72, 1, 0.2];
 const COVERAGE_STROKE_OPACITY = 0.3;
 const COVERAGE_STROKE_WIDTH_CSS_PIXELS = 1.5;
+const COVERAGE_TRANSITION_DURATION_MS = 220;
+const COVERAGE_MIN_SCALE = 0.8;
 
 const COVERAGE_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -24,9 +26,11 @@ uniform vec2 u_centerOffset;
 uniform vec2 u_viewportSize;
 uniform vec3 u_centerDirection;
 uniform float u_coverageCosine;
+uniform float u_innerCoverageCosine;
 uniform vec4 u_color;
 uniform float u_strokeOpacity;
 uniform float u_strokeWidthPixels;
+uniform float u_transitionOpacity;
 out vec4 outColor;
 
 void main() {
@@ -45,12 +49,19 @@ void main() {
     cosineDistance
   );
   float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
-  float strokeCoverage = 1.0 - smoothstep(
+  float boundaryStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
     abs(cosineDistance - u_coverageCosine)
   );
-  float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage);
+  float innerStrokeCoverage = 1.0 - smoothstep(
+    strokeHalfWidth,
+    strokeHalfWidth + edgeWidth,
+    abs(cosineDistance - u_innerCoverageCosine)
+  );
+  float strokeCoverage = max(boundaryStrokeCoverage, innerStrokeCoverage);
+  float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage)
+    * u_transitionOpacity;
   if (opacity <= 0.0) discard;
   outColor = vec4(u_color.rgb, opacity);
 }`;
@@ -66,9 +77,11 @@ uniform float u_wrapOffset;
 uniform vec2 u_viewportSize;
 uniform vec3 u_centerDirection;
 uniform float u_coverageCosine;
+uniform float u_innerCoverageCosine;
 uniform vec4 u_color;
 uniform float u_strokeOpacity;
 uniform float u_strokeWidthPixels;
+uniform float u_transitionOpacity;
 out vec4 outColor;
 
 const float PI = 3.1415926535897932384626433832795;
@@ -96,12 +109,19 @@ void main() {
     cosineDistance
   );
   float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
-  float strokeCoverage = 1.0 - smoothstep(
+  float boundaryStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
     abs(cosineDistance - u_coverageCosine)
   );
-  float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage);
+  float innerStrokeCoverage = 1.0 - smoothstep(
+    strokeHalfWidth,
+    strokeHalfWidth + edgeWidth,
+    abs(cosineDistance - u_innerCoverageCosine)
+  );
+  float strokeCoverage = max(boundaryStrokeCoverage, innerStrokeCoverage);
+  float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage)
+    * u_transitionOpacity;
   if (opacity <= 0.0) discard;
   outColor = vec4(u_color.rgb, opacity);
 }`;
@@ -116,6 +136,14 @@ export interface SatelliteCoveragePosition {
 export class SatelliteCoverageLayer {
     private readonly globeProgram: WebGLProgram;
     private readonly mercatorProgram: WebGLProgram;
+    private opacity = 0;
+    private transitionStartOpacity = 0;
+    private targetOpacity = 0;
+    private transitionStartTime: number | null = null;
+
+    get isVisible(): boolean {
+        return this.opacity > 0;
+    }
 
     constructor(
         private readonly gl: WebGL2RenderingContext,
@@ -134,8 +162,39 @@ export class SatelliteCoverageLayer {
         );
     }
 
+    setEnabled(enabled: boolean, time: number): void {
+        const targetOpacity = enabled ? 1 : 0;
+        if (this.targetOpacity === targetOpacity) return;
+
+        this.transitionStartOpacity = this.getOpacityAt(time);
+        this.opacity = this.transitionStartOpacity;
+        this.targetOpacity = targetOpacity;
+        this.transitionStartTime = time;
+    }
+
+    advanceTransition(time: number): boolean {
+        if (this.transitionStartTime === null) return false;
+
+        const progress = Math.min(
+            1,
+            Math.max(0, (time - this.transitionStartTime) / COVERAGE_TRANSITION_DURATION_MS)
+        );
+        const easedProgress = progress * progress * (3 - 2 * progress);
+        this.opacity =
+            this.transitionStartOpacity +
+            (this.targetOpacity - this.transitionStartOpacity) * easedProgress;
+
+        if (progress >= 1) {
+            this.opacity = this.targetOpacity;
+            this.transitionStartTime = null;
+            return false;
+        }
+
+        return true;
+    }
+
     draw(view: MapCameraView, position: SatelliteCoveragePosition | null): void {
-        if (!position) return;
+        if (!position || !this.isVisible) return;
 
         const radius = Math.hypot(
             position.globePosition.x,
@@ -144,12 +203,32 @@ export class SatelliteCoverageLayer {
         );
         if (!Number.isFinite(radius) || radius <= 1.000001) return;
 
-        const coverageCosine = 1 / radius;
+        const coverageAngle = Math.acos(1 / radius);
+        const scale = COVERAGE_MIN_SCALE + (1 - COVERAGE_MIN_SCALE) * this.opacity;
+        const coverageCosine = Math.cos(coverageAngle * scale);
+        const innerCoverageCosine = Math.cos(Math.acos(coverageCosine) * 0.1);
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
-        if (view.mode === "globe") this.drawGlobe(view, position, coverageCosine, radius);
-        else this.drawMercator(view, position, coverageCosine);
+        if (view.mode === "globe") {
+            this.drawGlobe(view, position, coverageCosine, innerCoverageCosine, radius);
+        } else {
+            this.drawMercator(view, position, coverageCosine, innerCoverageCosine);
+        }
         this.gl.disable(this.gl.BLEND);
+    }
+
+    private getOpacityAt(time: number): number {
+        if (this.transitionStartTime === null) return this.opacity;
+
+        const progress = Math.min(
+            1,
+            Math.max(0, (time - this.transitionStartTime) / COVERAGE_TRANSITION_DURATION_MS)
+        );
+        const easedProgress = progress * progress * (3 - 2 * progress);
+        return (
+            this.transitionStartOpacity +
+            (this.targetOpacity - this.transitionStartOpacity) * easedProgress
+        );
     }
 
     destroy(): void {
@@ -161,6 +240,7 @@ export class SatelliteCoverageLayer {
         view: MapCameraView,
         position: SatelliteCoveragePosition,
         coverageCosine: number,
+        innerCoverageCosine: number,
         radius: number
     ): void {
         const program = this.globeProgram;
@@ -182,8 +262,10 @@ export class SatelliteCoverageLayer {
             position.globePosition.z / radius
         );
         this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
+        this.bindings.setUniform1f(program, "u_innerCoverageCosine", innerCoverageCosine);
         this.bindings.setUniform4f(program, "u_color", COVERAGE_COLOR);
         this.bindings.setUniform1f(program, "u_strokeOpacity", COVERAGE_STROKE_OPACITY);
+        this.bindings.setUniform1f(program, "u_transitionOpacity", this.opacity);
         this.bindings.setUniform1f(
             program,
             "u_strokeWidthPixels",
@@ -196,7 +278,8 @@ export class SatelliteCoverageLayer {
     private drawMercator(
         view: MapCameraView,
         position: SatelliteCoveragePosition,
-        coverageCosine: number
+        coverageCosine: number,
+        innerCoverageCosine: number
     ): void {
         const program = this.mercatorProgram;
         this.gl.useProgram(program);
@@ -218,8 +301,10 @@ export class SatelliteCoverageLayer {
             Math.cos(position.latitudeRadians) * Math.cos(position.longitudeRadians)
         );
         this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
+        this.bindings.setUniform1f(program, "u_innerCoverageCosine", innerCoverageCosine);
         this.bindings.setUniform4f(program, "u_color", COVERAGE_COLOR);
         this.bindings.setUniform1f(program, "u_strokeOpacity", COVERAGE_STROKE_OPACITY);
+        this.bindings.setUniform1f(program, "u_transitionOpacity", this.opacity);
         this.bindings.setUniform1f(
             program,
             "u_strokeWidthPixels",
