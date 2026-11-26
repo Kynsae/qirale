@@ -330,6 +330,11 @@ export class SatelliteLayer {
     }
 
     setPositionStreamEvent(event: SatellitePositionStreamEvent): void {
+        if (event.type === "activeMask") {
+            this.applyActiveSatelliteMask(event.activeSatelliteMask, event.revision);
+            return;
+        }
+
         if (event.type === "batchStarted") {
             if (
                 event.satelliteCount !== this.satelliteCount ||
@@ -421,14 +426,27 @@ export class SatelliteLayer {
         this.lastHoverCheckTime = 0;
         this.hoverCheckPending = true;
 
+        this.updateSatelliteAppearanceTargets();
+    }
+
+    private applyActiveSatelliteMask(mask: Uint8Array, revision: number): void {
+        if (mask.length !== this.satelliteCount || revision < this.satelliteStateRevision) return;
+        this.activeSatelliteMask = mask;
+        this.satelliteStateRevision = revision;
+        this.updateSatelliteAppearanceTargets();
+    }
+
+    private updateSatelliteAppearanceTargets(): void {
         let satelliteStateChanged = false;
         let opacityChanged = false;
         for (let index = 0; index < this.satelliteCount; index += 1) {
             const stateOffset = index * SATELLITE_STATE_STRIDE;
             const isSelected =
-                catalogIndex !== null && this.satelliteCatalogIndices[index] === catalogIndex;
+                this.selectedSatelliteCatalogIndex !== null &&
+                this.satelliteCatalogIndices[index] === this.selectedSatelliteCatalogIndex;
             const isActive = (this.activeSatelliteMask[index] ?? 0) > 0;
-            const isEmphasized = catalogIndex === null ? isActive : isSelected;
+            const isEmphasized =
+                this.selectedSatelliteCatalogIndex === null ? isActive : isSelected;
             const selectedFlag = isSelected ? 1 : 0;
             const targetOpacity = this.getOpacity(isSelected, isEmphasized);
             const targetPointSize = this.getPointSize(isSelected, isEmphasized);

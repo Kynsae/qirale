@@ -37,6 +37,8 @@ interface CachedNextPass {
 export interface SatelliteMetrics {
     latitude: number;
     longitude: number;
+    azimuthDegrees: number | null;
+    elevationDegrees: number | null;
     speedKmh: number;
     altitudeKm: number;
     brightnessPercent: number | null;
@@ -193,10 +195,10 @@ export class SatellitePassService {
     }
 
     /**
-     * Calculates a satellite's current speed and altitude from its propagated state.
+     * Calculates a satellite's current look angles, position, speed, altitude, and brightness.
      * @param satellite Satellite orbital elements to propagate.
      * @param atTime Unix timestamp in milliseconds to calculate at.
-     * @returns Speed in km/h and geodetic altitude in km, or null if propagation fails.
+     * @returns Current orbital metrics, or null if propagation fails.
      */
     public calculateCurrentMetrics(
         satellite: Satellite | null,
@@ -219,6 +221,17 @@ export class SatellitePassService {
         );
         const geodeticPosition = eciToGeodetic(propagated.position, gmst);
         const altitudeKm = geodeticPosition.height;
+        const observerCoordinates = this.locationService.location();
+        const lookAngles = observerCoordinates
+            ? ecfToLookAngles(
+                  {
+                      latitude: degreesToRadians(observerCoordinates[0]),
+                      longitude: degreesToRadians(observerCoordinates[1]),
+                      height: 0
+                  },
+                  eciToEcf(propagated.position, gmst)
+              )
+            : null;
         if (
             !Number.isFinite(speedKmPerSecond) ||
             !Number.isFinite(geodeticPosition.latitude) ||
@@ -231,6 +244,8 @@ export class SatellitePassService {
         return {
             latitude: radiansToDegrees(geodeticPosition.latitude),
             longitude: radiansToDegrees(geodeticPosition.longitude),
+            azimuthDegrees: lookAngles ? radiansToDegrees(lookAngles.azimuth) : null,
+            elevationDegrees: lookAngles ? radiansToDegrees(lookAngles.elevation) : null,
             speedKmh: speedKmPerSecond * 3600,
             altitudeKm,
             brightnessPercent: this.calculateBrightnessPercent(propagated.position, date, gmst)

@@ -68,6 +68,26 @@ export class SatelliteCatalogStore {
         }
         return timestamps;
     });
+    private readonly orderedCatalog = computed(() => {
+        const entries = this.indexedCatalog();
+        const sort = this._sort();
+        if (!sort) return entries;
+
+        const direction = sort.direction === "ASC" ? 1 : -1;
+        const launchTimestamps = sort.field === "launchDate" ? this.launchTimestamps() : null;
+        return [...entries].sort((left, right) => {
+            if (sort.field === "name") {
+                return NAME_COLLATOR.compare(left.satellite.name, right.satellite.name) * direction;
+            }
+            return compareLaunchDates(
+                left.satellite.launchDate,
+                right.satellite.launchDate,
+                launchTimestamps?.get(left.satellite) ?? Number.NaN,
+                launchTimestamps?.get(right.satellite) ?? Number.NaN,
+                direction
+            );
+        });
+    });
 
     readonly activeSatellites = computed(() => {
         const query = this._searchQuery().trim().toLowerCase();
@@ -75,11 +95,9 @@ export class SatelliteCatalogStore {
         const networks = new Set(filters.networks);
         const objectTypes = new Set(filters.objectTypes);
         const orbitalRegimes = new Set(filters.orbitalRegimes);
-        const sort = this._sort();
-        const launchTimestamps = sort?.field === "launchDate" ? this.launchTimestamps() : null;
 
-        const results: IndexedSatellite[] = [];
-        for (const entry of this.indexedCatalog()) {
+        const results: Satellite[] = [];
+        for (const entry of this.orderedCatalog()) {
             const { satellite, normalizedName, normalizedId } = entry;
             const matchesQuery =
                 !query || normalizedName.includes(query) || normalizedId.includes(query);
@@ -89,25 +107,11 @@ export class SatelliteCatalogStore {
                 orbitalRegimes.size === 0 || orbitalRegimes.has(satellite.orbitalRegime);
 
             if (matchesQuery && matchesNetwork && matchesObjectType && matchesOrbitalRegime) {
-                results.push(entry);
+                results.push(satellite);
             }
         }
 
-        if (!sort) return results.map(({ satellite }) => satellite);
-
-        const direction = sort.direction === "ASC" ? 1 : -1;
-        results.sort((left, right) => {
-            if (sort.field === "name")
-                return NAME_COLLATOR.compare(left.satellite.name, right.satellite.name) * direction;
-            return compareLaunchDates(
-                left.satellite.launchDate,
-                right.satellite.launchDate,
-                launchTimestamps?.get(left.satellite) ?? Number.NaN,
-                launchTimestamps?.get(right.satellite) ?? Number.NaN,
-                direction
-            );
-        });
-        return results.map(({ satellite }) => satellite);
+        return results;
     });
 
     constructor() {

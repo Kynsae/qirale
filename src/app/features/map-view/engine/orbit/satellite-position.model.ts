@@ -37,6 +37,11 @@ export interface SatellitePositionChunk extends SatellitePositionBatchStart {
 }
 
 export type SatellitePositionStreamEvent =
+    | {
+          type: "activeMask";
+          revision: number;
+          activeSatelliteMask: Uint8Array;
+      }
     | ({ type: "batchStarted" } & SatellitePositionBatchStart & {
               sampleTimings: Float32Array;
               satelliteCount: number;
@@ -87,6 +92,7 @@ export type SatellitePropagationRequest =
           catalogRevision: number;
           revision: number;
           activeSatelliteIndices: Uint32Array;
+          hasPositionSnapshot: boolean;
       };
 
 export type SatellitePropagationResponse =

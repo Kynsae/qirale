@@ -3,7 +3,7 @@
         {{ property().name }}
     </p>
 
-    <p class="entry__value">{{ property().value || "NULL" }}</p>
+    <p class="entry__value">{{ property().value ?? "NULL" }}</p>
 
     @if (property().unit) {
         <p class="entry__unit">{{ property().unit }}</p>

@@ -64,6 +64,11 @@ interface MarkerAppearanceState {
     grayLevel: number;
 }
 
+interface MarkerDrawGroup {
+    readonly markers: PlotMarker[];
+    readonly appearance: ReturnType<typeof getSatelliteParticleAppearance>;
+}
+
 interface GridStyles {
     readonly gridColor: string;
     readonly labelColor: string;
@@ -82,6 +87,7 @@ interface OrbitPathPoint extends ProjectedOrbitPoint {
 
 interface PlotMarker {
     readonly catalogIndex: number;
+    active: boolean;
     appearanceState: MarkerAppearanceState | null;
     lastVisibleFrame: number;
     satellite: Satellite;
@@ -133,6 +139,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private drawingContext: CanvasRenderingContext2D | null = null;
     private hitTargets: PlotMarker[] = [];
     private readonly markers: PlotMarker[] = [];
+    private readonly markerDrawGroups = new Map<number, MarkerDrawGroup>();
     /** Catalog-indexed cache keeps marker objects stable across rendered frames. */
     private readonly markerCache: (PlotMarker | undefined)[] = [];
     private readonly interpolatedPositionScratch = { x: 0, y: 0, z: 0 };
@@ -334,7 +341,11 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const markerAppearanceAnimating = this.drawMarkers(context, markers, selectedCatalogIndex);
 
         this.hitTargets = markers;
-        this.setVisibleSatelliteCount(markers.length);
+        let activeMarkerCount = 0;
+        for (const marker of markers) {
+            if (marker.active) activeMarkerCount += 1;
+        }
+        this.setVisibleSatelliteCount(activeMarkerCount);
         this.updateHoveredMarker();
         if (
             orbitRevealActive ||
@@ -451,12 +462,12 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             for (let positionIndex = 0; positionIndex < satelliteCount; positionIndex += 1) {
                 const catalogIndex = snapshot.catalogIndices[positionIndex];
                 const isSelected = catalogIndex === selectedCatalogIndex;
+                const isActive = snapshot.activeSatelliteMask[positionIndex] !== 0;
                 if (isSelected) selectedSatelliteRowFound = true;
                 const orbitPosition = isSelected ? selectedOrbitPosition : null;
                 if (
                     orbitPosition === null &&
-                    (snapshot.validPositionMask[positionIndex] === 0 ||
-                        (!isSelected && snapshot.activeSatelliteMask[positionIndex] === 0))
+                    snapshot.validPositionMask[positionIndex] === 0
                 ) {
                     continue;
                 }
@@ -492,6 +503,14 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 }
                 const topocentric = this.topocentricScratch;
                 let marker = this.markerCache[catalogIndex];
+                if (
+                    marker &&
+                    marker.active !== isActive &&
+                    selectedCatalogIndex === null &&
+                    marker.appearanceState
+                ) {
+                    this.markerAppearanceAnimating = true;
+                }
                 const wasVisible = marker?.lastVisibleFrame === this.drawFrame - 1;
                 if (
                     !observerProjector(globeX, globeY, globeZ, topocentric) ||
@@ -505,6 +524,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 if (!marker) {
                     marker = {
                         catalogIndex,
+                        active: isActive,
                         appearanceState: null,
                         lastVisibleFrame: this.drawFrame,
                         satellite,
@@ -517,6 +537,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                     };
                     this.markerCache[catalogIndex] = marker;
                 } else {
+                    marker.active = isActive;
                     marker.satellite = satellite;
                     marker.east = topocentric.east;
                     marker.north = topocentric.north;
@@ -550,6 +571,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                     if (!marker) {
                         marker = {
                             catalogIndex: selectedCatalogIndex,
+                            active: true,
                             appearanceState: null,
                             lastVisibleFrame: this.drawFrame,
                             satellite: selectedSatellite,
@@ -562,6 +584,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                         };
                         this.markerCache[selectedCatalogIndex] = marker;
                     } else {
+                        marker.active = true;
                         marker.satellite = selectedSatellite;
                         marker.east = topocentric.east;
                         marker.north = topocentric.north;
@@ -590,15 +613,14 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
 
         if (canBatch) {
             // Stable particle groups share one path fill instead of one fill per satellite.
-            const normalAppearance = getSatelliteParticleAppearance(
-                false,
-                selectedCatalogIndex === null
-            );
+            const activeAppearance = getSatelliteParticleAppearance(false, true);
+            const inactiveAppearance = getSatelliteParticleAppearance(false, false);
             for (const marker of markers) {
                 const selected = marker.catalogIndex === selectedCatalogIndex;
+                const emphasized = selectedCatalogIndex === null ? marker.active : selected;
                 const target = getSatelliteParticleAppearance(
                     selected,
-                    selectedCatalogIndex === null || selected
+                    emphasized
                 );
                 if (marker.appearanceState) {
                     marker.appearanceState.opacity = target.opacity;
@@ -617,8 +639,18 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                     markers,
                     null,
                     false,
-                    normalAppearance,
-                    hoveredCatalogIndex
+                    activeAppearance,
+                    hoveredCatalogIndex,
+                    true
+                );
+                this.drawMarkerBatch(
+                    context,
+                    markers,
+                    null,
+                    false,
+                    inactiveAppearance,
+                    hoveredCatalogIndex,
+                    false
                 );
             } else {
                 this.drawMarkerBatch(
@@ -626,7 +658,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                     markers,
                     selectedCatalogIndex,
                     false,
-                    normalAppearance,
+                    inactiveAppearance,
                     hoveredCatalogIndex
                 );
                 const selectedMarker = this.drawMarkerBatch(
@@ -654,12 +686,13 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const blend = 1 - Math.exp(-elapsed / SATELLITE_APPEARANCE_SMOOTHING_MS);
         let appearanceAnimating = false;
         let selectedMarker: PlotMarker | undefined;
+        for (const group of this.markerDrawGroups.values()) group.markers.length = 0;
 
         context.save();
         for (const marker of markers) {
             const selected = marker.catalogIndex === selectedCatalogIndex;
             if (selected) selectedMarker = marker;
-            const emphasized = selectedCatalogIndex === null || selected;
+            const emphasized = selectedCatalogIndex === null ? marker.active : selected;
             const targetAppearance = getSatelliteParticleAppearance(selected, emphasized);
             let appearanceState = marker.appearanceState;
             if (!appearanceState) {
@@ -682,14 +715,26 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             } else {
                 appearanceAnimating = true;
             }
-            const appearance = {
-                ...targetAppearance,
-                opacity: appearanceState.opacity,
-                grayLevel: appearanceState.grayLevel
-            };
-            this.drawMarker(context, marker, appearance);
-            if (marker.catalogIndex === hoveredCatalogIndex && emphasized) {
-                this.drawHoverRing(context, marker, appearance.pointSizeCssPixels);
+            const opacityBin = Math.round(appearanceState.opacity * 255);
+            const grayBin = Math.round(appearanceState.grayLevel * 255);
+            const groupKey = (selected ? 1 << 16 : 0) | (opacityBin << 8) | grayBin;
+            let group = this.markerDrawGroups.get(groupKey);
+            if (!group) {
+                group = {
+                    markers: [],
+                    appearance: {
+                        ...targetAppearance,
+                        opacity: opacityBin / 255,
+                        grayLevel: grayBin / 255
+                    }
+                };
+                this.markerDrawGroups.set(groupKey, group);
+            }
+            group.markers.push(marker);
+        }
+        for (const group of this.markerDrawGroups.values()) {
+            if (group.markers.length > 0) {
+                this.drawMarkerGroup(context, group.markers, group.appearance, hoveredCatalogIndex);
             }
         }
         if (selectedMarker) this.drawSelectedSatelliteLabel(context, selectedMarker);
@@ -705,7 +750,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         selectedCatalogIndex: number | null,
         selectedGroup: boolean,
         appearance: ReturnType<typeof getSatelliteParticleAppearance>,
-        hoveredCatalogIndex: number | null
+        hoveredCatalogIndex: number | null,
+        activeGroup: boolean | null = null
     ): PlotMarker | undefined {
         const radius = appearance.pointSizeCssPixels / 2;
         const gray = Math.round(appearance.grayLevel * 255);
@@ -721,6 +767,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             ) {
                 continue;
             }
+            if (activeGroup !== null && marker.active !== activeGroup) continue;
             context.moveTo(marker.x + radius, marker.y);
             context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
             markerCount += 1;
@@ -734,10 +781,35 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.fillStyle = `rgb(${gray} ${gray} ${gray})`;
         context.globalAlpha = appearance.opacity;
         context.fill();
-        if (hoveredMarker) {
+        if (hoveredMarker?.active) {
             this.drawHoverRing(context, hoveredMarker, appearance.pointSizeCssPixels);
         }
         return selectedGroup ? selectedMarker : hoveredMarker;
+    }
+
+    private drawMarkerGroup(
+        context: CanvasRenderingContext2D,
+        markers: readonly PlotMarker[],
+        appearance: ReturnType<typeof getSatelliteParticleAppearance>,
+        hoveredCatalogIndex: number | null
+    ): void {
+        const radius = appearance.pointSizeCssPixels / 2;
+        const gray = Math.round(appearance.grayLevel * 255);
+        let hoveredMarker: PlotMarker | undefined;
+
+        context.beginPath();
+        for (const marker of markers) {
+            context.moveTo(marker.x + radius, marker.y);
+            context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
+            if (marker.catalogIndex === hoveredCatalogIndex) hoveredMarker = marker;
+        }
+
+        context.fillStyle = `rgb(${gray} ${gray} ${gray})`;
+        context.globalAlpha = appearance.opacity;
+        context.fill();
+        if (hoveredMarker?.active) {
+            this.drawHoverRing(context, hoveredMarker, appearance.pointSizeCssPixels);
+        }
     }
 
     private drawSelectedSatelliteLabel(
@@ -752,20 +824,6 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         sprite.update(marker.satellite.name, this.pixelRatio);
         context.globalAlpha = 1;
         sprite.draw(context, marker.x, marker.y + SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS);
-    }
-
-    private drawMarker(
-        context: CanvasRenderingContext2D,
-        marker: PlotMarker,
-        appearance: ReturnType<typeof getSatelliteParticleAppearance>
-    ): void {
-        const radius = appearance.pointSizeCssPixels / 2;
-        const gray = Math.round(appearance.grayLevel * 255);
-        context.beginPath();
-        context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
-        context.fillStyle = `rgb(${gray} ${gray} ${gray})`;
-        context.globalAlpha = appearance.opacity;
-        context.fill();
     }
 
     private drawHoverRing(
@@ -998,6 +1056,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             ) {
                 continue;
             }
+            if (!marker.active && marker.catalogIndex !== selectedCatalogIndex) continue;
             const deltaX = marker.x - x;
             const deltaY = marker.y - y;
             const distanceSquared = deltaX * deltaX + deltaY * deltaY;

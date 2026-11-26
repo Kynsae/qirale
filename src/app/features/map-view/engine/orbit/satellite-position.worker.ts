@@ -36,7 +36,6 @@ const POSITION_SAMPLE_LOOKAHEAD_UPDATES = 5;
 const INITIAL_POSITION_COMPUTE_ESTIMATE_MS = 1000;
 const POSITION_SAMPLE_LATENCY_MARGIN = 1.5;
 const CLOCK_DISCONTINUITY_THRESHOLD_MS = 60_000;
-const ACTIVE_SATELLITES_DEBOUNCE_MS = 80;
 // Yield often enough that clock changes are not blocked by larger SGP4 sample counts.
 const POSITION_PROPAGATION_TARGET_CHUNK_DURATION_MS = 8;
 // Use a fixed satellite-date work budget until measured chunk timings are available.
@@ -216,8 +215,10 @@ workerScope.onmessage = ({ data }): void => {
 
     activeSatelliteIndices = new Set(data.activeSatelliteIndices);
     activeSatellitesRevision = data.revision;
-    if (catalogReady) {
-        schedulePositionUpdate(ACTIVE_SATELLITES_DEBOUNCE_MS, true);
+    if (positionUpdateRunning) positionUpdateGeneration += 1;
+    // A mask change needs no SGP4 pass when the main thread already has positions.
+    if (catalogReady && !data.hasPositionSnapshot) {
+        schedulePositionUpdate(0, true);
     }
 };
 

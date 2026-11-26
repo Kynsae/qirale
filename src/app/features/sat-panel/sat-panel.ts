@@ -128,6 +128,18 @@ export class SatPanel {
                         unit: "UTC"
                     },
                     {
+                        name: "azimuth",
+                        description: "Direction to the satellite along the horizon.",
+                        value: currentMetrics?.azimuthDegrees?.toFixed(1) ?? "—",
+                        unit: "DEG"
+                    },
+                    {
+                        name: "elevation",
+                        description: "Angle of the satellite above the horizon.",
+                        value: currentMetrics?.elevationDegrees?.toFixed(1) ?? "—",
+                        unit: "DEG"
+                    },
+                    {
                         name: "brightness",
                         description:
                             "Relative estimate; 100% represents full phase at 500 km range.",
@@ -152,18 +164,6 @@ export class SatPanel {
                         value: currentMetrics?.longitude.toFixed(5) ?? "—",
                         unit: "DEG"
                     },
-                    // {
-                    //     name: "azimuth",
-                    //     description: "Direction to the satellite along the horizon.",
-                    //     value: "43.5",
-                    //     unit: "DEG"
-                    // },
-                    // {
-                    //     name: "elevation",
-                    //     description: "Angle of the satellite above the horizon.",
-                    //     value: "32.9",
-                    //     unit: "DEG"
-                    // },
                     {
                         name: "speed",
                         description: "Satellite's orbital speed.",

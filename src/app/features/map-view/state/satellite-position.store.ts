@@ -136,6 +136,26 @@ export class SatellitePositionStore implements OnDestroy {
             this.clearSelectedSatellite();
         }
         this.activeSatellitesRevision += 1;
+        this.activePositionBatchId = -1;
+        const snapshot = this.positions();
+        // Filtering only changes visibility; reuse current orbital positions instead of
+        // waiting for the worker to propagate the entire catalog again.
+        if (
+            snapshot &&
+            snapshot.catalogIndices.length === snapshot.activeSatelliteMask.length
+        ) {
+            for (let row = 0; row < snapshot.catalogIndices.length; row += 1) {
+                const satellite = this.catalog?.[snapshot.catalogIndices[row]];
+                snapshot.activeSatelliteMask[row] =
+                    satellite && this.activeSatelliteIds.has(satellite.id) ? 1 : 0;
+            }
+            snapshot.revision = this.activeSatellitesRevision;
+            this.positionStreamState.next({
+                type: "activeMask",
+                revision: this.activeSatellitesRevision,
+                activeSatelliteMask: snapshot.activeSatelliteMask
+            });
+        }
         this.sendActiveSatellites();
     }
 
@@ -336,14 +356,15 @@ export class SatellitePositionStore implements OnDestroy {
             const index = this.indexById.get(satellite.id);
             if (index !== undefined) indices.push(index);
         }
-        indices.sort((left, right) => left - right);
 
+        // The worker stores these indexes in a Set, so catalog order is not needed here.
         const activeSatelliteIndices = new Uint32Array(indices);
         const request: SatellitePropagationRequest = {
             type: "setActiveSatellites",
             catalogRevision: this.catalogRevision,
             revision: this.activeSatellitesRevision,
-            activeSatelliteIndices
+            activeSatelliteIndices,
+            hasPositionSnapshot: (this.positions()?.positions.length ?? 0) > 0
         };
         this.worker.postMessage(request, [activeSatelliteIndices.buffer]);
     }
