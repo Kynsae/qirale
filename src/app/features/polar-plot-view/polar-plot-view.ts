@@ -12,6 +12,8 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
     SATELLITE_ORBIT_POSITION_STRIDE,
+    SATELLITE_POSITION_SAMPLE_COUNT,
+    SATELLITE_POSITION_SAMPLE_STRIDE,
     SATELLITE_POSITION_STRIDE,
     type SatelliteOrbit,
     type SatellitePositionSnapshot
@@ -55,6 +57,7 @@ const SELECTED_ORBIT_OPACITY = 0.82;
 const SELECTED_ORBIT_FUTURE_OPACITY = 0.24;
 const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
 const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
+const HORIZON_HYSTERESIS_TANGENT = Math.tan((0.1 * Math.PI) / 180);
 
 interface MarkerAppearanceState {
     opacity: number;
@@ -80,6 +83,7 @@ interface OrbitPathPoint extends ProjectedOrbitPoint {
 interface PlotMarker {
     readonly catalogIndex: number;
     appearanceState: MarkerAppearanceState | null;
+    lastVisibleFrame: number;
     satellite: Satellite;
     east: number;
     north: number;
@@ -135,6 +139,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private readonly topocentricScratch = createTopocentricCoordinates();
     private resizeObserver?: ResizeObserver;
     private animationFrame = 0;
+    private drawFrame = 0;
     private initialized = false;
     private width = 0;
     private height = 0;
@@ -145,7 +150,6 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private orbitRevealCatalogIndex: number | null = null;
     private orbitRevealStartedAt = 0;
     private selectedSatelliteLabelSprite: SatelliteNameLabelSprite | null = null;
-    private appearanceInitializationPending = false;
     private markerAppearanceAnimating = false;
     private lastAppearanceSelectedCatalogIndex: number | null = null;
     private lastMarkerAppearanceFrameTime = 0;
@@ -280,6 +284,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const context = this.drawingContext;
         if (!context) return;
 
+        this.drawFrame += 1;
         const canvas = this.canvas().nativeElement;
         context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
         context.clearRect(0, 0, this.width, this.height);
@@ -441,7 +446,6 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 : null;
         const markers = this.markers;
         markers.length = 0;
-        this.appearanceInitializationPending = false;
         let selectedSatelliteRowFound = false;
         if (hasValidSnapshot) {
             for (let positionIndex = 0; positionIndex < satelliteCount; positionIndex += 1) {
@@ -476,7 +480,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                         snapshot.sampleTime + snapshot.sampleTimings[timingOffset],
                         sampleDuration
                     );
-                    const position = interpolateSatelliteGlobePosition(
+                    const position = interpolatePolarGlobePosition(
                         snapshot.positions,
                         positionIndex * SATELLITE_POSITION_STRIDE,
                         progress,
@@ -487,14 +491,22 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                     globeZ = position.z;
                 }
                 const topocentric = this.topocentricScratch;
-                if (!observerProjector(globeX, globeY, globeZ, topocentric) || topocentric.up < 0) {
+                let marker = this.markerCache[catalogIndex];
+                const wasVisible = marker?.lastVisibleFrame === this.drawFrame - 1;
+                if (
+                    !observerProjector(globeX, globeY, globeZ, topocentric) ||
+                    topocentric.up <
+                        -(wasVisible
+                            ? topocentric.horizontalRange * HORIZON_HYSTERESIS_TANGENT
+                            : 0)
+                ) {
                     continue;
                 }
-                let marker = this.markerCache[catalogIndex];
                 if (!marker) {
                     marker = {
                         catalogIndex,
                         appearanceState: null,
+                        lastVisibleFrame: this.drawFrame,
                         satellite,
                         east: topocentric.east,
                         north: topocentric.north,
@@ -511,10 +523,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                     marker.up = topocentric.up;
                     marker.horizontalRange = topocentric.horizontalRange;
                 }
+                marker.lastVisibleFrame = this.drawFrame;
                 topocentricToPlotPoint(topocentric, centerX, centerY, horizonRadius, marker);
-                if (selectedCatalogIndex !== null && !marker.appearanceState) {
-                    this.appearanceInitializationPending = true;
-                }
                 markers.push(marker);
             }
         }
@@ -523,6 +533,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             const selectedSatellite = satellites[selectedCatalogIndex];
             if (selectedSatellite) {
                 const topocentric = this.topocentricScratch;
+                let marker = this.markerCache[selectedCatalogIndex];
+                const wasVisible = marker?.lastVisibleFrame === this.drawFrame - 1;
                 if (
                     observerProjector(
                         selectedOrbitPosition.globeX,
@@ -530,13 +542,16 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                         selectedOrbitPosition.globeZ,
                         topocentric
                     ) &&
-                    topocentric.up >= 0
+                    topocentric.up >=
+                        -(wasVisible
+                            ? topocentric.horizontalRange * HORIZON_HYSTERESIS_TANGENT
+                            : 0)
                 ) {
-                    let marker = this.markerCache[selectedCatalogIndex];
                     if (!marker) {
                         marker = {
                             catalogIndex: selectedCatalogIndex,
                             appearanceState: null,
+                            lastVisibleFrame: this.drawFrame,
                             satellite: selectedSatellite,
                             east: topocentric.east,
                             north: topocentric.north,
@@ -553,8 +568,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                         marker.up = topocentric.up;
                         marker.horizontalRange = topocentric.horizontalRange;
                     }
+                    marker.lastVisibleFrame = this.drawFrame;
                     topocentricToPlotPoint(topocentric, centerX, centerY, horizonRadius, marker);
-                    if (!marker.appearanceState) this.appearanceInitializationPending = true;
                     markers.push(marker);
                 }
             }
@@ -569,12 +584,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     ): boolean {
         const hoveredCatalogIndex = this.hoveredMarker()?.catalogIndex ?? null;
         const now = performance.now();
-        const needsAppearanceInitialization =
-            selectedCatalogIndex !== null && this.appearanceInitializationPending;
         const canBatch =
             selectedCatalogIndex === this.lastAppearanceSelectedCatalogIndex &&
-            !this.markerAppearanceAnimating &&
-            !needsAppearanceInitialization;
+            !this.markerAppearanceAnimating;
 
         if (canBatch) {
             // Stable particle groups share one path fill instead of one fill per satellite.
@@ -582,6 +594,22 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 false,
                 selectedCatalogIndex === null
             );
+            for (const marker of markers) {
+                const selected = marker.catalogIndex === selectedCatalogIndex;
+                const target = getSatelliteParticleAppearance(
+                    selected,
+                    selectedCatalogIndex === null || selected
+                );
+                if (marker.appearanceState) {
+                    marker.appearanceState.opacity = target.opacity;
+                    marker.appearanceState.grayLevel = target.grayLevel;
+                } else {
+                    marker.appearanceState = {
+                        opacity: target.opacity,
+                        grayLevel: target.grayLevel
+                    };
+                }
+            }
             context.save();
             if (selectedCatalogIndex === null) {
                 this.drawMarkerBatch(
@@ -625,7 +653,6 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.lastMarkerAppearanceFrameTime = now;
         const blend = 1 - Math.exp(-elapsed / SATELLITE_APPEARANCE_SMOOTHING_MS);
         let appearanceAnimating = false;
-        const initialAppearance = getSatelliteParticleAppearance(false, true);
         let selectedMarker: PlotMarker | undefined;
 
         context.save();
@@ -637,14 +664,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             let appearanceState = marker.appearanceState;
             if (!appearanceState) {
                 appearanceState = {
-                    opacity:
-                        selectedCatalogIndex === null
-                            ? targetAppearance.opacity
-                            : initialAppearance.opacity,
-                    grayLevel:
-                        selectedCatalogIndex === null
-                            ? targetAppearance.grayLevel
-                            : initialAppearance.grayLevel
+                    opacity: targetAppearance.opacity,
+                    grayLevel: targetAppearance.grayLevel
                 };
                 marker.appearanceState = appearanceState;
             }
@@ -690,6 +711,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const gray = Math.round(appearance.grayLevel * 255);
         let markerCount = 0;
         let hoveredMarker: PlotMarker | undefined;
+        let selectedMarker: PlotMarker | undefined;
 
         context.beginPath();
         for (const marker of markers) {
@@ -703,6 +725,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
             markerCount += 1;
             if (marker.catalogIndex === hoveredCatalogIndex) hoveredMarker = marker;
+            if (selectedGroup && marker.catalogIndex === selectedCatalogIndex) {
+                selectedMarker = marker;
+            }
         }
 
         if (markerCount === 0) return undefined;
@@ -712,7 +737,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         if (hoveredMarker) {
             this.drawHoverRing(context, hoveredMarker, appearance.pointSizeCssPixels);
         }
-        return hoveredMarker;
+        return selectedGroup ? selectedMarker : hoveredMarker;
     }
 
     private drawSelectedSatelliteLabel(
@@ -872,6 +897,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.save();
         context.strokeStyle = SELECTED_ORBIT_COLOR;
         context.lineWidth = SELECTED_ORBIT_LINE_WIDTH;
+        context.lineCap = "square";
+        context.lineJoin = "bevel";
         context.beginPath();
         context.arc(
             centerX,
@@ -1052,4 +1079,37 @@ function compassLabel(azimuth: number): string {
         default:
             return `${azimuth}°`;
     }
+}
+
+/**
+ * Projects the packed ECF samples directly. Their short interval makes linear Cartesian
+ * interpolation sub-pixel accurate here and avoids the per-marker slerp math used by the map.
+ */
+function interpolatePolarGlobePosition(
+    positions: Float32Array,
+    offset: number,
+    progress: number,
+    result: { x: number; y: number; z: number }
+): { x: number; y: number; z: number } {
+    if (progress > 1) {
+        return interpolateSatelliteGlobePosition(positions, offset, progress, result);
+    }
+
+    const lastSample = SATELLITE_POSITION_SAMPLE_COUNT - 1;
+    const sampleProgress = progress * lastSample;
+    const segment = Math.min(Math.floor(sampleProgress), lastSample - 1);
+    const segmentProgress = sampleProgress - segment;
+    const startOffset = offset + segment * SATELLITE_POSITION_SAMPLE_STRIDE;
+    const endOffset = startOffset + SATELLITE_POSITION_SAMPLE_STRIDE;
+    const startX = positions[startOffset];
+    const startY = positions[startOffset + 1];
+    const startZ = positions[startOffset + 2];
+    const endX = positions[endOffset];
+    const endY = positions[endOffset + 1];
+    const endZ = positions[endOffset + 2];
+
+    result.x = startX + (endX - startX) * segmentProgress;
+    result.y = startY + (endY - startY) * segmentProgress;
+    result.z = startZ + (endZ - startZ) * segmentProgress;
+    return result;
 }
