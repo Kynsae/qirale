@@ -173,7 +173,7 @@ export class MapRenderer implements MapRendererPort {
             () => this.invalidateMarkers(),
             onSatelliteClick
         );
-        this.satelliteLayer.setSimulationTime(this.simulationTime);
+        this.satelliteLayer.setSimulationTime(this.simulationTime, this.camera.mode);
         this.satelliteCoverageLayer = new SatelliteCoverageLayer(
             this.gl,
             this.bindings,
@@ -351,17 +351,17 @@ export class MapRenderer implements MapRendererPort {
 
     setSelectedOrbit(orbit: SatelliteOrbit | null): void {
         if (this.isDestroyed || this.isFailed) return;
-        this.satelliteLayer.setSelectedOrbit(orbit);
+        this.satelliteLayer.setSelectedOrbit(orbit, this.camera.mode);
     }
 
     setSimulationTime(timestamp: number): void {
         if (this.isDestroyed || this.isFailed || !Number.isFinite(timestamp)) return;
         if (this.simulationTime === timestamp) {
-            this.satelliteLayer.setSimulationTime(timestamp);
+            this.satelliteLayer.setSimulationTime(timestamp, this.camera.mode);
             return;
         }
         this.simulationTime = timestamp;
-        this.satelliteLayer.setSimulationTime(timestamp);
+        this.satelliteLayer.setSimulationTime(timestamp, this.camera.mode);
         if (this.dayNightEnabled) {
             this.sunDirection = calculateSunDirection(new Date(timestamp));
             this.invalidate();
@@ -706,7 +706,7 @@ export class MapRenderer implements MapRendererPort {
         const timestamp = this.getCurrentSimulationTime();
         if (!Number.isFinite(timestamp) || timestamp === this.simulationTime) return;
         this.simulationTime = timestamp;
-        this.satelliteLayer.setSimulationTime(timestamp);
+        this.satelliteLayer.setSimulationTime(timestamp, this.camera.mode);
         if (this.dayNightEnabled) {
             this.sunDirection = calculateSunDirection(new Date(timestamp));
             this.baseSceneDirty = true;
