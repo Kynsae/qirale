@@ -302,9 +302,15 @@ export function interpolateSatelliteOrbitPosition(
         globeX: -eciX * sinGmst + eciY * cosGmst,
         globeY: eciZ,
         globeZ: eciX * cosGmst + eciY * sinGmst,
-        longitude,
+        // Orbit samples stay unwrapped for drawing a continuous line; point overlays need a
+        // canonical longitude so the map's world-copy offsets can place them at every zoom.
+        longitude: wrapLongitudeRadians(longitude),
         mercatorY
     };
+}
+
+function wrapLongitudeRadians(longitude: number): number {
+    return ((((longitude + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
 }
 
 function interpolateComponent(
