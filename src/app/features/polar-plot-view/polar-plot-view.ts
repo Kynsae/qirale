@@ -1,0 +1,1055 @@
+import {
+    AfterViewInit,
+    Component,
+    ElementRef,
+    OnDestroy,
+    effect,
+    inject,
+    input,
+    signal,
+    viewChild
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+    SATELLITE_ORBIT_POSITION_STRIDE,
+    SATELLITE_POSITION_STRIDE,
+    type SatelliteOrbit,
+    type SatellitePositionSnapshot
+} from "../map-view/engine/orbit/satellite-position.model";
+import {
+    getSatellitePositionProgress,
+    interpolateSatelliteGlobePosition,
+    interpolateSatelliteOrbitPosition
+} from "../map-view/engine/orbit/satellite-position-interpolation";
+import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
+import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
+import { UserLocationService } from "../../shared/services/user-location.service";
+import { SimulationClockService } from "../../shared/services/simulation-clock.service";
+import type { Satellite } from "../satellite-catalog/domain/satellite.model";
+import { getViewportCenterOffset } from "../../shared/utils/viewport-center-offset";
+import {
+    SatelliteNameLabelSprite,
+    SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS
+} from "../../shared/rendering/satellite-name-label-sprite";
+import {
+    createTopocentricProjector,
+    createTopocentricCoordinates,
+    eciToEarthFixedGlobe,
+    topocentricToPolar,
+    topocentricToPlotPoint,
+    type TopocentricProjector
+} from "./engine/polar-projection";
+import { PolarPlotCamera } from "./polar-plot-camera";
+import {
+    SATELLITE_APPEARANCE,
+    getSatelliteParticleAppearance
+} from "../map-view/engine/satellite-appearance";
+
+const MAX_DEVICE_PIXEL_RATIO = 1.5;
+const HIT_RADIUS = 12;
+const ELEVATION_RING_ELEVATIONS = [30, 60] as const;
+const AZIMUTH_SPOKE_STEP = 45;
+const SELECTED_ORBIT_LINE_WIDTH = 3.5;
+const SELECTED_ORBIT_COLOR = "rgb(64 184 255)";
+const SELECTED_ORBIT_OPACITY = 0.82;
+const SELECTED_ORBIT_FUTURE_OPACITY = 0.24;
+const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
+const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
+
+interface MarkerAppearanceState {
+    opacity: number;
+    grayLevel: number;
+}
+
+interface GridStyles {
+    readonly gridColor: string;
+    readonly labelColor: string;
+    readonly strongLabelColor: string;
+}
+
+interface ProjectedOrbitPoint {
+    readonly x: number;
+    readonly y: number;
+    readonly timestamp: number;
+}
+
+interface OrbitPathPoint extends ProjectedOrbitPoint {
+    readonly revealIndex: number;
+}
+
+interface PlotMarker {
+    readonly catalogIndex: number;
+    appearanceState: MarkerAppearanceState | null;
+    satellite: Satellite;
+    east: number;
+    north: number;
+    up: number;
+    horizontalRange: number;
+    x: number;
+    y: number;
+}
+
+interface HoveredMarker extends PlotMarker {
+    readonly azimuthDegrees: number;
+    readonly elevationDegrees: number;
+    readonly tooltipX: number;
+    readonly tooltipY: number;
+}
+
+interface OrbitCache {
+    readonly orbit: SatelliteOrbit;
+    readonly positions: readonly ({ x: number; y: number; z: number } | null)[];
+}
+
+@Component({
+    selector: "app-polar-plot-view",
+    host: {
+        "[style.visibility]": "viewActive() ? 'visible' : 'hidden'",
+        "[attr.aria-hidden]": "viewActive() ? null : 'true'"
+    },
+    styleUrl: "./polar-plot-view.scss",
+    templateUrl: "./polar-plot-view.html"
+})
+export class PolarPlotView implements AfterViewInit, OnDestroy {
+    readonly viewActive = input(true);
+
+    private readonly host = inject(ElementRef<HTMLElement>);
+    private readonly satellitePositions = inject(SatellitePositionStore);
+    private readonly satelliteCatalog = inject(SatelliteCatalogStore);
+    private readonly locationService = inject(UserLocationService);
+    private readonly simulationClock = inject(SimulationClockService);
+    private readonly polarCamera = inject(PolarPlotCamera);
+
+    protected readonly location = this.locationService.location;
+    protected readonly hoveredMarker = signal<HoveredMarker | null>(null);
+    protected readonly visibleSatelliteCount = signal(0);
+    protected readonly positionsReady = signal(false);
+
+    private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>("plotCanvas");
+    private drawingContext: CanvasRenderingContext2D | null = null;
+    private hitTargets: PlotMarker[] = [];
+    private readonly markers: PlotMarker[] = [];
+    /** Catalog-indexed cache keeps marker objects stable across rendered frames. */
+    private readonly markerCache: (PlotMarker | undefined)[] = [];
+    private readonly interpolatedPositionScratch = { x: 0, y: 0, z: 0 };
+    private readonly topocentricScratch = createTopocentricCoordinates();
+    private resizeObserver?: ResizeObserver;
+    private animationFrame = 0;
+    private initialized = false;
+    private width = 0;
+    private height = 0;
+    private pixelRatio = 1;
+    private centerOffsetX = 0;
+    private centerOffsetY = 0;
+    private orbitCache: OrbitCache | null = null;
+    private orbitRevealCatalogIndex: number | null = null;
+    private orbitRevealStartedAt = 0;
+    private selectedSatelliteLabelSprite: SatelliteNameLabelSprite | null = null;
+    private appearanceInitializationPending = false;
+    private markerAppearanceAnimating = false;
+    private lastAppearanceSelectedCatalogIndex: number | null = null;
+    private lastMarkerAppearanceFrameTime = 0;
+    private pointerClientX: number | null = null;
+    private pointerClientY: number | null = null;
+    private gridStyles: GridStyles | null = null;
+
+    constructor() {
+        this.satellitePositions.positionStream
+            .pipe(takeUntilDestroyed())
+            .subscribe(() => this.requestDraw());
+
+        effect(() => {
+            if (!this.viewActive()) {
+                if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
+                this.animationFrame = 0;
+                return;
+            }
+            this.satellitePositions.positions();
+            this.satellitePositions.selectedSatelliteCatalogIndex();
+            this.satellitePositions.followedSatelliteCatalogIndex();
+            this.satellitePositions.selectedOrbit();
+            this.satelliteCatalog.satellites();
+            this.location();
+            this.simulationClock.currentTime();
+            this.simulationClock.isPlaying();
+            this.polarCamera.zoom();
+            this.requestDraw();
+        });
+    }
+
+    ngAfterViewInit(): void {
+        this.initialized = true;
+        const canvas = this.canvas().nativeElement;
+        this.drawingContext = canvas.getContext("2d");
+        if (typeof ResizeObserver !== "undefined") {
+            this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
+            this.resizeObserver.observe(canvas);
+            const viewport = this.host.nativeElement.parentElement;
+            if (viewport) this.resizeObserver.observe(viewport);
+        } else {
+            window.addEventListener("resize", this.resizeCanvas);
+        }
+        this.resizeCanvas();
+        this.requestDraw();
+    }
+
+    ngOnDestroy(): void {
+        this.resizeObserver?.disconnect();
+        if (!this.resizeObserver) window.removeEventListener("resize", this.resizeCanvas);
+        if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
+    }
+
+    protected async requestLocation(): Promise<void> {
+        await this.locationService.getPosition();
+    }
+
+    protected onPointerMove(event: PointerEvent): void {
+        this.pointerClientX = event.clientX;
+        this.pointerClientY = event.clientY;
+        this.updateHoveredMarker(true);
+        this.requestDraw();
+    }
+
+    protected onPointerLeave(): void {
+        this.pointerClientX = null;
+        this.pointerClientY = null;
+        this.hoveredMarker.set(null);
+        this.canvas().nativeElement.style.cursor = "default";
+        this.requestDraw();
+    }
+
+    protected onClick(event: MouseEvent): void {
+        const marker = this.findMarkerAt(event);
+        if (marker) {
+            const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+            if (selectedCatalogIndex !== null && marker.catalogIndex !== selectedCatalogIndex) {
+                this.satellitePositions.clearSelectedSatellite();
+                return;
+            }
+            this.satellitePositions.selectSatellite(marker.catalogIndex);
+        } else {
+            this.satellitePositions.clearSelectedSatellite();
+        }
+    }
+
+    protected onWheel(event: WheelEvent): void {
+        if (event.deltaY === 0) return;
+        event.preventDefault();
+        this.polarCamera.zoomBy(Math.exp(-event.deltaY * 0.001));
+    }
+
+    protected formatAngle(value: number): string {
+        return `${value.toFixed(1)}°`;
+    }
+
+    private readonly resizeCanvas = (): void => {
+        if (!this.initialized) return;
+
+        const canvas = this.canvas().nativeElement;
+        const bounds = canvas.getBoundingClientRect();
+        this.width = Math.max(1, bounds.width);
+        this.height = Math.max(1, bounds.height);
+        this.pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
+        const pixelWidth = Math.max(1, Math.round(this.width * this.pixelRatio));
+        const pixelHeight = Math.max(1, Math.round(this.height * this.pixelRatio));
+        const viewportBounds = this.host.nativeElement.parentElement?.getBoundingClientRect();
+        const centerOffset = getViewportCenterOffset(
+            bounds,
+            viewportBounds,
+            pixelWidth,
+            pixelHeight
+        );
+        const horizontalScale = pixelWidth / Math.max(bounds.width, 1);
+        const verticalScale = pixelHeight / Math.max(bounds.height, 1);
+        this.centerOffsetX = centerOffset.x / horizontalScale;
+        this.centerOffsetY = centerOffset.y / verticalScale;
+        if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+        if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+        this.requestDraw();
+    };
+
+    private requestDraw(): void {
+        if (!this.initialized || !this.viewActive() || this.animationFrame !== 0) return;
+        this.animationFrame = requestAnimationFrame(() => {
+            this.animationFrame = 0;
+            this.draw();
+        });
+    }
+
+    private draw(): void {
+        const context = this.drawingContext;
+        if (!context) return;
+
+        const canvas = this.canvas().nativeElement;
+        context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
+        context.clearRect(0, 0, this.width, this.height);
+        const centerX = this.width / 2 + this.centerOffsetX;
+        const centerY = this.height / 2 - this.centerOffsetY;
+        const horizonRadius = Math.max(
+            1,
+            Math.min(this.width, this.height) * 0.42 * this.polarCamera.zoom()
+        );
+        this.drawGrid(context, centerX, centerY, horizonRadius);
+
+        const observer = this.location();
+        if (!observer) {
+            this.hitTargets.length = 0;
+            this.setVisibleSatelliteCount(0);
+            this.updateHoveredMarker();
+            return;
+        }
+
+        const snapshot = this.satellitePositions.positions();
+        const satellites = this.satelliteCatalog.satellites();
+        const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+        this.positionsReady.set(snapshot !== null);
+        const observerProjector = createTopocentricProjector(observer);
+        let markers: PlotMarker[];
+        if (snapshot) {
+            markers = this.buildMarkers(
+                snapshot,
+                satellites,
+                selectedCatalogIndex,
+                observerProjector,
+                centerX,
+                centerY,
+                horizonRadius
+            );
+        } else {
+            this.markers.length = 0;
+            markers = this.markers;
+        }
+        const orbitRevealActive = this.drawSelectedOrbit(
+            context,
+            observerProjector,
+            centerX,
+            centerY,
+            horizonRadius
+        );
+        const markerAppearanceAnimating = this.drawMarkers(context, markers, selectedCatalogIndex);
+
+        this.hitTargets = markers;
+        this.setVisibleSatelliteCount(markers.length);
+        this.updateHoveredMarker();
+        if (
+            orbitRevealActive ||
+            markerAppearanceAnimating ||
+            (this.simulationClock.isPlaying() &&
+                (markers.length > 0 || this.satellitePositions.selectedOrbit() !== null))
+        ) {
+            this.requestDraw();
+        }
+    }
+
+    private drawGrid(
+        context: CanvasRenderingContext2D,
+        centerX: number,
+        centerY: number,
+        horizonRadius: number
+    ): void {
+        const { gridColor, labelColor, strongLabelColor } = this.getGridStyles();
+
+        context.save();
+        context.strokeStyle = gridColor;
+        context.fillStyle = labelColor;
+        context.lineWidth = 1;
+        context.font = "11px JetBrains-Regular, Arial, sans-serif";
+        context.textBaseline = "middle";
+
+        for (const elevation of ELEVATION_RING_ELEVATIONS) {
+            const radius = horizonRadius * (1 - elevation / 90);
+            context.beginPath();
+            context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            context.stroke();
+            context.textAlign = "left";
+            context.fillText(`${elevation}°`, centerX + radius + 5, centerY);
+        }
+
+        context.beginPath();
+        context.arc(centerX, centerY, horizonRadius, 0, Math.PI * 2);
+        context.strokeStyle = strongLabelColor;
+        context.lineWidth = 1.5;
+        context.stroke();
+        context.fillStyle = labelColor;
+        context.textAlign = "right";
+        context.fillText("0°", centerX + horizonRadius - 5, centerY);
+
+        for (let azimuth = 0; azimuth < 360; azimuth += AZIMUTH_SPOKE_STEP) {
+            const angle = (azimuth * Math.PI) / 180;
+            const isCardinal = azimuth % 90 === 0;
+            const endX = centerX + Math.sin(angle) * horizonRadius;
+            const endY = centerY - Math.cos(angle) * horizonRadius;
+            context.beginPath();
+            context.moveTo(centerX, centerY);
+            context.lineTo(endX, endY);
+            context.strokeStyle = gridColor;
+            context.lineWidth = isCardinal ? 1 : 0.75;
+            context.stroke();
+
+            const labelRadius = horizonRadius + 15;
+            const labelX = centerX + Math.sin(angle) * labelRadius;
+            const labelY = centerY - Math.cos(angle) * labelRadius;
+            context.fillStyle = isCardinal ? strongLabelColor : labelColor;
+            context.textAlign = azimuth === 90 ? "left" : azimuth === 270 ? "right" : "center";
+            context.fillText(compassLabel(azimuth), labelX, labelY);
+        }
+
+        context.beginPath();
+        context.arc(centerX, centerY, 2, 0, Math.PI * 2);
+        context.fillStyle = strongLabelColor;
+        context.fill();
+        context.fillStyle = labelColor;
+        context.textAlign = "left";
+        context.fillText("90°", centerX + 7, centerY);
+        context.restore();
+    }
+
+    private getGridStyles(): GridStyles {
+        if (this.gridStyles) return this.gridStyles;
+        const styles = getComputedStyle(this.canvas().nativeElement);
+        this.gridStyles = {
+            gridColor: styles.getPropertyValue("--surface-300").trim() || "rgb(255 255 255 / 14%)",
+            labelColor: styles.getPropertyValue("--surface-500").trim() || "rgb(255 255 255 / 48%)",
+            strongLabelColor:
+                styles.getPropertyValue("--surface-700").trim() || "rgb(255 255 255 / 84%)"
+        };
+        return this.gridStyles;
+    }
+
+    private buildMarkers(
+        snapshot: SatellitePositionSnapshot,
+        satellites: readonly Satellite[],
+        selectedCatalogIndex: number | null,
+        observerProjector: TopocentricProjector,
+        centerX: number,
+        centerY: number,
+        horizonRadius: number
+    ): PlotMarker[] {
+        const satelliteCount = Math.floor(snapshot.positions.length / SATELLITE_POSITION_STRIDE);
+        const hasValidSnapshot = !(
+            snapshot.validPositionMask.length !== satelliteCount ||
+            snapshot.activeSatelliteMask.length !== satelliteCount ||
+            snapshot.catalogIndices.length !== satelliteCount ||
+            snapshot.sampleTimings.length < satelliteCount * 2
+        );
+
+        const simulationTime = this.simulationClock.getCurrentTime();
+        const selectedOrbit = this.satellitePositions.selectedOrbit();
+        const selectedOrbitPosition =
+            selectedCatalogIndex !== null && selectedOrbit?.catalogIndex === selectedCatalogIndex
+                ? interpolateSatelliteOrbitPosition(selectedOrbit, simulationTime)
+                : null;
+        const markers = this.markers;
+        markers.length = 0;
+        this.appearanceInitializationPending = false;
+        let selectedSatelliteRowFound = false;
+        if (hasValidSnapshot) {
+            for (let positionIndex = 0; positionIndex < satelliteCount; positionIndex += 1) {
+                const catalogIndex = snapshot.catalogIndices[positionIndex];
+                const isSelected = catalogIndex === selectedCatalogIndex;
+                if (isSelected) selectedSatelliteRowFound = true;
+                const orbitPosition = isSelected ? selectedOrbitPosition : null;
+                if (
+                    orbitPosition === null &&
+                    (snapshot.validPositionMask[positionIndex] === 0 ||
+                        (!isSelected && snapshot.activeSatelliteMask[positionIndex] === 0))
+                ) {
+                    continue;
+                }
+
+                const satellite = satellites[catalogIndex];
+                if (!satellite) continue;
+
+                let globeX: number;
+                let globeY: number;
+                let globeZ: number;
+                if (orbitPosition) {
+                    globeX = orbitPosition.globeX;
+                    globeY = orbitPosition.globeY;
+                    globeZ = orbitPosition.globeZ;
+                } else {
+                    const timingOffset = positionIndex * 2;
+                    const sampleDuration =
+                        snapshot.sampleTimings[timingOffset + 1] || snapshot.sampleDurationMs;
+                    const progress = getSatellitePositionProgress(
+                        simulationTime,
+                        snapshot.sampleTime + snapshot.sampleTimings[timingOffset],
+                        sampleDuration
+                    );
+                    const position = interpolateSatelliteGlobePosition(
+                        snapshot.positions,
+                        positionIndex * SATELLITE_POSITION_STRIDE,
+                        progress,
+                        this.interpolatedPositionScratch
+                    );
+                    globeX = position.x;
+                    globeY = position.y;
+                    globeZ = position.z;
+                }
+                const topocentric = this.topocentricScratch;
+                if (!observerProjector(globeX, globeY, globeZ, topocentric) || topocentric.up < 0) {
+                    continue;
+                }
+                let marker = this.markerCache[catalogIndex];
+                if (!marker) {
+                    marker = {
+                        catalogIndex,
+                        appearanceState: null,
+                        satellite,
+                        east: topocentric.east,
+                        north: topocentric.north,
+                        up: topocentric.up,
+                        horizontalRange: topocentric.horizontalRange,
+                        x: 0,
+                        y: 0
+                    };
+                    this.markerCache[catalogIndex] = marker;
+                } else {
+                    marker.satellite = satellite;
+                    marker.east = topocentric.east;
+                    marker.north = topocentric.north;
+                    marker.up = topocentric.up;
+                    marker.horizontalRange = topocentric.horizontalRange;
+                }
+                topocentricToPlotPoint(topocentric, centerX, centerY, horizonRadius, marker);
+                if (selectedCatalogIndex !== null && !marker.appearanceState) {
+                    this.appearanceInitializationPending = true;
+                }
+                markers.push(marker);
+            }
+        }
+
+        if (selectedOrbitPosition && !selectedSatelliteRowFound && selectedCatalogIndex !== null) {
+            const selectedSatellite = satellites[selectedCatalogIndex];
+            if (selectedSatellite) {
+                const topocentric = this.topocentricScratch;
+                if (
+                    observerProjector(
+                        selectedOrbitPosition.globeX,
+                        selectedOrbitPosition.globeY,
+                        selectedOrbitPosition.globeZ,
+                        topocentric
+                    ) &&
+                    topocentric.up >= 0
+                ) {
+                    let marker = this.markerCache[selectedCatalogIndex];
+                    if (!marker) {
+                        marker = {
+                            catalogIndex: selectedCatalogIndex,
+                            appearanceState: null,
+                            satellite: selectedSatellite,
+                            east: topocentric.east,
+                            north: topocentric.north,
+                            up: topocentric.up,
+                            horizontalRange: topocentric.horizontalRange,
+                            x: 0,
+                            y: 0
+                        };
+                        this.markerCache[selectedCatalogIndex] = marker;
+                    } else {
+                        marker.satellite = selectedSatellite;
+                        marker.east = topocentric.east;
+                        marker.north = topocentric.north;
+                        marker.up = topocentric.up;
+                        marker.horizontalRange = topocentric.horizontalRange;
+                    }
+                    topocentricToPlotPoint(topocentric, centerX, centerY, horizonRadius, marker);
+                    if (!marker.appearanceState) this.appearanceInitializationPending = true;
+                    markers.push(marker);
+                }
+            }
+        }
+        return markers;
+    }
+
+    private drawMarkers(
+        context: CanvasRenderingContext2D,
+        markers: readonly PlotMarker[],
+        selectedCatalogIndex: number | null
+    ): boolean {
+        const hoveredCatalogIndex = this.hoveredMarker()?.catalogIndex ?? null;
+        const now = performance.now();
+        const needsAppearanceInitialization =
+            selectedCatalogIndex !== null && this.appearanceInitializationPending;
+        const canBatch =
+            selectedCatalogIndex === this.lastAppearanceSelectedCatalogIndex &&
+            !this.markerAppearanceAnimating &&
+            !needsAppearanceInitialization;
+
+        if (canBatch) {
+            // Stable particle groups share one path fill instead of one fill per satellite.
+            const normalAppearance = getSatelliteParticleAppearance(
+                false,
+                selectedCatalogIndex === null
+            );
+            context.save();
+            if (selectedCatalogIndex === null) {
+                this.drawMarkerBatch(
+                    context,
+                    markers,
+                    null,
+                    false,
+                    normalAppearance,
+                    hoveredCatalogIndex
+                );
+            } else {
+                this.drawMarkerBatch(
+                    context,
+                    markers,
+                    selectedCatalogIndex,
+                    false,
+                    normalAppearance,
+                    hoveredCatalogIndex
+                );
+                const selectedMarker = this.drawMarkerBatch(
+                    context,
+                    markers,
+                    selectedCatalogIndex,
+                    true,
+                    getSatelliteParticleAppearance(true, true),
+                    hoveredCatalogIndex
+                );
+                if (selectedMarker) {
+                    this.drawSelectedSatelliteLabel(context, selectedMarker);
+                }
+            }
+            context.restore();
+            this.lastMarkerAppearanceFrameTime = now;
+            this.markerAppearanceAnimating = false;
+            return false;
+        }
+
+        const elapsed = this.lastMarkerAppearanceFrameTime
+            ? Math.min(50, Math.max(0, now - this.lastMarkerAppearanceFrameTime))
+            : 1000 / 60;
+        this.lastMarkerAppearanceFrameTime = now;
+        const blend = 1 - Math.exp(-elapsed / SATELLITE_APPEARANCE_SMOOTHING_MS);
+        let appearanceAnimating = false;
+        const initialAppearance = getSatelliteParticleAppearance(false, true);
+        let selectedMarker: PlotMarker | undefined;
+
+        context.save();
+        for (const marker of markers) {
+            const selected = marker.catalogIndex === selectedCatalogIndex;
+            if (selected) selectedMarker = marker;
+            const emphasized = selectedCatalogIndex === null || selected;
+            const targetAppearance = getSatelliteParticleAppearance(selected, emphasized);
+            let appearanceState = marker.appearanceState;
+            if (!appearanceState) {
+                appearanceState = {
+                    opacity:
+                        selectedCatalogIndex === null
+                            ? targetAppearance.opacity
+                            : initialAppearance.opacity,
+                    grayLevel:
+                        selectedCatalogIndex === null
+                            ? targetAppearance.grayLevel
+                            : initialAppearance.grayLevel
+                };
+                marker.appearanceState = appearanceState;
+            }
+            appearanceState.opacity += (targetAppearance.opacity - appearanceState.opacity) * blend;
+            appearanceState.grayLevel +=
+                (targetAppearance.grayLevel - appearanceState.grayLevel) * blend;
+            if (Math.abs(targetAppearance.opacity - appearanceState.opacity) < 0.002) {
+                appearanceState.opacity = targetAppearance.opacity;
+            } else {
+                appearanceAnimating = true;
+            }
+            if (Math.abs(targetAppearance.grayLevel - appearanceState.grayLevel) < 0.002) {
+                appearanceState.grayLevel = targetAppearance.grayLevel;
+            } else {
+                appearanceAnimating = true;
+            }
+            const appearance = {
+                ...targetAppearance,
+                opacity: appearanceState.opacity,
+                grayLevel: appearanceState.grayLevel
+            };
+            this.drawMarker(context, marker, appearance);
+            if (marker.catalogIndex === hoveredCatalogIndex && emphasized) {
+                this.drawHoverRing(context, marker, appearance.pointSizeCssPixels);
+            }
+        }
+        if (selectedMarker) this.drawSelectedSatelliteLabel(context, selectedMarker);
+        context.restore();
+        this.lastAppearanceSelectedCatalogIndex = selectedCatalogIndex;
+        this.markerAppearanceAnimating = appearanceAnimating;
+        return appearanceAnimating;
+    }
+
+    private drawMarkerBatch(
+        context: CanvasRenderingContext2D,
+        markers: readonly PlotMarker[],
+        selectedCatalogIndex: number | null,
+        selectedGroup: boolean,
+        appearance: ReturnType<typeof getSatelliteParticleAppearance>,
+        hoveredCatalogIndex: number | null
+    ): PlotMarker | undefined {
+        const radius = appearance.pointSizeCssPixels / 2;
+        const gray = Math.round(appearance.grayLevel * 255);
+        let markerCount = 0;
+        let hoveredMarker: PlotMarker | undefined;
+
+        context.beginPath();
+        for (const marker of markers) {
+            if (
+                selectedCatalogIndex !== null &&
+                (marker.catalogIndex === selectedCatalogIndex) !== selectedGroup
+            ) {
+                continue;
+            }
+            context.moveTo(marker.x + radius, marker.y);
+            context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
+            markerCount += 1;
+            if (marker.catalogIndex === hoveredCatalogIndex) hoveredMarker = marker;
+        }
+
+        if (markerCount === 0) return undefined;
+        context.fillStyle = `rgb(${gray} ${gray} ${gray})`;
+        context.globalAlpha = appearance.opacity;
+        context.fill();
+        if (hoveredMarker) {
+            this.drawHoverRing(context, hoveredMarker, appearance.pointSizeCssPixels);
+        }
+        return hoveredMarker;
+    }
+
+    private drawSelectedSatelliteLabel(
+        context: CanvasRenderingContext2D,
+        marker: PlotMarker
+    ): void {
+        const sprite =
+            this.selectedSatelliteLabelSprite ??
+            (this.selectedSatelliteLabelSprite = new SatelliteNameLabelSprite(
+                this.canvas().nativeElement
+            ));
+        sprite.update(marker.satellite.name, this.pixelRatio);
+        context.globalAlpha = 1;
+        sprite.draw(context, marker.x, marker.y + SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS);
+    }
+
+    private drawMarker(
+        context: CanvasRenderingContext2D,
+        marker: PlotMarker,
+        appearance: ReturnType<typeof getSatelliteParticleAppearance>
+    ): void {
+        const radius = appearance.pointSizeCssPixels / 2;
+        const gray = Math.round(appearance.grayLevel * 255);
+        context.beginPath();
+        context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
+        context.fillStyle = `rgb(${gray} ${gray} ${gray})`;
+        context.globalAlpha = appearance.opacity;
+        context.fill();
+    }
+
+    private drawHoverRing(
+        context: CanvasRenderingContext2D,
+        marker: PlotMarker,
+        pointSizeCssPixels: number
+    ): void {
+        const ring = SATELLITE_APPEARANCE.hoverRing;
+        const radius = pointSizeCssPixels / 2 + ring.gapCssPixels + ring.widthCssPixels / 2;
+        context.beginPath();
+        context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
+        context.strokeStyle = "white";
+        context.lineWidth = ring.widthCssPixels;
+        context.stroke();
+    }
+
+    private drawSelectedOrbit(
+        context: CanvasRenderingContext2D,
+        observerProjector: TopocentricProjector,
+        centerX: number,
+        centerY: number,
+        horizonRadius: number
+    ): boolean {
+        const orbit = this.satellitePositions.selectedOrbit();
+        if (!orbit) {
+            this.orbitCache = null;
+            this.orbitRevealCatalogIndex = null;
+            this.orbitRevealStartedAt = 0;
+            return false;
+        }
+
+        const orbitCache = this.getOrbitCache(orbit);
+        if (!orbitCache) return false;
+        if (this.orbitRevealCatalogIndex !== orbit.catalogIndex) {
+            this.orbitRevealCatalogIndex = orbit.catalogIndex;
+            this.orbitRevealStartedAt = performance.now();
+        }
+
+        const revealProgress = Math.min(
+            1,
+            Math.max(
+                0,
+                (performance.now() - this.orbitRevealStartedAt) / SELECTED_ORBIT_REVEAL_DURATION_MS
+            )
+        );
+        const easedRevealProgress = revealProgress * revealProgress * (3 - 2 * revealProgress);
+        const sampleCount = orbitCache.positions.length;
+        const simulationTime = this.simulationClock.getCurrentTime();
+        const projectVisiblePosition = (
+            position: { x: number; y: number; z: number } | null
+        ): { x: number; y: number } | null => {
+            if (!position) return null;
+            const topocentric = this.topocentricScratch;
+            if (
+                !observerProjector(position.x, position.y, position.z, topocentric) ||
+                topocentric.up < 0
+            ) {
+                return null;
+            }
+            return topocentricToPlotPoint(topocentric, centerX, centerY, horizonRadius);
+        };
+
+        const simulationTimeWithinOrbit =
+            simulationTime >= orbit.sampleTime &&
+            simulationTime <= orbit.sampleTime + orbit.durationMs;
+        const interpolatedPosition = interpolateSatelliteOrbitPosition(orbit, simulationTime);
+        const splitPoint = interpolatedPosition
+            ? projectVisiblePosition({
+                  x: interpolatedPosition.globeX,
+                  y: interpolatedPosition.globeY,
+                  z: interpolatedPosition.globeZ
+              })
+            : null;
+
+        const pathPoints: (ProjectedOrbitPoint | null)[] = [];
+        let revealAnchorIndex = -1;
+        for (let sample = 0; sample < sampleCount; sample += 1) {
+            const timestamp = orbit.sampleTime + (orbit.durationMs * sample) / (sampleCount - 1);
+            const point = projectVisiblePosition(orbitCache.positions[sample]);
+            const pathPoint = point ? { ...point, timestamp } : null;
+            if (
+                simulationTimeWithinOrbit &&
+                revealAnchorIndex === -1 &&
+                timestamp >= simulationTime
+            ) {
+                revealAnchorIndex = pathPoints.length;
+                pathPoints.push(splitPoint ? { ...splitPoint, timestamp: simulationTime } : null);
+            }
+            pathPoints.push(pathPoint);
+        }
+
+        if (!simulationTimeWithinOrbit) {
+            revealAnchorIndex = simulationTime < orbit.sampleTime ? 0 : pathPoints.length - 1;
+        }
+        if (revealAnchorIndex === -1) revealAnchorIndex = pathPoints.length - 1;
+
+        let visibleAnchorIndex = revealAnchorIndex;
+        if (!pathPoints[visibleAnchorIndex]) {
+            visibleAnchorIndex = pathPoints.findIndex(
+                (point, index) => index >= revealAnchorIndex && point !== null
+            );
+            if (visibleAnchorIndex === -1) {
+                for (
+                    let index = Math.min(revealAnchorIndex - 1, pathPoints.length - 1);
+                    index >= 0;
+                    index -= 1
+                ) {
+                    if (pathPoints[index]) {
+                        visibleAnchorIndex = index;
+                        break;
+                    }
+                }
+            }
+        }
+        if (visibleAnchorIndex === -1) return false;
+
+        let passStart = visibleAnchorIndex;
+        let passEnd = visibleAnchorIndex;
+        while (passStart > 0 && pathPoints[passStart - 1]) passStart -= 1;
+        while (passEnd + 1 < pathPoints.length && pathPoints[passEnd + 1]) passEnd += 1;
+        // Keep the visible pass around the current time as one continuous path.
+        const activePass = pathPoints
+            .slice(passStart, passEnd + 1)
+            .filter((point): point is ProjectedOrbitPoint => point !== null)
+            .map((point, revealIndex): OrbitPathPoint => ({ ...point, revealIndex }));
+        const pastPoints = activePass.filter((point) => point.timestamp <= simulationTime);
+        const futurePoints = activePass.filter((point) => point.timestamp >= simulationTime);
+
+        context.save();
+        context.strokeStyle = SELECTED_ORBIT_COLOR;
+        context.lineWidth = SELECTED_ORBIT_LINE_WIDTH;
+        context.beginPath();
+        context.arc(
+            centerX,
+            centerY,
+            Math.max(0, horizonRadius - SELECTED_ORBIT_LINE_WIDTH / 2),
+            0,
+            Math.PI * 2
+        );
+        context.clip();
+        if (splitPoint) {
+            const markerClearance =
+                getSatelliteParticleAppearance(true, true).pointSizeCssPixels / 2 + 0.75;
+            context.beginPath();
+            context.rect(0, 0, this.width, this.height);
+            context.moveTo(splitPoint.x + markerClearance, splitPoint.y);
+            context.arc(splitPoint.x, splitPoint.y, markerClearance, 0, Math.PI * 2);
+            context.clip("evenodd");
+        }
+        const revealEndIndex = Math.max(0, (activePass.length - 1) * easedRevealProgress);
+        const drawPath = (points: readonly (OrbitPathPoint | null)[], opacity: number) => {
+            context.beginPath();
+            let segmentOpen = false;
+            for (let index = 0; index < points.length; index += 1) {
+                const point = points[index];
+                if (!point) {
+                    segmentOpen = false;
+                    continue;
+                }
+                if (point.revealIndex > revealEndIndex) {
+                    const previous = points[index - 1];
+                    if (segmentOpen && previous && previous.revealIndex < revealEndIndex) {
+                        const progress =
+                            (revealEndIndex - previous.revealIndex) /
+                            (point.revealIndex - previous.revealIndex);
+                        context.lineTo(
+                            previous.x + (point.x - previous.x) * progress,
+                            previous.y + (point.y - previous.y) * progress
+                        );
+                    }
+                    break;
+                }
+                if (segmentOpen) context.lineTo(point.x, point.y);
+                else context.moveTo(point.x, point.y);
+                segmentOpen = true;
+            }
+            context.globalAlpha = opacity;
+            context.stroke();
+        };
+        drawPath(futurePoints, SELECTED_ORBIT_FUTURE_OPACITY);
+        drawPath(pastPoints, SELECTED_ORBIT_OPACITY);
+        context.restore();
+        return revealProgress < 1;
+    }
+
+    private getOrbitCache(orbit: SatelliteOrbit): OrbitCache | null {
+        if (this.orbitCache?.orbit === orbit) return this.orbitCache;
+        const sampleCount = Math.floor(orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE);
+        if (sampleCount < 2 || orbit.durationMs <= 0) {
+            this.orbitCache = null;
+            return null;
+        }
+
+        const positions: ({ x: number; y: number; z: number } | null)[] = [];
+        for (let sample = 0; sample < sampleCount; sample += 1) {
+            const offset = sample * SATELLITE_ORBIT_POSITION_STRIDE;
+            const timestamp = orbit.sampleTime + (orbit.durationMs * sample) / (sampleCount - 1);
+            positions.push(
+                eciToEarthFixedGlobe(
+                    orbit.positions[offset],
+                    orbit.positions[offset + 1],
+                    orbit.positions[offset + 2],
+                    timestamp
+                )
+            );
+        }
+        this.orbitCache = { orbit, positions };
+        return this.orbitCache;
+    }
+
+    private findMarkerAt(event: MouseEvent | PointerEvent): PlotMarker | null {
+        const bounds = this.canvas().nativeElement.getBoundingClientRect();
+        const x = event.clientX - bounds.left;
+        const y = event.clientY - bounds.top;
+        return this.findMarkerAtPoint(x, y);
+    }
+
+    private findMarkerAtPoint(x: number, y: number, emphasizedOnly = false): PlotMarker | null {
+        let closest: PlotMarker | null = null;
+        let closestDistanceSquared = HIT_RADIUS * HIT_RADIUS;
+        const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+        for (let index = this.hitTargets.length - 1; index >= 0; index -= 1) {
+            const marker = this.hitTargets[index];
+            if (
+                emphasizedOnly &&
+                selectedCatalogIndex !== null &&
+                marker.catalogIndex !== selectedCatalogIndex
+            ) {
+                continue;
+            }
+            const deltaX = marker.x - x;
+            const deltaY = marker.y - y;
+            const distanceSquared = deltaX * deltaX + deltaY * deltaY;
+            if (distanceSquared <= closestDistanceSquared) {
+                closest = marker;
+                closestDistanceSquared = distanceSquared;
+            }
+        }
+        return closest;
+    }
+
+    private updateHoveredMarker(checkWhenUnhovered = false): void {
+        if (this.pointerClientX === null || this.pointerClientY === null) {
+            this.hoveredMarker.set(null);
+            return;
+        }
+        if (!checkWhenUnhovered && !this.hoveredMarker()) return;
+
+        const canvasBounds = this.canvas().nativeElement.getBoundingClientRect();
+        const marker = this.findMarkerAtPoint(
+            this.pointerClientX - canvasBounds.left,
+            this.pointerClientY - canvasBounds.top,
+            true
+        );
+        this.canvas().nativeElement.style.cursor = marker ? "pointer" : "default";
+        if (!marker) {
+            this.hoveredMarker.set(null);
+            return;
+        }
+
+        const hostBounds = this.host.nativeElement.getBoundingClientRect();
+        const coordinates = topocentricToPolar(marker);
+        const tooltipX = this.pointerClientX - hostBounds.left + 12;
+        const tooltipY = this.pointerClientY - hostBounds.top + 12;
+        const currentHover = this.hoveredMarker();
+        if (
+            currentHover?.catalogIndex === marker.catalogIndex &&
+            currentHover.satellite.name === marker.satellite.name &&
+            Math.round(currentHover.azimuthDegrees * 10) ===
+                Math.round(coordinates.azimuthDegrees * 10) &&
+            Math.round(currentHover.elevationDegrees * 10) ===
+                Math.round(coordinates.elevationDegrees * 10) &&
+            currentHover.tooltipX === tooltipX &&
+            currentHover.tooltipY === tooltipY
+        ) {
+            return;
+        }
+        this.hoveredMarker.set({
+            ...marker,
+            ...coordinates,
+            tooltipX,
+            tooltipY
+        });
+    }
+
+    private setVisibleSatelliteCount(count: number): void {
+        if (this.visibleSatelliteCount() !== count) this.visibleSatelliteCount.set(count);
+    }
+}
+
+function compassLabel(azimuth: number): string {
+    switch (azimuth) {
+        case 0:
+            return "N";
+        case 45:
+            return "NE";
+        case 90:
+            return "E";
+        case 135:
+            return "SE";
+        case 180:
+            return "S";
+        case 225:
+            return "SW";
+        case 270:
+            return "W";
+        case 315:
+            return "NW";
+        default:
+            return `${azimuth}°`;
+    }
+}

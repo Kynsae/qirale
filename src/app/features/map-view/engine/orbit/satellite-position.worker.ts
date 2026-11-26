@@ -59,7 +59,7 @@ let catalogRecords: SatRec[] = [];
 let catalogRecordIndices: number[] = [];
 let selectedOrbitCatalogIndex: number | null = null;
 let selectedOrbitRequestId = 0;
-let lastOrbitSampleTime = 0;
+let lastOrbitCenterTime = 0;
 let lastOrbitDurationMs = 0;
 let activeSatellitesRevision = 0;
 let catalogReady = false;
@@ -157,7 +157,7 @@ workerScope.onmessage = ({ data }): void => {
         // Refresh the selected path immediately on a clock jump. A reset can also change the
         // playback rate, which suppresses timeDiscontinuity above, so use the clock revision too.
         if (timeDiscontinuity || clockRevisionChanged) {
-            lastOrbitSampleTime = 0;
+            lastOrbitCenterTime = 0;
             if (selectedOrbitCatalogIndex !== null) {
                 publishOrbit(
                     selectedOrbitCatalogIndex,
@@ -199,7 +199,7 @@ workerScope.onmessage = ({ data }): void => {
     if (data.type === "orbit") {
         selectedOrbitCatalogIndex = data.catalogIndex;
         selectedOrbitRequestId = data.requestId;
-        lastOrbitSampleTime = 0;
+        lastOrbitCenterTime = 0;
         lastOrbitDurationMs = 0;
         publishOrbit(data.catalogIndex, data.requestId);
         return;
@@ -208,7 +208,7 @@ workerScope.onmessage = ({ data }): void => {
         if (data.requestId >= selectedOrbitRequestId) {
             selectedOrbitCatalogIndex = null;
             selectedOrbitRequestId = data.requestId;
-            lastOrbitSampleTime = 0;
+            lastOrbitCenterTime = 0;
             lastOrbitDurationMs = 0;
         }
         return;
@@ -409,10 +409,10 @@ async function initializeCatalog(
         // Share the position sample epoch so propagation latency cannot shift the path ahead.
         if (
             selectedOrbitCatalogIndex !== null &&
-            (lastOrbitSampleTime === 0 ||
+            (lastOrbitCenterTime === 0 ||
                 getCurrentSimulationTime() >=
-                    lastOrbitSampleTime +
-                        lastOrbitDurationMs -
+                    lastOrbitCenterTime +
+                        lastOrbitDurationMs / 2 -
                         Math.max(
                             getPositionUpdateIntervalMs() * playbackRate * 2,
                             lastPositionComputeDurationMs *
@@ -463,7 +463,7 @@ function publishOrbit(
     // Orbit sampling mutates SGP4's cached state, so keep it isolated from live position updates.
     const orbitRecord: SatRec = { ...record };
     const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
-    const orbitPathStartTime = sampleTime;
+    const orbitPathStartTime = sampleTime - periodMs / 2;
     const orbitPathDurationMs = periodMs;
     const positions = new Float32Array(ORBIT_SAMPLE_COUNT * SATELLITE_ORBIT_POSITION_STRIDE);
     let sampleCount = 0;
@@ -512,7 +512,7 @@ function publishOrbit(
     if (sampleCount < 2) return;
     const orbitPositions = positions.slice(0, sampleCount * SATELLITE_ORBIT_POSITION_STRIDE);
     const orbitDurationMs = (orbitPathDurationMs * (sampleCount - 1)) / (ORBIT_SAMPLE_COUNT - 1);
-    lastOrbitSampleTime = sampleTime;
+    lastOrbitCenterTime = sampleTime;
     lastOrbitDurationMs = orbitDurationMs;
     workerScope.postMessage(
         {
@@ -521,7 +521,7 @@ function publishOrbit(
             requestId,
             orbit: {
                 catalogIndex,
-                sampleTime,
+                sampleTime: orbitPathStartTime,
                 durationMs: orbitDurationMs,
                 positions: orbitPositions
             }
@@ -726,7 +726,7 @@ function stopRuntime(): void {
     catalogRecordIndices = [];
     selectedOrbitCatalogIndex = null;
     selectedOrbitRequestId = 0;
-    lastOrbitSampleTime = 0;
+    lastOrbitCenterTime = 0;
     lastOrbitDurationMs = 0;
     lastPositionSampleTime = undefined;
     lastPositionSampleDurationMs = undefined;

@@ -18,6 +18,12 @@ export interface InterpolatedSatellitePosition {
     mercatorY: number;
 }
 
+export interface InterpolatedGlobePosition {
+    x: number;
+    y: number;
+    z: number;
+}
+
 export function getSatellitePositionProgress(
     simulationTime: number,
     sampleTime: number,
@@ -117,6 +123,144 @@ export function interpolateSatellitePosition(
     }
 
     return { globeX, globeY, globeZ, longitude, mercatorY };
+}
+
+/** Interpolates only the globe position for consumers that do not need map coordinates. */
+export function interpolateSatelliteGlobePosition(
+    positions: Float32Array,
+    offset: number,
+    progress: number,
+    result: InterpolatedGlobePosition = { x: 0, y: 0, z: 0 }
+): InterpolatedGlobePosition {
+    const sampleIntervals = SATELLITE_POSITION_SAMPLE_COUNT - 1;
+    const sampleProgress = progress * sampleIntervals;
+    const lastSample = SATELLITE_POSITION_SAMPLE_COUNT - 1;
+    const lastSegment = lastSample - 1;
+
+    if (progress > 1) {
+        const previousOffset = offset + (lastSample - 1) * SATELLITE_POSITION_SAMPLE_STRIDE;
+        const endOffset = offset + lastSample * SATELLITE_POSITION_SAMPLE_STRIDE;
+        const previousX = positions[previousOffset];
+        const previousY = positions[previousOffset + 1];
+        const previousZ = positions[previousOffset + 2];
+        const endX = positions[endOffset];
+        const endY = positions[endOffset + 1];
+        const endZ = positions[endOffset + 2];
+        const previousRadius = Math.hypot(previousX, previousY, previousZ);
+        const endRadius = Math.hypot(endX, endY, endZ);
+        const previousDirectionX = previousX / previousRadius;
+        const previousDirectionY = previousY / previousRadius;
+        const previousDirectionZ = previousZ / previousRadius;
+        const endDirectionX = endX / endRadius;
+        const endDirectionY = endY / endRadius;
+        const endDirectionZ = endZ / endRadius;
+        let axisX = previousDirectionY * endDirectionZ - previousDirectionZ * endDirectionY;
+        let axisY = previousDirectionZ * endDirectionX - previousDirectionX * endDirectionZ;
+        let axisZ = previousDirectionX * endDirectionY - previousDirectionY * endDirectionX;
+        const axisLength = Math.hypot(axisX, axisY, axisZ);
+        if (axisLength < 1e-8) {
+            axisX = 1;
+            axisY = 0;
+            axisZ = 0;
+        } else {
+            axisX /= axisLength;
+            axisY /= axisLength;
+            axisZ /= axisLength;
+        }
+        const cosineAngle = clamp(
+            previousDirectionX * endDirectionX +
+                previousDirectionY * endDirectionY +
+                previousDirectionZ * endDirectionZ,
+            -1,
+            1
+        );
+        const angle = Math.acos(cosineAngle);
+        const extraIntervals = sampleProgress - sampleIntervals;
+        const rotationAngle = wrapAngle(angle * extraIntervals);
+        const cosine = Math.cos(rotationAngle);
+        const sine = Math.sin(rotationAngle);
+        const axisCrossEndX = axisY * endDirectionZ - axisZ * endDirectionY;
+        const axisCrossEndY = axisZ * endDirectionX - axisX * endDirectionZ;
+        const axisCrossEndZ = axisX * endDirectionY - axisY * endDirectionX;
+        const axisProjection =
+            (axisX * endDirectionX + axisY * endDirectionY + axisZ * endDirectionZ) * (1 - cosine);
+        let directionX = endDirectionX * cosine + axisCrossEndX * sine + axisX * axisProjection;
+        let directionY = endDirectionY * cosine + axisCrossEndY * sine + axisY * axisProjection;
+        let directionZ = endDirectionZ * cosine + axisCrossEndZ * sine + axisZ * axisProjection;
+        const directionLength = Math.hypot(directionX, directionY, directionZ);
+        if (directionLength < 1e-8) {
+            directionX = 1;
+            directionY = 0;
+            directionZ = 0;
+        } else {
+            directionX /= directionLength;
+            directionY /= directionLength;
+            directionZ /= directionLength;
+        }
+        const radialStep = Math.min(extraIntervals, 1);
+        const radius = Math.max(
+            earthSurfaceRadiusComponents(directionX, directionY, directionZ),
+            endRadius + (endRadius - previousRadius) * radialStep
+        );
+        result.x = directionX * radius;
+        result.y = directionY * radius;
+        result.z = directionZ * radius;
+        return result;
+    }
+
+    const segment = Math.min(Math.floor(sampleProgress), lastSegment);
+    const segmentProgress = sampleProgress - segment;
+    const startOffset = offset + segment * SATELLITE_POSITION_SAMPLE_STRIDE;
+    const endOffset = startOffset + SATELLITE_POSITION_SAMPLE_STRIDE;
+    const startX = positions[startOffset];
+    const startY = positions[startOffset + 1];
+    const startZ = positions[startOffset + 2];
+    const endX = positions[endOffset];
+    const endY = positions[endOffset + 1];
+    const endZ = positions[endOffset + 2];
+    const startRadius = Math.hypot(startX, startY, startZ);
+    const endRadius = Math.hypot(endX, endY, endZ);
+    const startDirectionX = startX / startRadius;
+    const startDirectionY = startY / startRadius;
+    const startDirectionZ = startZ / startRadius;
+    const endDirectionX = endX / endRadius;
+    const endDirectionY = endY / endRadius;
+    const endDirectionZ = endZ / endRadius;
+    const cosine = clamp(
+        startDirectionX * endDirectionX +
+            startDirectionY * endDirectionY +
+            startDirectionZ * endDirectionZ,
+        -1,
+        1
+    );
+    let directionX: number;
+    let directionY: number;
+    let directionZ: number;
+    if (cosine > 0.9995) {
+        directionX = startDirectionX + (endDirectionX - startDirectionX) * segmentProgress;
+        directionY = startDirectionY + (endDirectionY - startDirectionY) * segmentProgress;
+        directionZ = startDirectionZ + (endDirectionZ - startDirectionZ) * segmentProgress;
+        const directionLength = Math.hypot(directionX, directionY, directionZ);
+        directionX /= directionLength;
+        directionY /= directionLength;
+        directionZ /= directionLength;
+    } else {
+        const angle = Math.acos(cosine);
+        const sine = Math.sin(angle);
+        const startWeight = Math.sin((1 - segmentProgress) * angle) / sine;
+        const endWeight = Math.sin(segmentProgress * angle) / sine;
+        directionX = startDirectionX * startWeight + endDirectionX * endWeight;
+        directionY = startDirectionY * startWeight + endDirectionY * endWeight;
+        directionZ = startDirectionZ * startWeight + endDirectionZ * endWeight;
+    }
+    const radius = Math.max(
+        earthSurfaceRadiusComponents(directionX, directionY, directionZ),
+        startRadius + (endRadius - startRadius) * segmentProgress
+    );
+    result.x = directionX * radius;
+    result.y = directionY * radius;
+    result.z = directionZ * radius;
+    return result;
 }
 
 /** Interpolate on the selected orbit's rendered segments so its marker stays on the line. */
@@ -287,12 +431,11 @@ function length(vector: { x: number; y: number; z: number }): number {
 }
 
 function earthSurfaceRadius(direction: { x: number; y: number; z: number }): number {
-    return (
-        1 /
-        Math.sqrt(
-            direction.x ** 2 + direction.y ** 2 + direction.z ** 2 / EARTH_POLAR_RADIUS_RATIO ** 2
-        )
-    );
+    return earthSurfaceRadiusComponents(direction.x, direction.y, direction.z);
+}
+
+function earthSurfaceRadiusComponents(x: number, y: number, z: number): number {
+    return 1 / Math.sqrt(x ** 2 + y ** 2 + z ** 2 / EARTH_POLAR_RADIUS_RATIO ** 2);
 }
 
 function dot(

@@ -3,6 +3,7 @@
         <div class="box box--views">
             <div
                 aria-hidden="true"
+                [class.box__view-highlight--polar]="currentView() === 'polar'"
                 [class.box__view-highlight--globe]="currentView() === 'globe'"
                 [class.box__view-highlight--map]="currentView() === 'map'"
                 class="box__view-highlight"
@@ -30,14 +31,16 @@
             />
         </div>
 
-        <div class="box">
-            <app-svg-viewer
-                (click)="toggleMapLayers($event)"
-                (pointerup)="$event.stopPropagation()"
-                class="icon-xs box__el"
-                [icon]="mapLayersMenuOpen() ? 'close' : 'ellipsis'"
-            />
-        </div>
+        @if (currentView() !== "polar") {
+            <div class="box">
+                <app-svg-viewer
+                    (click)="toggleMapLayers($event)"
+                    (pointerup)="$event.stopPropagation()"
+                    class="icon-xs box__el"
+                    [icon]="mapLayersMenuOpen() ? 'close' : 'ellipsis'"
+                />
+            </div>
+        }
     </div>
 
     <div class="time-control">
@@ -88,7 +91,7 @@
 
             <div class="v-separator"></div>
 
-            <p 
+            <p
                 (mouseenter)="onTimeControlMouseEnter($event, 'Simulation time')"
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="box__el"
@@ -100,24 +103,12 @@
 
     <div class="map-control">
         <div class="box box--vertical">
-            <app-svg-viewer
-                (click)="onLocationClick()"
-                class="icon-xs box__el"
-                icon="tracker"
-            />
+            <app-svg-viewer (click)="onLocationClick()" class="icon-xs box__el" icon="tracker" />
         </div>
 
         <div class="box box--vertical">
-            <app-svg-viewer
-                (click)="onZoomIn()"
-                class="icon-xs box__el"
-                icon="plus"
-            />
-            <app-svg-viewer
-                (click)="onZoomOut()"
-                class="icon-xs box__el"
-                icon="minus"
-            />
+            <app-svg-viewer (click)="onZoomIn()" class="icon-xs box__el" icon="plus" />
+            <app-svg-viewer (click)="onZoomOut()" class="icon-xs box__el" icon="minus" />
         </div>
     </div>
 </div>

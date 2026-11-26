@@ -1,9 +1,10 @@
 import { createShaderProgram } from "./shader-program";
 import type { MapCameraView } from "./map-camera";
-
-const LABEL_FONT_SIZE_CSS_PIXELS = 11;
-const LABEL_PADDING_CSS_PIXELS = 4;
-const LABEL_OFFSET_CSS_PIXELS = 10;
+import {
+    SatelliteNameLabelSprite,
+    SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS,
+    SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS
+} from "../../../../shared/rendering/satellite-name-label-sprite";
 
 const LABEL_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -39,20 +40,12 @@ export class SelectedSatelliteLabelLayer {
     private readonly vertexArray: WebGLVertexArrayObject;
     private readonly vertexBuffer: WebGLBuffer;
     private readonly texture: WebGLTexture;
-    private readonly labelCanvas: HTMLCanvasElement;
-    private readonly labelContext: CanvasRenderingContext2D;
+    private readonly labelSprite: SatelliteNameLabelSprite;
     private readonly positionLocation: WebGLUniformLocation | null;
     private readonly sizeLocation: WebGLUniformLocation | null;
     private readonly viewportSizeLocation: WebGLUniformLocation | null;
     private readonly textureLocation: WebGLUniformLocation | null;
-    private readonly fontFamily: string;
-    private readonly textColor: string;
-    private readonly shadowColor: string;
     private label = "";
-    private textureLabel = "";
-    private texturePixelRatio = 0;
-    private labelWidth = 0;
-    private labelHeight = 0;
 
     constructor(
         private readonly gl: WebGL2RenderingContext,
@@ -64,20 +57,7 @@ export class SelectedSatelliteLabelLayer {
         const texture = gl.createTexture();
         if (!texture) throw new Error("Could not allocate the selected satellite label texture.");
         this.texture = texture;
-
-        const labelCanvas = document.createElement("canvas");
-        const labelContext = labelCanvas.getContext("2d");
-        if (!labelContext)
-            throw new Error("Could not create a 2D context for the satellite label.");
-        this.labelCanvas = labelCanvas;
-        this.labelContext = labelContext;
-
-        const style = window.getComputedStyle(styleSource);
-        const rootStyle = window.getComputedStyle(document.documentElement);
-        this.fontFamily = style.fontFamily || "sans-serif";
-        this.textColor =
-            rootStyle.getPropertyValue("--surface-800").trim() || "rgba(255, 255, 255, 0.94)";
-        this.shadowColor = rootStyle.getPropertyValue("--surface-000").trim() || "#000000";
+        this.labelSprite = new SatelliteNameLabelSprite(styleSource);
 
         this.positionLocation = gl.getUniformLocation(this.program, "u_position");
         this.sizeLocation = gl.getUniformLocation(this.program, "u_size");
@@ -96,7 +76,6 @@ export class SelectedSatelliteLabelLayer {
     setLabel(label: string): void {
         if (this.label === label) return;
         this.label = label;
-        this.textureLabel = "";
     }
 
     draw(position: { x: number; y: number } | null, view: MapCameraView): void {
@@ -109,17 +88,29 @@ export class SelectedSatelliteLabelLayer {
         ) {
             return;
         }
-        if (this.textureLabel !== this.label || this.texturePixelRatio !== view.pixelRatio) {
-            this.updateTexture(view.pixelRatio);
+        if (this.labelSprite.update(this.label, view.pixelRatio)) {
+            this.gl.bindTexture(this.gl.TEXTURE_2D, this.texture);
+            this.gl.texImage2D(
+                this.gl.TEXTURE_2D,
+                0,
+                this.gl.RGBA,
+                this.gl.RGBA,
+                this.gl.UNSIGNED_BYTE,
+                this.labelSprite.canvas
+            );
+            this.gl.bindTexture(this.gl.TEXTURE_2D, null);
         }
 
         const pixelRatio = view.pixelRatio;
-        const left = position.x - this.labelWidth / 2;
-        const top = position.y + (LABEL_OFFSET_CSS_PIXELS - LABEL_PADDING_CSS_PIXELS) * pixelRatio;
+        const left = position.x - this.labelSprite.width / 2;
+        const top =
+            position.y +
+            (SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS - SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS) *
+                pixelRatio;
 
         this.gl.useProgram(this.program);
         this.gl.uniform2f(this.positionLocation, left, top);
-        this.gl.uniform2f(this.sizeLocation, this.labelWidth, this.labelHeight);
+        this.gl.uniform2f(this.sizeLocation, this.labelSprite.width, this.labelSprite.height);
         this.gl.uniform2f(this.viewportSizeLocation, view.width, view.height);
         this.gl.uniform1i(this.textureLocation, 0);
         this.gl.activeTexture(this.gl.TEXTURE0);
@@ -138,41 +129,6 @@ export class SelectedSatelliteLabelLayer {
         this.gl.deleteBuffer(this.vertexBuffer);
         this.gl.deleteVertexArray(this.vertexArray);
         this.gl.deleteProgram(this.program);
-    }
-
-    private updateTexture(pixelRatio: number): void {
-        const context = this.labelContext;
-        context.font = `${LABEL_FONT_SIZE_CSS_PIXELS}px ${this.fontFamily}`;
-        const textWidth = Math.ceil(context.measureText(this.label).width);
-        const width = textWidth + LABEL_PADDING_CSS_PIXELS * 2;
-        const height = LABEL_FONT_SIZE_CSS_PIXELS + LABEL_PADDING_CSS_PIXELS * 2;
-
-        this.labelCanvas.width = Math.max(1, Math.ceil(width * pixelRatio));
-        this.labelCanvas.height = Math.max(1, Math.ceil(height * pixelRatio));
-        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-        context.font = `${LABEL_FONT_SIZE_CSS_PIXELS}px ${this.fontFamily}`;
-        context.textBaseline = "top";
-        context.fillStyle = this.textColor;
-        context.shadowColor = this.shadowColor;
-        context.shadowOffsetY = 1;
-        context.shadowBlur = 3;
-        context.fillText(this.label, LABEL_PADDING_CSS_PIXELS, LABEL_PADDING_CSS_PIXELS);
-
-        this.gl.bindTexture(this.gl.TEXTURE_2D, this.texture);
-        this.gl.texImage2D(
-            this.gl.TEXTURE_2D,
-            0,
-            this.gl.RGBA,
-            this.gl.RGBA,
-            this.gl.UNSIGNED_BYTE,
-            this.labelCanvas
-        );
-        this.gl.bindTexture(this.gl.TEXTURE_2D, null);
-
-        this.labelWidth = this.labelCanvas.width;
-        this.labelHeight = this.labelCanvas.height;
-        this.textureLabel = this.label;
-        this.texturePixelRatio = pixelRatio;
     }
 
     private createVertexArray(): WebGLVertexArrayObject {

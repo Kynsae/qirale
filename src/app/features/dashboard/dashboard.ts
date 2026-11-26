@@ -1,13 +1,17 @@
-import { Component, inject } from "@angular/core";
+import { Component, effect, inject } from "@angular/core";
 import { MapView } from "../map-view/map-view";
 import { SearchPanel } from "../satellite-catalog/ui/search-panel/search-panel";
 import { SatPanel } from "../sat-panel/sat-panel";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { MapControls } from "../map-controls/map-controls";
 import { MenuBar } from "../menu-bar/menu-bar";
+import { PolarPlotView } from "../polar-plot-view/polar-plot-view";
+import { MapApi } from "../map-view/state/map-api";
+import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
+import { SimulationClockService } from "../../shared/services/simulation-clock.service";
 
 @Component({
-    imports: [MapView, SearchPanel, SatPanel, MapControls, MenuBar],
+    imports: [MapView, PolarPlotView, SearchPanel, SatPanel, MapControls, MenuBar],
     selector: "app-dashboard",
     styleUrl: "./dashboard.scss",
     templateUrl: "./dashboard.html"
@@ -15,7 +19,25 @@ import { MenuBar } from "../menu-bar/menu-bar";
 export class Dashboard {
     /** SERVICES */
     private readonly satPositionStore = inject(SatellitePositionStore);
+    private readonly satelliteCatalog = inject(SatelliteCatalogStore);
+    private readonly simulationClock = inject(SimulationClockService);
+    protected readonly mapApi = inject(MapApi);
 
     /** SIGNALS */
     protected readonly selectedSatellite = this.satPositionStore.selectedSatellite;
+
+    constructor() {
+        effect(() => this.satPositionStore.setCatalog(this.satelliteCatalog.satellites()));
+        effect(() =>
+            this.satPositionStore.setActiveSatellites(this.satelliteCatalog.activeSatellites())
+        );
+        effect(() => {
+            this.simulationClock.currentTime();
+            this.satPositionStore.setSimulationClock(
+                this.simulationClock.getCurrentTime(),
+                this.simulationClock.isPlaying(),
+                this.simulationClock.rate()
+            );
+        });
+    }
 }

@@ -9,6 +9,7 @@ import { SimulationClockService } from "../../shared/services/simulation-clock.s
 import { ContextMenuAction } from "../../shared/models/context-menu-action.model";
 import { ContextMenuSection } from "../../shared/models/context-menu-section.model";
 import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
+import { PolarPlotCamera } from "../polar-plot-view/polar-plot-camera";
 
 type MapControlView = "polar" | "globe" | "map";
 
@@ -28,14 +29,13 @@ export class MapControls {
     private readonly doc = inject(DOCUMENT);
     private readonly locationService = inject(UserLocationService);
     protected readonly mapApi = inject(MapApi);
+    private readonly polarPlotCamera = inject(PolarPlotCamera);
     protected readonly simulationClock = inject(SimulationClockService);
     private readonly contextMenuManager = inject(ContextMenuManager);
     private readonly tooltipManager = inject(TooltipManager);
 
     /** SIGNALS */
-    protected readonly currentView = computed<MapControlView>(() =>
-        this.mapApi.mode() === "globe" ? "globe" : "map"
-    );
+    protected readonly currentView = computed<MapControlView>(() => this.mapApi.activeView());
     protected readonly resetTimeDisabled = computed(() => {
         if (!this.simulationClock.isPlaying() || this.simulationClock.rate() !== 1) return false;
         return Math.abs(this.simulationClock.currentTime() - Date.now()) <= REAL_TIME_TOLERANCE_MS;
@@ -51,6 +51,10 @@ export class MapControls {
     protected async onLocationClick(): Promise<void> {
         const location = await this.locationService.getPosition();
         if (location) {
+            if (this.mapApi.activeView() === "polar") {
+                this.polarPlotCamera.reset();
+                return;
+            }
             this.mapApi.camera.goTo(gpsCoordinatesToMapCoordinate(location), {
                 zoom: USER_LOCATION_ZOOM
             });
@@ -67,17 +71,24 @@ export class MapControls {
     }
 
     protected onZoomIn(): void {
+        if (this.mapApi.activeView() === "polar") {
+            this.polarPlotCamera.zoomBy(ZOOM_STEP);
+            return;
+        }
         this.mapApi.camera.zoomBy(ZOOM_STEP);
     }
 
     protected onZoomOut(): void {
+        if (this.mapApi.activeView() === "polar") {
+            this.polarPlotCamera.zoomBy(1 / ZOOM_STEP);
+            return;
+        }
         this.mapApi.camera.zoomBy(1 / ZOOM_STEP);
     }
 
     protected changeView(name: MapControlView): void {
-        if (name === "polar") return;
-
-        this.mapApi.setMode(name === "map" ? "mercator" : "globe");
+        this.contextMenuManager.close();
+        this.mapApi.setActiveView(name);
     }
 
     protected toggleLayer(layer: MapLayer, enabled: boolean): void {
@@ -146,7 +157,7 @@ export class MapControls {
 
     private onGlobalKeydown(event: KeyboardEvent): void {
         if (
-            !this.mapApi.ready() ||
+            (this.mapApi.activeView() !== "polar" && !this.mapApi.ready()) ||
             event.repeat ||
             event.isComposing ||
             this.isEditingText(event.target)
@@ -155,6 +166,8 @@ export class MapControls {
         }
 
         if (this.handleTimeControlShortcut(event)) return;
+
+        if (this.mapApi.activeView() === "polar") return;
 
         for (const section of this.MAP_LAYERS_MENU) {
             for (const action of section.actions) {

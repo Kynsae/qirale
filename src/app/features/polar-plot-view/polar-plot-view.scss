@@ -1,0 +1,78 @@
+:host {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    pointer-events: none;
+}
+
+.polar-plot {
+    &__canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: all;
+        touch-action: none;
+        cursor: default;
+    }
+
+    &__message,
+    &__status {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        max-width: min(360px, calc(100vw - 40px));
+        box-sizing: border-box;
+        padding: var(--space-md);
+        border: 1px solid var(--surface-300);
+        border-radius: var(--border-radius);
+        background: var(--surface-050);
+        color: var(--surface-700);
+        text-align: center;
+        backdrop-filter: blur(10px);
+        pointer-events: all;
+    }
+
+    &__message p {
+        margin: 0 0 var(--space-sm);
+    }
+
+    &__location-button {
+        padding: var(--space-xs) var(--space-sm);
+        border: 1px solid var(--surface-400);
+        border-radius: var(--border-radius-sm);
+        background: var(--surface-200);
+        color: var(--surface-800);
+        font: inherit;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--surface-300);
+        }
+    }
+
+    &__status {
+        top: auto;
+        bottom: var(--space-lg);
+        white-space: nowrap;
+        pointer-events: none;
+    }
+
+    &__tooltip {
+        position: absolute;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        max-width: 220px;
+        padding: var(--space-xs) var(--space-sm);
+        border: 1px solid var(--surface-300);
+        border-radius: var(--border-radius-sm);
+        background: var(--surface-050);
+        color: var(--surface-700);
+        font-size: 12px;
+        backdrop-filter: blur(10px);
+        pointer-events: none;
+    }
+}

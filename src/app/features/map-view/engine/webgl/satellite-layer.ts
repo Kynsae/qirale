@@ -21,19 +21,13 @@ import { clamp, type MapCameraView } from "./map-camera";
 import type { SatelliteCoveragePosition } from "./satellite-coverage-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
+import { SATELLITE_APPEARANCE, getSatelliteParticleAppearance } from "../satellite-appearance";
 
 /** CONSTANTS */
-const SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS = 10;
-const EMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
-const DEEMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS = 2.5;
-const DEEMPHASIZED_SATELLITE_OPACITY = 0.45;
-const EMPHASIZED_SATELLITE_OPACITY = 0.85;
-const SELECTED_SATELLITE_OPACITY = 1;
 const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
 const SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS = 15;
-const SATELLITE_HOVER_RING_GAP_CSS_PIXELS = 4;
-const SATELLITE_HOVER_RING_WIDTH_CSS_PIXELS = 2;
-const SATELLITE_HOVER_DELAY_MS = 30;
+const SATELLITE_HOVER_RING_GAP_CSS_PIXELS = SATELLITE_APPEARANCE.hoverRing.gapCssPixels;
+const SATELLITE_HOVER_RING_WIDTH_CSS_PIXELS = SATELLITE_APPEARANCE.hoverRing.widthCssPixels;
 const SATELLITE_HOVER_CHECK_INTERVAL_MS = 1000 / 10;
 const SATELLITE_STATE_STRIDE = 4;
 const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3.5;
@@ -65,7 +59,7 @@ interface OrbitMesh {
 interface HoverOptions {
     clientX?: number | null;
     clientY?: number | null;
-    applyHoverDelay?: boolean;
+    applyHoverState?: boolean;
     emphasizedOnly?: boolean;
     hitRadiusCssPixels?: number;
 }
@@ -114,9 +108,8 @@ export class SatelliteLayer {
 
     /** HOVER STATE */
     private hoveredSatelliteIndex = -1;
-    private hoverCandidateIndex = -1;
-    private hoverCandidateStartedAt = 0;
     private lastHoverCheckTime = 0;
+    private hoverCheckPending = false;
     private pointerClientX: number | null = null;
     private pointerClientY: number | null = null;
 
@@ -238,9 +231,8 @@ export class SatelliteLayer {
         if (!satelliteLayoutUnchanged) {
             this.resetAppearanceAnimations(snapshotSatelliteCount);
             this.hoveredSatelliteIndex = -1;
-            this.hoverCandidateIndex = -1;
-            this.hoverCandidateStartedAt = 0;
             this.lastHoverCheckTime = 0;
+            this.hoverCheckPending = true;
         }
 
         const satelliteState = satelliteLayoutUnchanged
@@ -426,9 +418,8 @@ export class SatelliteLayer {
         if (this.selectedSatelliteCatalogIndex === catalogIndex) return;
         this.selectedSatelliteCatalogIndex = catalogIndex;
         this.hoveredSatelliteIndex = -1;
-        this.hoverCandidateIndex = -1;
-        this.hoverCandidateStartedAt = 0;
         this.lastHoverCheckTime = 0;
+        this.hoverCheckPending = true;
 
         let satelliteStateChanged = false;
         let opacityChanged = false;
@@ -496,8 +487,8 @@ export class SatelliteLayer {
         const vertexCount = segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE;
         const progressStep = 1 / (orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1);
 
-        // Refresh the active path in place so its first sample continues to meet the live dot,
-        // without deleting the visible orbit or restarting its reveal animation.
+        // Refresh the active path in place so the sample at the current simulation time stays
+        // aligned with the live dot, without restarting its reveal animation.
         if (isSameSatellite && this.selectedOrbit) {
             const currentOrbit = this.selectedOrbit;
             this.gl.bindBuffer(this.gl.ARRAY_BUFFER, currentOrbit.buffer);
@@ -576,6 +567,7 @@ export class SatelliteLayer {
     setPointerPosition(clientX: number, clientY: number): void {
         this.pointerClientX = clientX;
         this.pointerClientY = clientY;
+        this.hoverCheckPending = true;
         this.onInvalidate();
     }
 
@@ -697,7 +689,7 @@ export class SatelliteLayer {
     clearPointerPosition(): void {
         this.pointerClientX = null;
         this.pointerClientY = null;
-        const shouldRedraw = this.hoveredSatelliteIndex >= 0 || this.hoverCandidateIndex >= 0;
+        const shouldRedraw = this.hoveredSatelliteIndex >= 0;
         this.resetHover();
         if (shouldRedraw) this.onInvalidate();
     }
@@ -912,7 +904,7 @@ export class SatelliteLayer {
         const markerIndex = this.updateHoveredSatellite(view, {
             clientX,
             clientY,
-            applyHoverDelay: false,
+            applyHoverState: false,
             emphasizedOnly: false,
             hitRadiusCssPixels: SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS
         });
@@ -929,7 +921,7 @@ export class SatelliteLayer {
             this.onSatelliteClick(null);
             return;
         }
-        // Only select a satellite whose delayed active or selected marker is emphasized.
+        // Only select a satellite whose active or selected marker is emphasized.
         if (markerIndex !== this.hoveredSatelliteIndex) return;
         this.onSatelliteClick(catalogIndex ?? null);
     }
@@ -952,12 +944,12 @@ export class SatelliteLayer {
         const {
             clientX = this.pointerClientX,
             clientY = this.pointerClientY,
-            applyHoverDelay = true,
+            applyHoverState = true,
             emphasizedOnly = true,
             hitRadiusCssPixels = SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS
         } = options;
         if (clientX === null || clientY === null || this.satelliteCount === 0) {
-            if (applyHoverDelay) this.resetHover();
+            if (applyHoverState) this.resetHover();
             return -1;
         }
 
@@ -967,16 +959,20 @@ export class SatelliteLayer {
         const pointerX = (clientX - bounds.left) * pixelRatioX;
         const pointerY = (clientY - bounds.top) * pixelRatioY;
         if (pointerX < 0 || pointerX > view.width || pointerY < 0 || pointerY > view.height) {
-            if (applyHoverDelay) this.resetHover();
+            if (applyHoverState) this.resetHover();
             return -1;
         }
 
         const now = performance.now();
-        if (applyHoverDelay) {
-            if (now - this.lastHoverCheckTime < SATELLITE_HOVER_CHECK_INTERVAL_MS) {
+        if (applyHoverState) {
+            if (
+                !this.hoverCheckPending &&
+                now - this.lastHoverCheckTime < SATELLITE_HOVER_CHECK_INTERVAL_MS
+            ) {
                 return this.hoveredSatelliteIndex;
             }
             this.lastHoverCheckTime = now;
+            this.hoverCheckPending = false;
         }
 
         const hitRadiusSquared = hitRadiusCssPixels ** 2;
@@ -1068,17 +1064,9 @@ export class SatelliteLayer {
             }
         }
 
-        if (!applyHoverDelay) return nearestIndex;
-        if (nearestIndex !== this.hoverCandidateIndex) {
-            this.hoverCandidateIndex = nearestIndex;
-            this.hoverCandidateStartedAt = now;
-        }
-        const nextHoveredSatelliteIndex =
-            nearestIndex >= 0 && now - this.hoverCandidateStartedAt >= SATELLITE_HOVER_DELAY_MS
-                ? nearestIndex
-                : -1;
-        if (this.hoveredSatelliteIndex !== nextHoveredSatelliteIndex) {
-            this.hoveredSatelliteIndex = nextHoveredSatelliteIndex;
+        if (!applyHoverState) return nearestIndex;
+        if (this.hoveredSatelliteIndex !== nearestIndex) {
+            this.hoveredSatelliteIndex = nearestIndex;
         }
         return nearestIndex;
     }
@@ -1156,22 +1144,17 @@ export class SatelliteLayer {
     }
 
     private getOpacity(isSelected: boolean, isEmphasized: boolean): number {
-        if (isSelected) return SELECTED_SATELLITE_OPACITY;
-        return isEmphasized ? EMPHASIZED_SATELLITE_OPACITY : DEEMPHASIZED_SATELLITE_OPACITY;
+        return getSatelliteParticleAppearance(isSelected, isEmphasized).opacity;
     }
 
     private getPointSize(isSelected: boolean, isEmphasized: boolean): number {
-        if (isSelected) return SELECTED_SATELLITE_POINT_SIZE_CSS_PIXELS;
-        return isEmphasized
-            ? EMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS
-            : DEEMPHASIZED_SATELLITE_POINT_SIZE_CSS_PIXELS;
+        return getSatelliteParticleAppearance(isSelected, isEmphasized).pointSizeCssPixels;
     }
 
     private resetHover(): void {
         this.hoveredSatelliteIndex = -1;
-        this.hoverCandidateIndex = -1;
-        this.hoverCandidateStartedAt = 0;
         this.lastHoverCheckTime = 0;
+        this.hoverCheckPending = false;
     }
 
     private uploadSatelliteTimings(

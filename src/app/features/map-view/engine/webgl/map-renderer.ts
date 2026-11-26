@@ -26,6 +26,7 @@ import { UserLocationLayer } from "./user-location-layer";
 import { SunLayer } from "./sun-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
+import { getViewportCenterOffset } from "../../../../shared/utils/viewport-center-offset";
 import type {
     CameraGoToOptions,
     CameraPan,
@@ -98,6 +99,7 @@ export class MapRenderer implements MapRendererPort {
     private animationFrame = 0;
     private isDestroyed = false;
     private isFailed = false;
+    private isViewActive = true;
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
     private centeredSatelliteCatalogIndex: number | null = null;
     private followedSatelliteCatalogIndex: number | null = null;
@@ -216,6 +218,17 @@ export class MapRenderer implements MapRendererPort {
         if (this.isDestroyed || this.isFailed) return;
         this.satellitePositionSnapshot = snapshot;
         this.satelliteLayer.setPositions(snapshot);
+    }
+
+    setViewActive(active: boolean): void {
+        if (this.isDestroyed || this.isFailed || this.isViewActive === active) return;
+        this.isViewActive = active;
+        if (!active) {
+            this.cancelScheduledFrame();
+            return;
+        }
+        this.baseSceneDirty = true;
+        this.scheduleFrame();
     }
 
     setSatellitePositionStreamEvent(event: SatellitePositionStreamEvent): void {
@@ -425,22 +438,13 @@ export class MapRenderer implements MapRendererPort {
         const width = Math.max(1, Math.round(bounds.width * pixelRatio));
         const height = Math.max(1, Math.round(bounds.height * pixelRatio));
         const viewportBounds = this.viewport?.getBoundingClientRect();
-        const centerOffsetX = viewportBounds
-            ? (viewportBounds.left + viewportBounds.width / 2 - (bounds.left + bounds.width / 2)) *
-              (width / Math.max(bounds.width, 1))
-            : 0;
-        const centerOffsetY = viewportBounds
-            ? (bounds.top + bounds.height / 2 - (viewportBounds.top + viewportBounds.height / 2)) *
-              (height / Math.max(bounds.height, 1))
-            : 0;
-        const roundedCenterOffsetX = Math.round(centerOffsetX);
-        const roundedCenterOffsetY = Math.round(centerOffsetY);
+        const centerOffset = getViewportCenterOffset(bounds, viewportBounds, width, height);
         if (this.canvas.width !== width || this.canvas.height !== height) {
             this.canvas.width = width;
             this.canvas.height = height;
         }
 
-        this.camera.resize(width, height, pixelRatio, roundedCenterOffsetX, roundedCenterOffsetY);
+        this.camera.resize(width, height, pixelRatio, centerOffset.x, centerOffset.y);
         this.gl.viewport(0, 0, width, height);
         this.resizeSceneFramebuffer(width, height);
     };
@@ -622,12 +626,18 @@ export class MapRenderer implements MapRendererPort {
     }
 
     private scheduleFrame(): void {
-        if (this.isDestroyed || this.isFailed || document.hidden) return;
+        if (this.isDestroyed || this.isFailed || !this.isViewActive || document.hidden) return;
         this.scheduleContinuousFrame();
     }
 
     private scheduleContinuousFrame(): void {
-        if (this.isDestroyed || this.isFailed || document.hidden || this.animationFrame !== 0)
+        if (
+            this.isDestroyed ||
+            this.isFailed ||
+            !this.isViewActive ||
+            document.hidden ||
+            this.animationFrame !== 0
+        )
             return;
         this.animationFrame = requestAnimationFrame(this.renderFrame);
     }
@@ -640,7 +650,7 @@ export class MapRenderer implements MapRendererPort {
     /** FRAME HANDLER */
     private readonly renderFrame = (time: number): void => {
         this.animationFrame = 0;
-        if (this.isDestroyed || this.isFailed) return;
+        if (this.isDestroyed || this.isFailed || !this.isViewActive) return;
         this.updateSimulationTimeForFrame();
 
         const coverageTransitionActive = this.satelliteCoverageLayer.advanceTransition(time);

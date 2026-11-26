@@ -34,6 +34,7 @@ export interface MapCameraApi {
 }
 
 export type MapLayer = "dayNight" | "labels" | "grid" | "coverage";
+export type DashboardView = "polar" | "globe" | "map";
 
 /** Renderer operations available to the app-facing map facade. */
 export interface MapRendererPort {
@@ -64,6 +65,9 @@ export class MapApi {
 
     private readonly modeState = signal<MapViewMode>("globe");
     readonly mode = this.modeState.asReadonly();
+
+    private readonly activeViewState = signal<DashboardView>("globe");
+    readonly activeView = this.activeViewState.asReadonly();
 
     private readonly dayNightEnabledState = signal(false);
     readonly dayNightEnabled = this.dayNightEnabledState.asReadonly();
@@ -144,8 +148,18 @@ export class MapApi {
     }
 
     setMode(mode: MapViewMode): void {
-        this.requireRenderer().setMode(mode);
+        this.renderer?.setMode(mode);
         this.modeState.set(mode);
+        this.activeViewState.set(mode === "globe" ? "globe" : "map");
+    }
+
+    setActiveView(view: DashboardView): void {
+        if (view === "polar") {
+            this.activeViewState.set(view);
+            return;
+        }
+
+        this.setMode(view === "map" ? "mercator" : "globe");
     }
 
     setLayerEnabled(layer: MapLayer, enabled: boolean): void {
@@ -171,8 +185,13 @@ export class MapApi {
     }
 
     focusSatellite(satelliteId: string): void {
-        const renderer = this.requireRenderer();
         const catalogIndex = this.catalogIndexFor(satelliteId);
+        if (this.activeViewState() === "polar") {
+            this.satellitePositions.stopFollowingSatellite();
+            return;
+        }
+
+        const renderer = this.requireRenderer();
         const snapshot = this.satellitePositions.positions();
         if (!snapshot) {
             throw new MapTargetUnavailableError(
@@ -188,15 +207,15 @@ export class MapApi {
     }
 
     followSatellite(satelliteId: string): void {
-        this.requireRenderer();
         const catalogIndex = this.catalogIndexFor(satelliteId);
+        if (this.activeViewState() !== "polar") this.requireRenderer();
         if (!this.satellitePositions.startFollowingSatellite(catalogIndex)) {
             throw new MapTargetUnavailableError(`Satellite ${satelliteId} cannot be followed.`);
         }
     }
 
     stopFollowingSatellite(): void {
-        this.requireRenderer();
+        if (this.activeViewState() !== "polar") this.requireRenderer();
         this.satellitePositions.stopFollowingSatellite();
     }
 

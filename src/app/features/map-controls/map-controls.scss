@@ -64,6 +64,10 @@
             transform: translateX(var(--view-item-step));
         }
 
+        &.box__view-highlight--polar {
+            transform: translateX(0);
+        }
+
         &.box__view-highlight--map {
             transform: translateX(calc(var(--view-item-step) + var(--view-item-step)));
         }

@@ -1,11 +1,19 @@
 <div class="interface">
-    <app-menu-bar/>
+    <app-menu-bar />
 
     <div class="body">
         <app-search-panel></app-search-panel>
 
         <div class="viewport">
-            <app-map-view></app-map-view>
+            <app-map-view [viewActive]="mapApi.activeView() !== 'polar'"></app-map-view>
+
+            @defer (when mapApi.activeView() === "polar") {
+                <app-polar-plot-view
+                    [viewActive]="mapApi.activeView() === 'polar'"
+                ></app-polar-plot-view>
+            } @placeholder {
+                <div></div>
+            }
 
             <app-map-controls></app-map-controls>
         </div>
