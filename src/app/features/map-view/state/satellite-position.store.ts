@@ -162,16 +162,20 @@ export class SatellitePositionStore implements OnDestroy {
     setSimulationClock(simulationTime: number, playing: boolean, rate: number): void {
         const sentAt = monotonicTimestamp();
         const previous = this.lastWorkerClockSync;
+        let timeJump = false;
         if (previous) {
             const elapsed = sentAt - previous.sentAt;
             const expectedSimulationTime =
                 previous.simulationTime + (previous.playing ? elapsed * previous.rate : 0);
             const tolerance = Math.max(1000, rate * 25);
             const clockJump = Math.abs(simulationTime - expectedSimulationTime) > tolerance;
+            timeJump = clockJump;
             const playbackChanged = previous.playing !== playing || previous.rate !== rate;
             const syncDue = elapsed >= WORKER_CLOCK_SYNC_INTERVAL_MS;
             if (!clockJump && !playbackChanged && !syncDue) return;
             if (clockJump) {
+                // Only a true time jump invalidates sampled positions. Playback rate changes
+                // alter how quickly we move through the same valid time-based trajectory.
                 this.clockRevision += 1;
                 this.activePositionBatchId = -1;
             }
@@ -184,6 +188,7 @@ export class SatellitePositionStore implements OnDestroy {
             playing,
             rate,
             clockRevision: this.clockRevision,
+            timeJump,
             sentAt
         });
     }

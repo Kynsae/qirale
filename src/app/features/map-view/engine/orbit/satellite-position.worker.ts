@@ -12,7 +12,10 @@ import {
     type SatRec
 } from "satellite.js";
 import { buildSatelliteRecords } from "./satellite-records";
-import { packSatellitePositions } from "./satellite-position-geometry";
+import {
+    packSatellitePositionBridge,
+    packSatellitePositions
+} from "./satellite-position-geometry";
 import { mercatorY } from "../geometry/projection";
 import type {
     SatellitePositionSnapshot,
@@ -85,6 +88,7 @@ let positionUpdateRequestedAllowPaused = false;
 let lastPublishedPositionRevision = -1;
 let positionStreamAllowed = false;
 let atomicPositionUpdateRequired = false;
+let exactPositionPreviewRequired = false;
 
 workerScope.onmessage = ({ data }): void => {
     if (data.type === "initialize") {
@@ -140,22 +144,25 @@ workerScope.onmessage = ({ data }): void => {
             (timeDelta < -clockSyncToleranceMs ||
                 Math.abs(timeDelta) > CLOCK_DISCONTINUITY_THRESHOLD_MS);
         const clockRevisionChanged = data.clockRevision !== simulationClockRevision;
+        const positionEpochChanged =
+            timeDiscontinuity || clockRevisionChanged || data.timeJump;
         simulationTime = correctedSimulationTime;
         simulationClockMonotonicTime = performance.now();
         lastClockMessageSentAt = data.sentAt;
         simulationClockRevision = data.clockRevision;
         simulationPlaying = data.playing;
         playbackRate = data.rate;
-        if (timeDiscontinuity || clockRevisionChanged) {
+        if (positionEpochChanged) {
             lastPositionSampleTime = undefined;
             lastPositionSampleDurationMs = undefined;
             positionUpdateGeneration += 1;
+            positionStreamAllowed = false;
             atomicPositionUpdateRequired = true;
         }
-        if (timeDiscontinuity) positionStreamAllowed = false;
-        // Refresh the selected path immediately on a clock jump. A reset can also change the
-        // playback rate, which suppresses timeDiscontinuity above, so use the clock revision too.
-        if (timeDiscontinuity || clockRevisionChanged) {
+        if (data.timeJump || timeDiscontinuity) exactPositionPreviewRequired = true;
+        // Refresh every position at the new playback epoch. The sample window depends on rate,
+        // so keep the old complete snapshot visible until the new complete one is ready.
+        if (positionEpochChanged) {
             lastOrbitCenterTime = 0;
             if (selectedOrbitCatalogIndex !== null) {
                 publishOrbit(
@@ -174,17 +181,17 @@ workerScope.onmessage = ({ data }): void => {
             }
             if (
                 !documentUpdatesPaused &&
-                (timeDiscontinuity || clockRevisionChanged) &&
+                positionEpochChanged &&
                 catalogReady
             ) {
                 schedulePositionUpdate(0, true);
             }
         } else if (catalogReady) {
-            if (timeDiscontinuity || clockRevisionChanged) {
+            if (positionEpochChanged) {
                 schedulePositionUpdate(0);
-            } else if (!wasPlaying || rateChanged) {
-                // Recompute the refresh deadline for the new playback rate without rebuilding
-                // the currently displayed SGP4 samples.
+            } else if (rateChanged || playbackChanged) {
+                // Reuse valid time-based SGP4 samples. Only pull the next refresh deadline
+                // forward for the faster clock; do not wait for a full catalog rebuild.
                 stopPeriodicUpdates();
                 startPeriodicUpdates();
             } else {
@@ -265,13 +272,67 @@ async function initializeCatalog(
         const snapshotClockRevision = simulationClockRevision;
         const propagationTime = getCurrentSimulationTime();
         const sampleDurationMs = getPositionSampleDurationMs(propagationTime);
-        const computeStartedAt = performance.now();
         const batchId = updateGeneration;
         const hasPreviousSnapshot = lastPublishedPositionRevision === snapshotRevision;
         const streamChunks =
             positionStreamAllowed && hasPreviousSnapshot && !atomicPositionUpdateRequired;
         const announcePositionBatch =
             hasPreviousSnapshot && (streamChunks || atomicPositionUpdateRequired);
+
+        if (exactPositionPreviewRequired) {
+            const previewDurationMs =
+                Math.max(100, lastPositionComputeDurationMs * POSITION_SAMPLE_LATENCY_MARGIN) *
+                Math.max(playbackRate, Number.EPSILON);
+            propagator.setSatRecs(records);
+            propagator.setDates([
+                new Date(propagationTime),
+                new Date(propagationTime + previewDurationMs)
+            ]);
+            propagator.run({ eci: { communityDecayCheckEnabled: true } });
+            const raw = propagator.getRawOutput();
+            const previewPositions = new Float32Array(
+                records.length * SATELLITE_POSITION_STRIDE
+            );
+            const previewActiveSatelliteMask = new Uint8Array(records.length);
+            const previewCatalogIndices = new Uint32Array(records.length);
+            const previewValidPositionMask = new Uint8Array(records.length);
+            const previewSampleTimings = new Float32Array(records.length * 2);
+            for (let satellite = 0; satellite < records.length; satellite += 1) {
+                previewSampleTimings[satellite * 2 + 1] = previewDurationMs;
+            }
+            packSatellitePositionBridge(
+                raw.ecfPosition,
+                raw.geodeticPosition,
+                raw.eci.error,
+                records.length,
+                recordIndices,
+                snapshotActiveSatelliteIndices,
+                previewActiveSatelliteMask,
+                previewCatalogIndices,
+                previewValidPositionMask,
+                previewPositions
+            );
+            if (updateGeneration !== positionUpdateGeneration) return;
+            postSnapshot({
+                revision: snapshotRevision,
+                clockRevision: snapshotClockRevision,
+                sampleTime: propagationTime,
+                sampleDurationMs: previewDurationMs,
+                sampleTimings: previewSampleTimings,
+                positions: previewPositions,
+                validPositionMask: previewValidPositionMask,
+                activeSatelliteMask: previewActiveSatelliteMask,
+                catalogIndices: previewCatalogIndices
+            });
+            exactPositionPreviewRequired = false;
+
+            // Give the main thread a chance to install the exact scene positions before the
+            // more expensive trajectory window is built in rate-aware chunks.
+            await yieldWorkerTurn();
+            if (updateGeneration !== positionUpdateGeneration) return;
+        }
+
+        const computeStartedAt = performance.now();
         propagator.setDates(
             Array.from(
                 { length: SATELLITE_POSITION_SAMPLE_COUNT },

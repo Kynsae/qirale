@@ -85,6 +85,8 @@ export type SatellitePropagationRequest =
           playing: boolean;
           rate: number;
           clockRevision: number;
+          /** True when the requested time jumped and needs an immediate exact-position preview. */
+          timeJump: boolean;
           sentAt: number;
       }
     | {
