@@ -9,8 +9,8 @@ import { AppLoaderService, APP_LOAD_TASK_IDS } from "../../../shared/services/ap
 type MapWorkerResponse =
     { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
 
-// Fifteen map resources plus the renderer setup performed after they finish loading.
-const MAP_ASSET_LOAD_STEPS = 16;
+// Nineteen map resources plus the renderer setup performed after they finish loading.
+const MAP_ASSET_LOAD_STEPS = 20;
 
 @Service()
 export class MapAssetsData {
@@ -36,6 +36,10 @@ export class MapAssetsData {
                 countryLabels,
                 landVertex,
                 landFragment,
+                mercatorOceanVertex,
+                mercatorOceanFragment,
+                mercatorSunlightVertex,
+                mercatorSunlightFragment,
                 borderVertex,
                 borderFragment,
                 globeVertex,
@@ -52,6 +56,10 @@ export class MapAssetsData {
                 track(loadCountryLabels()),
                 track(loadShaderSource("mercator-land.vert.glsl")),
                 track(loadShaderSource("mercator-land.frag.glsl")),
+                track(loadShaderSource("mercator-ocean.vert.glsl")),
+                track(loadShaderSource("mercator-ocean.frag.glsl")),
+                track(loadShaderSource("mercator-sunlight.vert.glsl")),
+                track(loadShaderSource("mercator-sunlight.frag.glsl")),
                 track(loadShaderSource("mercator-borders.vert.glsl")),
                 track(loadShaderSource("mercator-borders.frag.glsl")),
                 track(loadShaderSource("globe-geometry.vert.glsl")),
@@ -71,6 +79,10 @@ export class MapAssetsData {
                 shaders: {
                     landVertex,
                     landFragment,
+                    mercatorOceanVertex,
+                    mercatorOceanFragment,
+                    mercatorSunlightVertex,
+                    mercatorSunlightFragment,
                     borderVertex,
                     borderFragment,
                     globeVertex,

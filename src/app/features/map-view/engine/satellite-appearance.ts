@@ -1,6 +1,6 @@
 export const SATELLITE_APPEARANCE = Object.freeze({
     pointSizeCssPixels: Object.freeze({ selected: 10, default: 2.5 }),
-    opacity: Object.freeze({ selected: 1, emphasized: 0.85, deemphasized: 0.45 }),
+    opacity: Object.freeze({ selected: 1, emphasized: 0.85, deemphasized: 0.35 }),
     grayLevel: Object.freeze({ selected: 1, emphasized: 0.8, deemphasized: 0.3 }),
     hoverRing: Object.freeze({ gapCssPixels: 4, widthCssPixels: 2 })
 });

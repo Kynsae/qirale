@@ -29,6 +29,8 @@ interface MeshCollection {
 export class MapSurfaceLayer {
     /** GPU RESOURCES */
     private landProgram?: WebGLProgram;
+    private mercatorOceanProgram?: WebGLProgram;
+    private mercatorSunlightProgram?: WebGLProgram;
     private borderProgram?: WebGLProgram;
     private globeGeometryProgram?: WebGLProgram;
     private atmosphereProgram?: WebGLProgram;
@@ -45,6 +47,8 @@ export class MapSurfaceLayer {
     get isReady(): boolean {
         return Boolean(
             this.landProgram &&
+            this.mercatorOceanProgram &&
+            this.mercatorSunlightProgram &&
             this.borderProgram &&
             this.globeGeometryProgram &&
             this.atmosphereProgram &&
@@ -54,6 +58,16 @@ export class MapSurfaceLayer {
 
     loadAssets({ landMeshes, shaders }: MapAssets): void {
         this.landProgram = createShaderProgram(this.gl, shaders.landVertex, shaders.landFragment);
+        this.mercatorOceanProgram = createShaderProgram(
+            this.gl,
+            shaders.mercatorOceanVertex,
+            shaders.mercatorOceanFragment
+        );
+        this.mercatorSunlightProgram = createShaderProgram(
+            this.gl,
+            shaders.mercatorSunlightVertex,
+            shaders.mercatorSunlightFragment
+        );
         this.borderProgram = createShaderProgram(
             this.gl,
             shaders.borderVertex,
@@ -89,8 +103,12 @@ export class MapSurfaceLayer {
             return;
         }
 
-        this.drawMercatorLand(view, meshes);
-        const program = this.borderProgram;
+        if (dayNightAmount > 0) {
+            this.drawMercatorOcean(view, dayNightAmount, sunDirection);
+        }
+        this.drawMercatorLand(view, dayNightAmount, sunDirection, meshes);
+        const sunlightProgram = dayNightAmount > 0 ? this.mercatorSunlightProgram : undefined;
+        const program = sunlightProgram ?? this.borderProgram;
         if (!program) return;
         this.gl.useProgram(program);
         this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
@@ -102,6 +120,7 @@ export class MapSurfaceLayer {
             view.centerOffsetClipY
         );
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
+        if (sunlightProgram) this.setMercatorSunlightUniforms(program, dayNightAmount, sunDirection);
         this.bindings.setUniform4f(program, "u_color", MAP_BORDER_COLOR);
         this.gl.lineWidth(1);
         for (const offset of view.wrapOffsets) {
@@ -122,6 +141,8 @@ export class MapSurfaceLayer {
 
     destroy(): void {
         if (this.landProgram) this.gl.deleteProgram(this.landProgram);
+        if (this.mercatorOceanProgram) this.gl.deleteProgram(this.mercatorOceanProgram);
+        if (this.mercatorSunlightProgram) this.gl.deleteProgram(this.mercatorSunlightProgram);
         if (this.borderProgram) this.gl.deleteProgram(this.borderProgram);
         if (this.globeGeometryProgram) this.gl.deleteProgram(this.globeGeometryProgram);
         if (this.atmosphereProgram) this.gl.deleteProgram(this.atmosphereProgram);
@@ -171,8 +192,14 @@ export class MapSurfaceLayer {
         }
     }
 
-    private drawMercatorLand(view: MapCameraView, meshes: MeshCollection): void {
-        const program = this.landProgram;
+    private drawMercatorLand(
+        view: MapCameraView,
+        dayNightAmount: number,
+        sunDirection: Float32Array,
+        meshes: MeshCollection
+    ): void {
+        const sunlightProgram = dayNightAmount > 0 ? this.mercatorSunlightProgram : undefined;
+        const program = sunlightProgram ?? this.landProgram;
         if (!program) return;
         this.gl.useProgram(program);
         this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
@@ -184,6 +211,7 @@ export class MapSurfaceLayer {
             view.centerOffsetClipY
         );
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
+        if (sunlightProgram) this.setMercatorSunlightUniforms(program, dayNightAmount, sunDirection);
 
         for (const offset of view.wrapOffsets) {
             this.bindings.setUniform1f(program, "u_wrapOffset", offset);
@@ -199,6 +227,52 @@ export class MapSurfaceLayer {
                 );
             }
         }
+    }
+
+    private drawMercatorOcean(
+        view: MapCameraView,
+        dayNightAmount: number,
+        sunDirection: Float32Array
+    ): void {
+        const program = this.mercatorOceanProgram;
+        if (!program) return;
+        this.gl.useProgram(program);
+        this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
+        this.bindings.setUniform2f(program, "u_mapCenter", view.centerLongitude, view.centerMercatorY);
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightAmount);
+        this.bindings.setUniform3f(
+            program,
+            "u_sunDirection",
+            sunDirection[0],
+            sunDirection[1],
+            sunDirection[2]
+        );
+        this.bindings.bindMesh(program, this.screenQuadBuffer, "a_position", 2);
+        this.gl.enable(this.gl.BLEND);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
+        this.gl.disable(this.gl.BLEND);
+    }
+
+    private setMercatorSunlightUniforms(
+        program: WebGLProgram,
+        dayNightAmount: number,
+        sunDirection: Float32Array
+    ): void {
+        this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightAmount);
+        this.bindings.setUniform3f(
+            program,
+            "u_sunDirection",
+            sunDirection[0],
+            sunDirection[1],
+            sunDirection[2]
+        );
     }
 
     private drawGlobeBorders(

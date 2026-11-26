@@ -5,6 +5,10 @@ import type { MapCountryLabel } from "../../models/map-country-label.model";
 export interface MapShaderSources {
     landVertex: string;
     landFragment: string;
+    mercatorOceanVertex: string;
+    mercatorOceanFragment: string;
+    mercatorSunlightVertex: string;
+    mercatorSunlightFragment: string;
     borderVertex: string;
     borderFragment: string;
     globeVertex: string;
