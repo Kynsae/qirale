@@ -1,0 +1,15 @@
+@use "transitions" as *;
+
+.container {
+    position: fixed;
+    width: 100vw;
+    height: 100vh;
+    background-color: var(--surface-000);
+
+    transition: main(opacity);
+
+    &--hide {
+        opacity: 0;
+        pointer-events: none;
+    }
+}

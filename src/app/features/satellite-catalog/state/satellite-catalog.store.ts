@@ -4,6 +4,7 @@ import type { SatelliteNetwork } from "../domain/satellite-networks.data";
 import type { SatelliteType } from "../domain/satellite-types.data";
 import type { Satellite } from "../domain/satellite.model";
 import { SatelliteCatalogData } from "../data-access/satellite-catalog.data";
+import { AppLoaderService, APP_LOAD_TASK_IDS } from "../../../shared/services/app-loader.service";
 
 export interface SatelliteFilters {
     networks: readonly SatelliteNetwork[];
@@ -36,6 +37,7 @@ interface IndexedSatellite {
 export class SatelliteCatalogStore {
     /** SERVICES */
     private readonly data = inject(SatelliteCatalogData);
+    private readonly appLoader = inject(AppLoaderService);
 
     /** SIGNALS */
     private readonly _searchQuery = signal("");
@@ -115,6 +117,14 @@ export class SatelliteCatalogStore {
     });
 
     constructor() {
+        effect(() => {
+            const status = this.loadStatus();
+            if (status === "resolved") {
+                this.appLoader.completeTask(APP_LOAD_TASK_IDS.satelliteCatalog);
+            } else if (status === "error") {
+                this.appLoader.failTask(APP_LOAD_TASK_IDS.satelliteCatalog, this.loadError());
+            }
+        });
         effect(() => {
             const error = this.loadError();
             if (error) console.error("Could not load the local satellite data.", error);

@@ -1,56 +1,39 @@
-import { Service } from "@angular/core";
+import { Service, inject } from "@angular/core";
 import type { MapAssets } from "../engine/assets/map-assets.model";
 import type { LandMeshes } from "../engine/geometry/map-geometry.model";
 import { parseCitiesCsv } from "./parse-cities-csv";
 import { parseCountriesCsv } from "./parse-countries-csv";
 import { publicAssetUrl } from "../../../shared/utils/public-asset-url";
+import { AppLoaderService, APP_LOAD_TASK_IDS } from "../../../shared/services/app-loader.service";
 
 type MapWorkerResponse =
     { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
 
+// Fifteen map resources plus the renderer setup performed after they finish loading.
+const MAP_ASSET_LOAD_STEPS = 16;
+
 @Service()
 export class MapAssetsData {
+    private readonly appLoader = inject(AppLoaderService);
+
     async load(): Promise<MapAssets> {
         const shapefileUrl = publicAssetUrl("map-view/data/ne_50m_admin_0_countries.shp");
-        const [
-            landMeshes,
-            cities,
-            countryLabels,
-            landVertex,
-            landFragment,
-            borderVertex,
-            borderFragment,
-            globeVertex,
-            globeFragment,
-            atmosphereVertex,
-            atmosphereFragment,
-            satelliteVertex,
-            satelliteFragment,
-            orbitVertex,
-            orbitFragment
-        ] = await Promise.all([
-            this.buildLandMeshesInWorker(shapefileUrl),
-            loadCities(),
-            loadCountryLabels(),
-            loadShaderSource("mercator-land.vert.glsl"),
-            loadShaderSource("mercator-land.frag.glsl"),
-            loadShaderSource("mercator-borders.vert.glsl"),
-            loadShaderSource("mercator-borders.frag.glsl"),
-            loadShaderSource("globe-geometry.vert.glsl"),
-            loadShaderSource("globe-geometry.frag.glsl"),
-            loadShaderSource("atmosphere.vert.glsl"),
-            loadShaderSource("atmosphere.frag.glsl"),
-            loadShaderSource("satellite-points.vert.glsl"),
-            loadShaderSource("satellite-points.frag.glsl"),
-            loadShaderSource("satellite-orbit.vert.glsl"),
-            loadShaderSource("satellite-orbit.frag.glsl")
-        ]);
+        let completedLoads = 0;
+        const track = <T>(promise: Promise<T>): Promise<T> =>
+            promise.then((value) => {
+                completedLoads += 1;
+                this.appLoader.reportProgress(
+                    APP_LOAD_TASK_IDS.mapAssets,
+                    completedLoads / MAP_ASSET_LOAD_STEPS
+                );
+                return value;
+            });
 
-        return {
-            landMeshes,
-            cities,
-            countryLabels,
-            shaders: {
+        try {
+            const [
+                landMeshes,
+                cities,
+                countryLabels,
                 landVertex,
                 landFragment,
                 borderVertex,
@@ -63,8 +46,47 @@ export class MapAssetsData {
                 satelliteFragment,
                 orbitVertex,
                 orbitFragment
-            }
-        };
+            ] = await Promise.all([
+                track(this.buildLandMeshesInWorker(shapefileUrl)),
+                track(loadCities()),
+                track(loadCountryLabels()),
+                track(loadShaderSource("mercator-land.vert.glsl")),
+                track(loadShaderSource("mercator-land.frag.glsl")),
+                track(loadShaderSource("mercator-borders.vert.glsl")),
+                track(loadShaderSource("mercator-borders.frag.glsl")),
+                track(loadShaderSource("globe-geometry.vert.glsl")),
+                track(loadShaderSource("globe-geometry.frag.glsl")),
+                track(loadShaderSource("atmosphere.vert.glsl")),
+                track(loadShaderSource("atmosphere.frag.glsl")),
+                track(loadShaderSource("satellite-points.vert.glsl")),
+                track(loadShaderSource("satellite-points.frag.glsl")),
+                track(loadShaderSource("satellite-orbit.vert.glsl")),
+                track(loadShaderSource("satellite-orbit.frag.glsl"))
+            ]);
+
+            return {
+                landMeshes,
+                cities,
+                countryLabels,
+                shaders: {
+                    landVertex,
+                    landFragment,
+                    borderVertex,
+                    borderFragment,
+                    globeVertex,
+                    globeFragment,
+                    atmosphereVertex,
+                    atmosphereFragment,
+                    satelliteVertex,
+                    satelliteFragment,
+                    orbitVertex,
+                    orbitFragment
+                }
+            };
+        } catch (error) {
+            this.appLoader.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
+            throw error;
+        }
     }
 
     private buildLandMeshesInWorker(shapefileUrl: string): Promise<LandMeshes> {
