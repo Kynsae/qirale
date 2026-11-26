@@ -33,7 +33,6 @@ flat out float v_pointSize;
 flat out float v_renderedSize;
 flat out float v_opacity;
 flat out float v_isActive;
-out float v_relativeLongitude;
 
 const float PI = 3.1415926535897932384626433832795;
 const float EARTH_POLAR_RADIUS_RATIO = 0.9966471893352525;
@@ -172,7 +171,6 @@ void main() {
     2.0 * (u_hoverRingGap + 1.5 * u_hoverRingWidth) * v_isHovered;
   if (a_state.w < 0.5 && !hasPositionOverride) {
     v_visible = 0.0;
-    v_relativeLongitude = 0.0;
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     gl_PointSize = 1.0;
     return;
@@ -188,7 +186,6 @@ void main() {
     bool outsideEarthSilhouette = projectedRadiusSquared > 1.0;
     bool inFrontOfEarth = viewPosition.z >= nearEarthSurfaceZ - 0.0001;
     v_visible = outsideEarthSilhouette || inFrontOfEarth ? 1.0 : 0.0;
-    v_relativeLongitude = 0.0;
     gl_Position = vec4(
       viewPosition.x * u_globeScale.x + u_centerOffset.x,
       viewPosition.y * u_globeScale.y + u_centerOffset.y,
@@ -200,8 +197,7 @@ void main() {
       ? vec2(u_positionOverride.w, u_positionOverrideMercatorY)
       : interpolateMapPosition(getSatelliteProgress());
     float relativeLongitude = mapPosition.x + u_wrapOffset - u_center.x;
-    v_relativeLongitude = relativeLongitude;
-    v_visible = abs(relativeLongitude) <= PI + 0.000001 ? 1.0 : 0.0;
+    v_visible = 1.0;
     gl_Position = vec4(
       relativeLongitude * u_mapScale.x + u_centerOffset.x,
       (mapPosition.y - u_centerMercatorY) * u_mapScale.y + u_centerOffset.y,

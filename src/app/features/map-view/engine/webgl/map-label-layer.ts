@@ -367,7 +367,6 @@ export class MapLabelLayer {
         let closestDistanceSquared = Number.POSITIVE_INFINITY;
         for (const wrapOffset of view.wrapOffsets) {
             const relativeLongitude = location.longitude + wrapOffset - view.centerLongitude;
-            if (Math.abs(relativeLongitude) > Math.PI + 0.000001) continue;
 
             const candidate = {
                 x:
@@ -380,6 +379,14 @@ export class MapLabelLayer {
                         2 -
                     view.centerOffsetY
             };
+            if (
+                candidate.x < 0 ||
+                candidate.x > view.width ||
+                candidate.y < 0 ||
+                candidate.y > view.height
+            ) {
+                continue;
+            }
             const centerDistanceSquared =
                 (candidate.x - (view.width / 2 + view.centerOffsetX)) ** 2 +
                 (candidate.y - (view.height / 2 - view.centerOffsetY)) ** 2;

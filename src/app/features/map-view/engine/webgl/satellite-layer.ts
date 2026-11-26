@@ -723,7 +723,6 @@ export class SatelliteLayer {
 
         for (const wrapOffset of view.wrapOffsets) {
             const relativeLongitude = mapX + wrapOffset - view.centerLongitude;
-            if (Math.abs(relativeLongitude) > Math.PI + 0.000001) continue;
 
             const candidate = {
                 x:
@@ -1156,7 +1155,6 @@ export class SatelliteLayer {
 
                 for (const wrapOffset of view.wrapOffsets) {
                     const relativeLongitude = mapX + wrapOffset - view.centerLongitude;
-                    if (Math.abs(relativeLongitude) > Math.PI + 0.000001) continue;
                     const wrappedX =
                         (relativeLongitude * view.mapScaleX * view.width) / 2 +
                         view.width / 2 +
@@ -1165,6 +1163,14 @@ export class SatelliteLayer {
                         view.height / 2 -
                         ((mapY - view.centerMercatorY) * view.mapScaleY * view.height) / 2 -
                         view.centerOffsetY;
+                    if (
+                        wrappedX < 0 ||
+                        wrappedX > view.width ||
+                        wrappedY < 0 ||
+                        wrappedY > view.height
+                    ) {
+                        continue;
+                    }
                     const wrapDistanceSquared =
                         ((wrappedX - pointerX) / pixelRatioX) ** 2 +
                         ((wrappedY - pointerY) / pixelRatioY) ** 2;
@@ -1666,14 +1672,8 @@ function getOrbitWrapOffsets(view: MapCameraView, positions: Float32Array): numb
         maxLongitude = Math.max(maxLongitude, longitude);
     }
 
-    const minVisibleRelativeLongitude = Math.max(
-        -Math.PI,
-        (-1 - view.centerOffsetClipX) / view.mapScaleX
-    );
-    const maxVisibleRelativeLongitude = Math.min(
-        Math.PI,
-        (1 - view.centerOffsetClipX) / view.mapScaleX
-    );
+    const minVisibleRelativeLongitude = (-1 - view.centerOffsetClipX) / view.mapScaleX;
+    const maxVisibleRelativeLongitude = (1 - view.centerOffsetClipX) / view.mapScaleX;
     const firstWrap = Math.ceil(
         (view.centerLongitude + minVisibleRelativeLongitude - maxLongitude) / (2 * Math.PI)
     );

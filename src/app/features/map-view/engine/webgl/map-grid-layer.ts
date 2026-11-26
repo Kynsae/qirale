@@ -62,13 +62,11 @@ uniform vec2 u_centerOffset;
 uniform vec2 u_center;
 uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
-out float v_relativeLongitude;
 out float v_dashPosition;
 flat out float v_isSolid;
 
 void main() {
   float relativeLongitude = a_mapPosition.x + u_wrapOffset - u_center.x;
-  v_relativeLongitude = relativeLongitude;
   v_dashPosition = a_lineData.x;
   v_isSolid = a_lineData.y;
   gl_Position = vec4(
@@ -82,17 +80,13 @@ void main() {
 const GRID_MERCATOR_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
-in float v_relativeLongitude;
 in float v_dashPosition;
 flat in float v_isSolid;
 uniform vec4 u_color;
 uniform float u_dashPeriod;
 out vec4 outColor;
 
-const float PI = 3.1415926535897932384626433832795;
-
 void main() {
-  if (abs(v_relativeLongitude) > PI + 0.000001) discard;
   if (v_isSolid < 0.5 && mod(v_dashPosition, u_dashPeriod) > u_dashPeriod * 0.65) discard;
   outColor = u_color;
 }`;

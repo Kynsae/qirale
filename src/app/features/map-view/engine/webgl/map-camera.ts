@@ -570,12 +570,16 @@ export class MapCamera {
     }
 
     private visibleMercatorWrapOffsets(centerLongitude: number): number[] {
-        const visibleHalfWidth =
-            (this.width / 2 + Math.abs(this.centerOffsetX)) / this.mapScalePixels;
-        const firstWrap =
-            Math.floor((centerLongitude - visibleHalfWidth - Math.PI) / (2 * Math.PI)) + 1;
-        const lastWrap =
-            Math.ceil((centerLongitude + visibleHalfWidth + Math.PI) / (2 * Math.PI)) - 1;
+        const minVisibleRelativeLongitude =
+            (-this.width / 2 - this.centerOffsetX) / this.mapScalePixels;
+        const maxVisibleRelativeLongitude =
+            (this.width / 2 - this.centerOffsetX) / this.mapScalePixels;
+        const firstWrap = Math.ceil(
+            (centerLongitude + minVisibleRelativeLongitude - Math.PI) / (2 * Math.PI)
+        );
+        const lastWrap = Math.floor(
+            (centerLongitude + maxVisibleRelativeLongitude + Math.PI) / (2 * Math.PI)
+        );
         const offsets: number[] = [];
         for (let wrap = firstWrap; wrap <= lastWrap; wrap += 1) offsets.push(wrap * 2 * Math.PI);
         return offsets;

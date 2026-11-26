@@ -25,7 +25,6 @@ uniform float u_revealProgress;
 uniform float u_segmentProgressStep;
 
 out float v_visible;
-out float v_relativeLongitude;
 out float v_side;
 out float v_pathProgress;
 out vec3 v_globeViewPosition;
@@ -93,11 +92,6 @@ void main() {
   gl_Position = clipPosition;
   float visibleSegment = u_revealProgress > segmentStartProgress ? 1.0 : 0.0;
   v_visible = visibleSegment;
-  v_relativeLongitude = mix(
-    startRelativeLongitude,
-    mix(startRelativeLongitude, endRelativeLongitude, visibleEndFraction),
-    visibleEndpoint
-  );
   v_globeViewPosition = mix(
     startView,
     mix(startView, endView, visibleEndFraction),

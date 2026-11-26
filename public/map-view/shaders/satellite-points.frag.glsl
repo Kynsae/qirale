@@ -7,17 +7,15 @@ flat in float v_pointSize;
 flat in float v_renderedSize;
 flat in float v_opacity;
 flat in float v_isActive;
-in float v_relativeLongitude;
 uniform float u_hoverRingGap;
 uniform float u_hoverRingWidth;
 out vec4 outColor;
 
-const float PI = 3.1415926535897932384626433832795;
 const float UNSELECTED_OPACITY = 0.55;
 const float SELECTED_OPACITY = 0.85;
 
 void main() {
-  if (v_visible < 0.5 || abs(v_relativeLongitude) > PI + 0.000001) discard;
+  if (v_visible < 0.5) discard;
 
   float radiusInPixels = length(gl_PointCoord * 2.0 - 1.0) * v_renderedSize * 0.5;
   float edgeWidth = max(0.5 * fwidth(radiusInPixels), 0.25);

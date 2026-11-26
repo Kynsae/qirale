@@ -73,7 +73,6 @@ uniform vec2 u_mapScale;
 uniform vec2 u_centerOffset;
 uniform vec2 u_center;
 uniform float u_centerMercatorY;
-uniform float u_wrapOffset;
 uniform vec2 u_viewportSize;
 uniform vec3 u_centerDirection;
 uniform float u_coverageCosine;
@@ -89,13 +88,12 @@ const float PI = 3.1415926535897932384626433832795;
 void main() {
   vec2 clipPosition = (gl_FragCoord.xy / u_viewportSize) * 2.0 - 1.0;
   float relativeLongitude = (clipPosition.x - u_centerOffset.x) / u_mapScale.x;
-  if (abs(relativeLongitude) > PI + 0.000001) discard;
 
   float mercatorY =
     (clipPosition.y - u_centerOffset.y) / u_mapScale.y + u_centerMercatorY;
   if (abs(mercatorY) > PI + 0.000001) discard;
   float latitude = 2.0 * atan(exp(mercatorY)) - PI / 2.0;
-  float longitude = relativeLongitude + u_center.x - u_wrapOffset;
+  float longitude = relativeLongitude + u_center.x;
   vec3 surfacePosition = vec3(
     cos(latitude) * sin(longitude),
     sin(latitude),
@@ -311,9 +309,6 @@ export class SatelliteCoverageLayer {
             COVERAGE_STROKE_WIDTH_CSS_PIXELS * view.pixelRatio
         );
         this.bindings.bindMesh(program, this.screenQuadBuffer, "a_position", 2);
-        for (const offset of view.wrapOffsets) {
-            this.bindings.setUniform1f(program, "u_wrapOffset", offset);
-            this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
-        }
+        this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
     }
 }

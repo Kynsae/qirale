@@ -24,9 +24,6 @@ uniform float u_pixelRatio;
 flat out float v_visible;
 flat out float v_markerSize;
 flat out float v_pixelRatio;
-out float v_relativeLongitude;
-
-const float PI = 3.1415926535897932384626433832795;
 
 void main() {
   v_pixelRatio = u_pixelRatio;
@@ -37,7 +34,6 @@ void main() {
     float projectedRadiusSquared = dot(viewPosition.xy, viewPosition.xy);
     float nearEarthSurfaceZ = sqrt(max(0.0, 1.0 - projectedRadiusSquared));
     v_visible = viewPosition.z >= nearEarthSurfaceZ - 0.0001 ? 1.0 : 0.0;
-    v_relativeLongitude = 0.0;
     gl_Position = vec4(
       viewPosition.x * u_globeScale.x + u_centerOffset.x,
       viewPosition.y * u_globeScale.y + u_centerOffset.y,
@@ -46,8 +42,7 @@ void main() {
     );
   } else {
     float relativeLongitude = a_mapPosition.x + u_wrapOffset - u_center.x;
-    v_relativeLongitude = relativeLongitude;
-    v_visible = abs(relativeLongitude) <= PI + 0.000001 ? 1.0 : 0.0;
+    v_visible = 1.0;
     gl_Position = vec4(
       relativeLongitude * u_mapScale.x + u_centerOffset.x,
       (a_mapPosition.y - u_centerMercatorY) * u_mapScale.y + u_centerOffset.y,
@@ -65,13 +60,10 @@ precision highp float;
 flat in float v_visible;
 flat in float v_markerSize;
 flat in float v_pixelRatio;
-in float v_relativeLongitude;
 out vec4 outColor;
 
-const float PI = 3.1415926535897932384626433832795;
-
 void main() {
-  if (v_visible < 0.5 || abs(v_relativeLongitude) > PI + 0.000001) discard;
+  if (v_visible < 0.5) discard;
 
   float radius = length(gl_PointCoord * 2.0 - 1.0) * v_markerSize * 0.5;
   float edgeWidth = max(fwidth(radius) * 0.5, 0.5);
