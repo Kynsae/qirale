@@ -1,4 +1,4 @@
-import { constants, eciToGeodetic, gstime } from "satellite.js";
+import { constants, eciToEcf, gstime } from "satellite.js";
 import {
     SATELLITE_ORBIT_POSITION_STRIDE,
     SATELLITE_POSITION_SAMPLE_COUNT,
@@ -15,7 +15,7 @@ import {
     interpolateSatellitePosition
 } from "../orbit/satellite-position-interpolation";
 import { findSatellitePositionIndex } from "../orbit/satellite-position-index";
-import { latitudeFromMercatorY, mercatorY } from "../geometry/projection";
+import { earthFixedToMercator, latitudeFromMercatorY } from "../geometry/projection";
 import type { MapShaderSources } from "../assets/map-assets.model";
 import { clamp, type MapCameraView } from "./map-camera";
 import type { SatelliteCoveragePosition } from "./satellite-coverage-layer";
@@ -54,6 +54,7 @@ interface OrbitMesh {
     sampleTime: number;
     durationMs: number;
     positions: Float32Array<ArrayBufferLike>;
+    pathPositions: Float32Array<ArrayBufferLike>;
 }
 
 interface HoverOptions {
@@ -162,9 +163,8 @@ export class SatelliteLayer {
         const orbit = this.selectedOrbit;
         if (!orbit) return;
 
-        const segmentVertices = createOrbitSegmentVertices(
-            createOrbitPathPositions(orbit, timestamp)
-        );
+        const pathPositions = createOrbitPathPositions(orbit, timestamp);
+        const segmentVertices = createOrbitSegmentVertices(pathPositions);
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, orbit.buffer);
         if (segmentVertices.byteLength > orbit.bufferCapacityBytes) {
             this.gl.bufferData(this.gl.ARRAY_BUFFER, segmentVertices, this.gl.DYNAMIC_DRAW);
@@ -174,7 +174,8 @@ export class SatelliteLayer {
         }
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
         orbit.vertexCount = segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE;
-        orbit.progressStep = 1 / (orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1);
+        orbit.progressStep = 1 / (orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE);
+        orbit.pathPositions = pathPositions;
     }
 
     getOrbitPosition(catalogIndex: number): ReturnType<typeof interpolateSatelliteOrbitPosition> {
@@ -575,11 +576,10 @@ export class SatelliteLayer {
             return;
         }
 
-        const segmentVertices = createOrbitSegmentVertices(
-            createOrbitPathPositions(orbit, this.simulationTime)
-        );
+        const pathPositions = createOrbitPathPositions(orbit, this.simulationTime);
+        const segmentVertices = createOrbitSegmentVertices(pathPositions);
         const vertexCount = segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE;
-        const progressStep = 1 / (orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1);
+        const progressStep = 1 / (orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE);
 
         // Refresh the active path in place so the sample at the current simulation time stays
         // aligned with the live dot, without restarting its reveal animation.
@@ -598,6 +598,7 @@ export class SatelliteLayer {
             currentOrbit.sampleTime = orbit.sampleTime;
             currentOrbit.durationMs = orbit.durationMs;
             currentOrbit.positions = orbit.positions;
+            currentOrbit.pathPositions = pathPositions;
             this.onInvalidate();
             return;
         }
@@ -648,7 +649,8 @@ export class SatelliteLayer {
             catalogIndex: orbit.catalogIndex,
             sampleTime: orbit.sampleTime,
             durationMs: orbit.durationMs,
-            positions: orbit.positions
+            positions: orbit.positions,
+            pathPositions
         };
         if (previousOrbit) {
             this.gl.deleteVertexArray(previousOrbit.vertexArray);
@@ -843,7 +845,9 @@ export class SatelliteLayer {
         this.gl.bindVertexArray(orbit.vertexArray);
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
-        for (const offset of view.mode === "globe" ? [0] : view.wrapOffsets) {
+        const wrapOffsets =
+            view.mode === "globe" ? [0] : getOrbitWrapOffsets(view, orbit.pathPositions);
+        for (const offset of wrapOffsets) {
             this.bindings.setUniform1f(program, "u_wrapOffset", offset);
             this.gl.drawArrays(this.gl.TRIANGLES, 0, orbit.vertexCount);
         }
@@ -1529,12 +1533,12 @@ function createOrbitSegmentVertices(positions: Float32Array): Float32Array {
 function createOrbitPathPositions(orbit: SatelliteOrbit, simulationTime: number): Float32Array {
     const pointCount = orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     const intervalCount = pointCount - 1;
-    const positions = new Float32Array(orbit.positions.length);
+    const positions = new Float32Array((pointCount + 1) * SATELLITE_ORBIT_POSITION_STRIDE);
     const startProgress = clamp((simulationTime - orbit.sampleTime) / orbit.durationMs, 0, 1);
     let previousLongitude: number | null = null;
 
-    for (let point = 0; point < pointCount; point += 1) {
-        // Leave one sample interval open at the end instead of drawing a closing segment.
+    for (let point = 0; point <= pointCount; point += 1) {
+        // Include the full-revolution endpoint so the inertial globe path closes cleanly.
         const progress = point === 0 ? startProgress : (startProgress + point / pointCount) % 1;
         const sampleProgress = progress * intervalCount;
         const startSample = Math.floor(sampleProgress);
@@ -1585,7 +1589,7 @@ function createOrbitPathPositions(orbit: SatelliteOrbit, simulationTime: number)
             );
         } else {
             const sampleTime = simulationTime + (orbit.durationMs * point) / pointCount;
-            const geodetic = eciToGeodetic(
+            const earthFixed = eciToEcf(
                 {
                     x: eciX * constants.earthRadius,
                     y: eciY * constants.earthRadius,
@@ -1593,8 +1597,9 @@ function createOrbitPathPositions(orbit: SatelliteOrbit, simulationTime: number)
                 },
                 gstime(new Date(sampleTime))
             );
-            longitude = geodetic.longitude;
-            projectedLatitude = mercatorY((geodetic.latitude * 180) / Math.PI);
+            const mapPosition = earthFixedToMercator(earthFixed.x, earthFixed.y, earthFixed.z);
+            longitude = mapPosition.longitude;
+            projectedLatitude = mapPosition.mercatorY;
         }
 
         if (previousLongitude !== null) {
@@ -1611,6 +1616,40 @@ function createOrbitPathPositions(orbit: SatelliteOrbit, simulationTime: number)
     }
 
     return positions;
+}
+
+/** Select world copies that put the unwrapped ground track inside the visible map. */
+function getOrbitWrapOffsets(view: MapCameraView, positions: Float32Array): number[] {
+    const pointCount = positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
+    if (pointCount === 0) return [];
+
+    let minLongitude = Number.POSITIVE_INFINITY;
+    let maxLongitude = Number.NEGATIVE_INFINITY;
+    for (let point = 0; point < pointCount; point += 1) {
+        const longitude = positions[point * SATELLITE_ORBIT_POSITION_STRIDE + 3];
+        minLongitude = Math.min(minLongitude, longitude);
+        maxLongitude = Math.max(maxLongitude, longitude);
+    }
+
+    const minVisibleRelativeLongitude = Math.max(
+        -Math.PI,
+        (-1 - view.centerOffsetClipX) / view.mapScaleX
+    );
+    const maxVisibleRelativeLongitude = Math.min(
+        Math.PI,
+        (1 - view.centerOffsetClipX) / view.mapScaleX
+    );
+    const firstWrap = Math.ceil(
+        (view.centerLongitude + minVisibleRelativeLongitude - maxLongitude) / (2 * Math.PI)
+    );
+    const lastWrap = Math.floor(
+        (view.centerLongitude + maxVisibleRelativeLongitude - minLongitude) / (2 * Math.PI)
+    );
+    const offsets: number[] = [];
+    for (let wrap = firstWrap; wrap <= lastWrap; wrap += 1) {
+        offsets.push(wrap * 2 * Math.PI);
+    }
+    return offsets;
 }
 
 function interpolateOrbitComponent(

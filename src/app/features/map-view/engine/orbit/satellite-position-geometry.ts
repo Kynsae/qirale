@@ -1,5 +1,5 @@
 import { constants } from "satellite.js";
-import { mercatorY } from "../geometry/projection";
+import { earthFixedToMercator } from "../geometry/projection";
 import {
     SATELLITE_POSITION_SAMPLE_COUNT,
     SATELLITE_POSITION_SAMPLE_STRIDE,
@@ -12,7 +12,6 @@ const TWO_PI = 2 * Math.PI;
 /** Pack exact SGP4 samples into snapshot rows, optionally starting at a chunk offset. */
 export function packSatellitePositions(
     ecfPositions: Float64Array,
-    geodeticPositions: Float64Array,
     errors: Int8Array,
     satelliteCount: number,
     catalogIndices: readonly number[],
@@ -44,19 +43,21 @@ export function packSatellitePositions(
             }
 
             const ecfOffset = dateIndex * 3;
-            const geodeticOffset = dateIndex * 3;
-            const latitude = geodeticPositions[geodeticOffset];
-            let longitude = geodeticPositions[geodeticOffset + 1];
+            const ecfX = ecfPositions[ecfOffset];
+            const ecfY = ecfPositions[ecfOffset + 1];
+            const ecfZ = ecfPositions[ecfOffset + 2];
+            const mapPosition = earthFixedToMercator(ecfX, ecfY, ecfZ);
+            let longitude = mapPosition.longitude;
             if (previousLongitude !== null) {
                 while (longitude - previousLongitude > Math.PI) longitude -= TWO_PI;
                 while (longitude - previousLongitude < -Math.PI) longitude += TWO_PI;
             }
             previousLongitude = longitude;
 
-            const globeX = ecfPositions[ecfOffset + 1] / earthRadius;
-            const globeY = ecfPositions[ecfOffset + 2] / earthRadius;
-            const globeZ = ecfPositions[ecfOffset] / earthRadius;
-            const sampleMercatorY = mercatorY((latitude * 180) / Math.PI);
+            const globeX = ecfY / earthRadius;
+            const globeY = ecfZ / earthRadius;
+            const globeZ = ecfX / earthRadius;
+            const sampleMercatorY = mapPosition.mercatorY;
             if (
                 !Number.isFinite(globeX) ||
                 !Number.isFinite(globeY) ||
@@ -85,7 +86,6 @@ export function packSatellitePositions(
 /** Build a short two-sample bridge so an exact rebase keeps moving during the full refresh. */
 export function packSatellitePositionBridge(
     ecfPositions: Float64Array,
-    geodeticPositions: Float64Array,
     errors: Int8Array,
     satelliteCount: number,
     catalogIndices: readonly number[],
@@ -114,9 +114,7 @@ export function packSatellitePositionBridge(
             errors[firstDateIndex + 1] === 0 &&
             Number.isFinite(ecfPositions[secondOffset]) &&
             Number.isFinite(ecfPositions[secondOffset + 1]) &&
-            Number.isFinite(ecfPositions[secondOffset + 2]) &&
-            Number.isFinite(geodeticPositions[secondOffset]) &&
-            Number.isFinite(geodeticPositions[secondOffset + 1]);
+            Number.isFinite(ecfPositions[secondOffset + 2]);
         const endX = secondSampleIsValid ? ecfPositions[secondOffset + 1] / earthRadius : startX;
         const endY = secondSampleIsValid ? ecfPositions[secondOffset + 2] / earthRadius : startY;
         const endZ = secondSampleIsValid ? ecfPositions[secondOffset] / earthRadius : startZ;
@@ -140,17 +138,23 @@ export function packSatellitePositionBridge(
         );
         const angle = Math.acos(cosine);
         const sine = Math.sin(angle);
-        const startGeodeticOffset = firstDateIndex * 3;
-        const startLatitude = geodeticPositions[startGeodeticOffset];
-        const startLongitude = geodeticPositions[startGeodeticOffset + 1];
-        const startMercatorY = mercatorY((startLatitude * 180) / Math.PI);
+        const startMapPosition = earthFixedToMercator(
+            ecfPositions[firstOffset],
+            ecfPositions[firstOffset + 1],
+            ecfPositions[firstOffset + 2]
+        );
+        const startLongitude = startMapPosition.longitude;
+        const startMercatorY = startMapPosition.mercatorY;
         let longitudeDelta = 0;
         let endMercatorY = startMercatorY;
         if (secondSampleIsValid) {
-            const endLatitude = geodeticPositions[secondOffset];
-            const endLongitude = geodeticPositions[secondOffset + 1];
-            endMercatorY = mercatorY((endLatitude * 180) / Math.PI);
-            longitudeDelta = endLongitude - startLongitude;
+            const endMapPosition = earthFixedToMercator(
+                ecfPositions[secondOffset],
+                ecfPositions[secondOffset + 1],
+                ecfPositions[secondOffset + 2]
+            );
+            endMercatorY = endMapPosition.mercatorY;
+            longitudeDelta = endMapPosition.longitude - startLongitude;
             while (longitudeDelta > Math.PI) longitudeDelta -= 2 * Math.PI;
             while (longitudeDelta < -Math.PI) longitudeDelta += 2 * Math.PI;
         }
@@ -199,8 +203,7 @@ export function packSatellitePositionBridge(
             packed[sampleOffset + 1] = directionY * radius;
             packed[sampleOffset + 2] = directionZ * radius;
             packed[sampleOffset + 3] = longitude;
-            packed[packedOffset + SATELLITE_POSITION_MERCATOR_OFFSET + sample] =
-                sampleMercatorY;
+            packed[packedOffset + SATELLITE_POSITION_MERCATOR_OFFSET + sample] = sampleMercatorY;
         }
         validPositionMask[satellite] = 1;
     }

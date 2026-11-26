@@ -30,15 +30,11 @@ out float v_side;
 out float v_pathProgress;
 out vec3 v_globeViewPosition;
 
-const float PI = 3.1415926535897932384626433832795;
-
 void main() {
   vec4 startClip;
   vec4 endClip;
   vec3 startView = vec3(0.0);
   vec3 endView = vec3(0.0);
-  float startVisible = 1.0;
-  float endVisible = 1.0;
   float startRelativeLongitude = 0.0;
   float endRelativeLongitude = 0.0;
 
@@ -62,8 +58,6 @@ void main() {
   } else {
     startRelativeLongitude = a_startMap.x + u_wrapOffset - u_center.x;
     endRelativeLongitude = a_endMap.x + u_wrapOffset - u_center.x;
-    startVisible = abs(startRelativeLongitude) <= PI + 0.000001 ? 1.0 : 0.0;
-    endVisible = abs(endRelativeLongitude) <= PI + 0.000001 ? 1.0 : 0.0;
     startClip = vec4(
       startRelativeLongitude * u_mapScale.x,
       (a_startMap.y - u_centerMercatorY) * u_mapScale.y,
@@ -98,11 +92,7 @@ void main() {
 
   gl_Position = clipPosition;
   float visibleSegment = u_revealProgress > segmentStartProgress ? 1.0 : 0.0;
-  float visibleEndVisibility = mix(startVisible, endVisible, visibleEndFraction);
-  float segmentVisibility = u_isGlobe == 1
-    ? 1.0
-    : mix(startVisible, visibleEndVisibility, visibleEndpoint);
-  v_visible = segmentVisibility * visibleSegment;
+  v_visible = visibleSegment;
   v_relativeLongitude = mix(
     startRelativeLongitude,
     mix(startRelativeLongitude, endRelativeLongitude, visibleEndFraction),

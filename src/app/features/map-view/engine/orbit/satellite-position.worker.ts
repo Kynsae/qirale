@@ -2,21 +2,17 @@ import {
     BulkPropagator,
     EcfPositionCalculator,
     EciBaseCalculator,
-    GeodeticPositionCalculator,
     GmstCalculator,
     createSingleThreadRuntime,
     constants,
-    eciToGeodetic,
+    eciToEcf,
     gstime,
     propagate,
     type SatRec
 } from "satellite.js";
 import { buildSatelliteRecords } from "./satellite-records";
-import {
-    packSatellitePositionBridge,
-    packSatellitePositions
-} from "./satellite-position-geometry";
-import { mercatorY } from "../geometry/projection";
+import { packSatellitePositionBridge, packSatellitePositions } from "./satellite-position-geometry";
+import { earthFixedToMercator } from "../geometry/projection";
 import type {
     SatellitePositionSnapshot,
     SatellitePositionChunk,
@@ -144,8 +140,7 @@ workerScope.onmessage = ({ data }): void => {
             (timeDelta < -clockSyncToleranceMs ||
                 Math.abs(timeDelta) > CLOCK_DISCONTINUITY_THRESHOLD_MS);
         const clockRevisionChanged = data.clockRevision !== simulationClockRevision;
-        const positionEpochChanged =
-            timeDiscontinuity || clockRevisionChanged || data.timeJump;
+        const positionEpochChanged = timeDiscontinuity || clockRevisionChanged || data.timeJump;
         simulationTime = correctedSimulationTime;
         simulationClockMonotonicTime = performance.now();
         lastClockMessageSentAt = data.sentAt;
@@ -179,11 +174,7 @@ workerScope.onmessage = ({ data }): void => {
                 clearTimeout(pendingActiveSatellitesTimer);
                 pendingActiveSatellitesTimer = undefined;
             }
-            if (
-                !documentUpdatesPaused &&
-                positionEpochChanged &&
-                catalogReady
-            ) {
+            if (!documentUpdatesPaused && positionEpochChanged && catalogReady) {
                 schedulePositionUpdate(0, true);
             }
         } else if (catalogReady) {
@@ -250,10 +241,9 @@ async function initializeCatalog(
     const eciCalculator = new EciBaseCalculator();
     const gmstCalculator = new GmstCalculator();
     const ecfCalculator = new EcfPositionCalculator();
-    const geodeticCalculator = new GeodeticPositionCalculator();
     const propagator = new BulkPropagator({
         runtime,
-        calculators: [eciCalculator, gmstCalculator, ecfCalculator, geodeticCalculator] as const,
+        calculators: [eciCalculator, gmstCalculator, ecfCalculator] as const,
         satRecsCount: Math.max(1, catalogRecords.length),
         datesCount: SATELLITE_POSITION_SAMPLE_COUNT
     });
@@ -290,9 +280,7 @@ async function initializeCatalog(
             ]);
             propagator.run({ eci: { communityDecayCheckEnabled: true } });
             const raw = propagator.getRawOutput();
-            const previewPositions = new Float32Array(
-                records.length * SATELLITE_POSITION_STRIDE
-            );
+            const previewPositions = new Float32Array(records.length * SATELLITE_POSITION_STRIDE);
             const previewActiveSatelliteMask = new Uint8Array(records.length);
             const previewCatalogIndices = new Uint32Array(records.length);
             const previewValidPositionMask = new Uint8Array(records.length);
@@ -302,7 +290,6 @@ async function initializeCatalog(
             }
             packSatellitePositionBridge(
                 raw.ecfPosition,
-                raw.geodeticPosition,
                 raw.eci.error,
                 records.length,
                 recordIndices,
@@ -394,7 +381,6 @@ async function initializeCatalog(
                 const chunkValidPositionMask = new Uint8Array(chunkRecords.length);
                 packSatellitePositions(
                     raw.ecfPosition,
-                    raw.geodeticPosition,
                     raw.eci.error,
                     chunkRecords.length,
                     chunkRecordIndices,
@@ -419,7 +405,6 @@ async function initializeCatalog(
             } else {
                 packSatellitePositions(
                     raw.ecfPosition,
-                    raw.geodeticPosition,
                     raw.eci.error,
                     chunkRecords.length,
                     chunkRecordIndices,
@@ -541,8 +526,9 @@ function publishOrbit(
         const gmst = gstime(date);
         // Keep the orbit shape in its inertial frame. The globe renderer rotates the complete
         // path using the current GMST, while this map path follows Earth's rotation per sample.
-        const geodetic = eciToGeodetic(propagated.position, gmst);
-        let longitude = geodetic.longitude;
+        const earthFixed = eciToEcf(propagated.position, gmst);
+        const mapPosition = earthFixedToMercator(earthFixed.x, earthFixed.y, earthFixed.z);
+        let longitude = mapPosition.longitude;
         if (previousLongitude !== null) {
             while (longitude - previousLongitude > Math.PI) longitude -= TWO_PI;
             while (longitude - previousLongitude < -Math.PI) longitude += TWO_PI;
@@ -551,7 +537,7 @@ function publishOrbit(
         const eciX = propagated.position.x / constants.earthRadius;
         const eciY = propagated.position.y / constants.earthRadius;
         const eciZ = propagated.position.z / constants.earthRadius;
-        const mapY = mercatorY((geodetic.latitude * 180) / Math.PI);
+        const mapY = mapPosition.mercatorY;
         if (
             !Number.isFinite(eciX) ||
             !Number.isFinite(eciY) ||
@@ -753,8 +739,7 @@ function getPositionRefreshDelayMs(): number {
     const rate = Math.max(playbackRate, Number.EPSILON);
     const sampleCoverageRemainingMs =
         lastPositionSampleTime + lastPositionSampleDurationMs - getCurrentSimulationTime();
-    const computeLeadWallMs =
-        lastPositionComputeDurationMs * POSITION_SAMPLE_LATENCY_MARGIN;
+    const computeLeadWallMs = lastPositionComputeDurationMs * POSITION_SAMPLE_LATENCY_MARGIN;
 
     return Math.max(0, sampleCoverageRemainingMs / rate - computeLeadWallMs);
 }

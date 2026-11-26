@@ -1,6 +1,42 @@
 /** CONSTANTS */
 // Latitude clamp in degrees; this value projects to Mercator Y = ±π.
 export const MERCATOR_MAX_LATITUDE = 85.0511287798066;
+const WGS84_SEMI_MAJOR_AXIS_KM = 6378.137;
+const WGS84_SEMI_MINOR_AXIS_KM = 6356.7523142;
+const WGS84_FIRST_ECCENTRICITY_SQUARED =
+    1 -
+    (WGS84_SEMI_MINOR_AXIS_KM * WGS84_SEMI_MINOR_AXIS_KM) /
+        (WGS84_SEMI_MAJOR_AXIS_KM * WGS84_SEMI_MAJOR_AXIS_KM);
+const WGS84_SECOND_ECCENTRICITY_SQUARED =
+    (WGS84_SEMI_MAJOR_AXIS_KM * WGS84_SEMI_MAJOR_AXIS_KM -
+        WGS84_SEMI_MINOR_AXIS_KM * WGS84_SEMI_MINOR_AXIS_KM) /
+    (WGS84_SEMI_MINOR_AXIS_KM * WGS84_SEMI_MINOR_AXIS_KM);
+
+export interface MercatorCoordinates {
+    longitude: number;
+    mercatorY: number;
+}
+
+/** Project an Earth-fixed position (km) into the map's radian longitude and Mercator units. */
+export function earthFixedToMercator(x: number, y: number, z: number): MercatorCoordinates {
+    const horizontalRadius = Math.hypot(x, y);
+    const theta = Math.atan2(
+        z * WGS84_SEMI_MAJOR_AXIS_KM,
+        horizontalRadius * WGS84_SEMI_MINOR_AXIS_KM
+    );
+    const sinTheta = Math.sin(theta);
+    const cosTheta = Math.cos(theta);
+    const latitude = Math.atan2(
+        z + WGS84_SECOND_ECCENTRICITY_SQUARED * WGS84_SEMI_MINOR_AXIS_KM * sinTheta ** 3,
+        horizontalRadius -
+            WGS84_FIRST_ECCENTRICITY_SQUARED * WGS84_SEMI_MAJOR_AXIS_KM * cosTheta ** 3
+    );
+
+    return {
+        longitude: Math.atan2(y, x),
+        mercatorY: mercatorY((latitude * 180) / Math.PI)
+    };
+}
 
 export function mercatorY(latitude: number): number {
     const clippedLatitude = Math.max(
