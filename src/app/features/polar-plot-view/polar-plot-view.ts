@@ -51,6 +51,10 @@ const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const HIT_RADIUS = 12;
 const ELEVATION_RING_ELEVATIONS = [30, 60] as const;
 const AZIMUTH_SPOKE_STEP = 45;
+const GRID_CIRCLE_GAP = 1;
+const ELEVATION_LABEL_PADDING = 5;
+const AZIMUTH_LABEL_BACKGROUND_PADDING_X = 10;
+const AZIMUTH_LABEL_BACKGROUND_PADDING_Y = 10;
 const SELECTED_ORBIT_LINE_WIDTH = 3.5;
 const SELECTED_ORBIT_COLOR = "rgb(64 184 255)";
 const SELECTED_ORBIT_OPACITY = 0.82;
@@ -372,13 +376,15 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.font = "11px JetBrains-Regular, Arial, sans-serif";
         context.textBaseline = "middle";
 
+        const elevationLabels: { label: string; radius: number }[] = [];
+        const elevationRings: { radius: number; lineWidth: number }[] = [];
         for (const elevation of ELEVATION_RING_ELEVATIONS) {
             const radius = horizonRadius * (1 - elevation / 90);
+            elevationLabels.push({ label: String(elevation) + "\u00b0", radius });
+            elevationRings.push({ radius, lineWidth: 1 });
             context.beginPath();
             context.arc(centerX, centerY, radius, 0, Math.PI * 2);
             context.stroke();
-            context.textAlign = "left";
-            context.fillText(`${elevation}°`, centerX + radius + 5, centerY);
         }
 
         context.beginPath();
@@ -386,37 +392,167 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.strokeStyle = strongLabelColor;
         context.lineWidth = 1.5;
         context.stroke();
-        context.fillStyle = labelColor;
-        context.textAlign = "right";
-        context.fillText("0°", centerX + horizonRadius - 5, centerY);
+        elevationRings.push({ radius: horizonRadius, lineWidth: 1.5 });
+
+        const smallestCircle = elevationRings.reduce((smallest, ring) =>
+            ring.radius < smallest.radius ? ring : smallest
+        );
+
+        context.strokeStyle = gridColor;
+        const horizontalLineWidth = 1;
+        if (centerY >= 0 && centerY <= this.height) {
+            drawLineWithCircleGaps(
+                context,
+                centerX,
+                centerY,
+                1,
+                0,
+                -centerX,
+                this.width - centerX,
+                elevationRings,
+                horizontalLineWidth
+            );
+        }
 
         for (let azimuth = 0; azimuth < 360; azimuth += AZIMUTH_SPOKE_STEP) {
             const angle = (azimuth * Math.PI) / 180;
             const isCardinal = azimuth % 90 === 0;
-            const endX = centerX + Math.sin(angle) * horizonRadius;
-            const endY = centerY - Math.cos(angle) * horizonRadius;
-            context.beginPath();
-            context.moveTo(centerX, centerY);
-            context.lineTo(endX, endY);
-            context.strokeStyle = gridColor;
-            context.lineWidth = isCardinal ? 1 : 0.75;
-            context.stroke();
+            const isHorizontal = azimuth === 90 || azimuth === 270;
+            const label = compassLabel(azimuth);
+            const labelDirectionX = Math.sin(angle);
+            const labelDirectionY = -Math.cos(angle);
 
-            const labelRadius = horizonRadius + 15;
-            const labelX = centerX + Math.sin(angle) * labelRadius;
-            const labelY = centerY - Math.cos(angle) * labelRadius;
+            if (!isHorizontal) {
+                const directionX = Math.sin(angle);
+                const directionY = -Math.cos(angle);
+                const lineWidth = isCardinal ? 1 : 0.75;
+                const isDiagonal = !isCardinal;
+                const startRadius = isDiagonal
+                    ? smallestCircle.radius +
+                      getCircleClearance(lineWidth, smallestCircle.lineWidth)
+                    : 0;
+                const endRadius = isDiagonal
+                    ? getRayExitDistance(
+                          centerX,
+                          centerY,
+                          directionX,
+                          directionY,
+                          this.width,
+                          this.height
+                      )
+                    : horizonRadius;
+
+                if (endRadius > startRadius) {
+                    context.strokeStyle = gridColor;
+                    drawLineWithCircleGaps(
+                        context,
+                        centerX,
+                        centerY,
+                        directionX,
+                        directionY,
+                        startRadius,
+                        endRadius,
+                        elevationRings,
+                        lineWidth
+                    );
+                }
+            }
+
+            const labelBoxWidth =
+                context.measureText(label).width + AZIMUTH_LABEL_BACKGROUND_PADDING_X * 2;
+            const labelBoxHeight = 14 + AZIMUTH_LABEL_BACKGROUND_PADDING_Y * 2;
+            const labelRadius = getOutsideCircleLabelRadius(
+                horizonRadius,
+                labelDirectionX,
+                labelDirectionY,
+                labelBoxWidth,
+                labelBoxHeight,
+                1.5,
+                GRID_CIRCLE_GAP
+            );
+            const labelX = centerX + labelDirectionX * labelRadius;
+            const labelY = centerY + labelDirectionY * labelRadius;
+
+            context.fillStyle = "#000";
+            context.fillRect(
+                labelX - labelBoxWidth / 2,
+                labelY - labelBoxHeight / 2,
+                labelBoxWidth,
+                labelBoxHeight
+            );
             context.fillStyle = isCardinal ? strongLabelColor : labelColor;
-            context.textAlign = azimuth === 90 ? "left" : azimuth === 270 ? "right" : "center";
-            context.fillText(compassLabel(azimuth), labelX, labelY);
+            context.textAlign = "center";
+            context.fillText(label, labelX, labelY);
         }
 
-        context.beginPath();
-        context.arc(centerX, centerY, 2, 0, Math.PI * 2);
-        context.fillStyle = strongLabelColor;
-        context.fill();
+        context.textBaseline = "top";
+        const elevationLabelBoxTop = centerY + horizontalLineWidth / 2;
+        const elevationLabelBoxHeight = 14 + ELEVATION_LABEL_PADDING * 2;
+        for (const elevationLabel of elevationLabels) {
+            const labelBoxWidth =
+                context.measureText(elevationLabel.label).width + ELEVATION_LABEL_PADDING * 2;
+            const labelBoxLeft =
+                centerX +
+                getElevationLabelLeftEdge(elevationLabel.radius, 1, elevationLabelBoxTop - centerY);
+            context.fillStyle = "#000";
+            context.fillRect(
+                labelBoxLeft,
+                elevationLabelBoxTop,
+                labelBoxWidth,
+                elevationLabelBoxHeight
+            );
+            context.fillStyle = labelColor;
+            context.textAlign = "left";
+            context.fillText(
+                elevationLabel.label,
+                labelBoxLeft + ELEVATION_LABEL_PADDING,
+                elevationLabelBoxTop + ELEVATION_LABEL_PADDING
+            );
+        }
+
+        const zeroElevationLabel = "0\u00b0";
+        const zeroElevationBoxWidth =
+            context.measureText(zeroElevationLabel).width + ELEVATION_LABEL_PADDING * 2;
+        const zeroElevationBoxRight =
+            centerX +
+            getElevationLabelRightEdge(
+                horizonRadius,
+                1.5,
+                elevationLabelBoxTop - centerY + elevationLabelBoxHeight
+            );
+        const zeroElevationBoxLeft = zeroElevationBoxRight - zeroElevationBoxWidth;
+        context.fillStyle = "#000";
+        context.fillRect(
+            zeroElevationBoxLeft,
+            elevationLabelBoxTop,
+            zeroElevationBoxWidth,
+            elevationLabelBoxHeight
+        );
         context.fillStyle = labelColor;
         context.textAlign = "left";
-        context.fillText("90°", centerX + 7, centerY);
+        context.fillText(
+            zeroElevationLabel,
+            zeroElevationBoxLeft + ELEVATION_LABEL_PADDING,
+            elevationLabelBoxTop + ELEVATION_LABEL_PADDING
+        );
+
+        const zenithLabel = "90\u00b0";
+        const zenithBoxWidth = context.measureText(zenithLabel).width + ELEVATION_LABEL_PADDING * 2;
+        const zenithBoxLeft = centerX + horizontalLineWidth / 2;
+        context.fillStyle = "#000";
+        context.fillRect(
+            zenithBoxLeft,
+            elevationLabelBoxTop,
+            zenithBoxWidth,
+            elevationLabelBoxHeight
+        );
+        context.fillStyle = labelColor;
+        context.textAlign = "left";
+        context.fillText(
+            zenithLabel,
+            zenithBoxLeft + ELEVATION_LABEL_PADDING,
+            elevationLabelBoxTop + ELEVATION_LABEL_PADDING
+        );
         context.restore();
     }
 
@@ -465,10 +601,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 const isActive = snapshot.activeSatelliteMask[positionIndex] !== 0;
                 if (isSelected) selectedSatelliteRowFound = true;
                 const orbitPosition = isSelected ? selectedOrbitPosition : null;
-                if (
-                    orbitPosition === null &&
-                    snapshot.validPositionMask[positionIndex] === 0
-                ) {
+                if (orbitPosition === null && snapshot.validPositionMask[positionIndex] === 0) {
                     continue;
                 }
 
@@ -515,9 +648,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 if (
                     !observerProjector(globeX, globeY, globeZ, topocentric) ||
                     topocentric.up <
-                        -(wasVisible
-                            ? topocentric.horizontalRange * HORIZON_HYSTERESIS_TANGENT
-                            : 0)
+                        -(wasVisible ? topocentric.horizontalRange * HORIZON_HYSTERESIS_TANGENT : 0)
                 ) {
                     continue;
                 }
@@ -564,9 +695,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                         topocentric
                     ) &&
                     topocentric.up >=
-                        -(wasVisible
-                            ? topocentric.horizontalRange * HORIZON_HYSTERESIS_TANGENT
-                            : 0)
+                        -(wasVisible ? topocentric.horizontalRange * HORIZON_HYSTERESIS_TANGENT : 0)
                 ) {
                     if (!marker) {
                         marker = {
@@ -618,10 +747,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             for (const marker of markers) {
                 const selected = marker.catalogIndex === selectedCatalogIndex;
                 const emphasized = selectedCatalogIndex === null ? marker.active : selected;
-                const target = getSatelliteParticleAppearance(
-                    selected,
-                    emphasized
-                );
+                const target = getSatelliteParticleAppearance(selected, emphasized);
                 if (marker.appearanceState) {
                     marker.appearanceState.opacity = target.opacity;
                     marker.appearanceState.grayLevel = target.grayLevel;
@@ -1115,6 +1241,147 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private setVisibleSatelliteCount(count: number): void {
         if (this.visibleSatelliteCount() !== count) this.visibleSatelliteCount.set(count);
     }
+}
+
+function getElevationLabelRightEdge(
+    circleRadius: number,
+    circleLineWidth: number,
+    verticalOffset: number
+): number {
+    const availableRadius = Math.max(0, circleRadius - circleLineWidth / 2);
+    return Math.sqrt(Math.max(0, availableRadius ** 2 - verticalOffset ** 2));
+}
+
+function getElevationLabelLeftEdge(
+    circleRadius: number,
+    circleLineWidth: number,
+    verticalOffset: number
+): number {
+    const availableRadius = circleRadius + circleLineWidth / 2;
+    return Math.sqrt(Math.max(0, availableRadius ** 2 - verticalOffset ** 2));
+}
+
+function getOutsideCircleLabelRadius(
+    circleRadius: number,
+    directionX: number,
+    directionY: number,
+    boxWidth: number,
+    boxHeight: number,
+    circleLineWidth: number,
+    gap: number
+): number {
+    const halfWidth = boxWidth / 2;
+    const halfHeight = boxHeight / 2;
+    const distanceToBox = (radius: number): number =>
+        Math.hypot(
+            Math.max(0, Math.abs(directionX * radius) - halfWidth),
+            Math.max(0, Math.abs(directionY * radius) - halfHeight)
+        );
+
+    let innerRadius = circleRadius;
+    let outerRadius =
+        circleRadius +
+        circleLineWidth / 2 +
+        Math.abs(directionX) * halfWidth +
+        Math.abs(directionY) * halfHeight +
+        gap;
+    const requiredDistance = circleRadius + circleLineWidth / 2 + gap;
+    while (distanceToBox(outerRadius) < requiredDistance) {
+        outerRadius = circleRadius + (outerRadius - circleRadius) * 2;
+    }
+    for (let iteration = 0; iteration < 24; iteration += 1) {
+        const radius = (innerRadius + outerRadius) / 2;
+        if (distanceToBox(radius) < requiredDistance) {
+            innerRadius = radius;
+        } else {
+            outerRadius = radius;
+        }
+    }
+
+    return outerRadius;
+}
+
+function getCircleClearance(lineWidth: number, circleLineWidth: number): number {
+    return GRID_CIRCLE_GAP + (lineWidth + circleLineWidth) / 2;
+}
+
+function drawLineWithCircleGaps(
+    context: CanvasRenderingContext2D,
+    centerX: number,
+    centerY: number,
+    directionX: number,
+    directionY: number,
+    startDistance: number,
+    endDistance: number,
+    circles: readonly { radius: number; lineWidth: number }[],
+    lineWidth: number
+): void {
+    if (endDistance <= startDistance) return;
+
+    const intersections = circles.flatMap((circle) => {
+        const clearance = getCircleClearance(lineWidth, circle.lineWidth);
+        return [-circle.radius, circle.radius].map((distance) => ({
+            start: distance - clearance,
+            end: distance + clearance
+        }));
+    });
+    intersections.sort((first, second) => first.start - second.start);
+
+    context.beginPath();
+    context.lineWidth = lineWidth;
+    let segmentStart = startDistance;
+    for (const intersection of intersections) {
+        if (intersection.end <= segmentStart || intersection.start >= endDistance) continue;
+        if (intersection.start > segmentStart) {
+            context.moveTo(
+                centerX + directionX * segmentStart,
+                centerY + directionY * segmentStart
+            );
+            context.lineTo(
+                centerX + directionX * Math.min(intersection.start, endDistance),
+                centerY + directionY * Math.min(intersection.start, endDistance)
+            );
+        }
+        segmentStart = Math.max(segmentStart, intersection.end);
+        if (segmentStart >= endDistance) break;
+    }
+
+    if (segmentStart < endDistance) {
+        context.moveTo(centerX + directionX * segmentStart, centerY + directionY * segmentStart);
+        context.lineTo(centerX + directionX * endDistance, centerY + directionY * endDistance);
+    }
+    context.stroke();
+}
+
+function getRayExitDistance(
+    centerX: number,
+    centerY: number,
+    directionX: number,
+    directionY: number,
+    width: number,
+    height: number
+): number {
+    const intersections: number[] = [];
+    const isWithin = (value: number, limit: number): boolean => value >= 0 && value <= limit;
+
+    if (directionX !== 0) {
+        for (const edgeX of [0, width]) {
+            const distance = (edgeX - centerX) / directionX;
+            const edgeY = centerY + directionY * distance;
+            if (distance > 0 && isWithin(edgeY, height)) intersections.push(distance);
+        }
+    }
+    if (directionY !== 0) {
+        for (const edgeY of [0, height]) {
+            const distance = (edgeY - centerY) / directionY;
+            const edgeX = centerX + directionX * distance;
+            if (distance > 0 && isWithin(edgeX, width)) intersections.push(distance);
+        }
+    }
+
+    if (intersections.length === 0) return 0;
+    const centerIsVisible = isWithin(centerX, width) && isWithin(centerY, height);
+    return centerIsVisible ? Math.min(...intersections) : Math.max(...intersections);
 }
 
 function compassLabel(azimuth: number): string {
