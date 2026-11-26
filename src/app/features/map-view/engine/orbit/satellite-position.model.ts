@@ -54,6 +54,8 @@ export interface SatelliteOrbit {
     sampleTime: number;
     /** Simulated duration covered by the orbit samples. */
     durationMs: number;
+    /** Simulated duration of one revolution. */
+    periodMs: number;
     /** Interleaved inertial ECI xyz and Earth-fixed Mercator xy for each orbit sample. */
     positions: Float32Array;
 }

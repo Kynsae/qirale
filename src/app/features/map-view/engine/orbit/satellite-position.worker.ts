@@ -40,7 +40,8 @@ const POSITION_PROPAGATION_TARGET_CHUNK_DURATION_MS = 8;
 // Use a fixed satellite-date work budget until measured chunk timings are available.
 const POSITION_PROPAGATION_FALLBACK_SAMPLE_BUDGET = 4096;
 const POSITION_PROPAGATION_MAX_CHUNK_SIZE = 1024;
-const ORBIT_SAMPLE_COUNT = 721;
+const ORBIT_SAMPLES_PER_REVOLUTION = 721;
+const ORBIT_SAMPLE_COUNT = (ORBIT_SAMPLES_PER_REVOLUTION - 1) * 2 + 1;
 const TWO_PI = 2 * Math.PI;
 
 interface SatelliteWorkerScope {
@@ -511,7 +512,7 @@ function publishOrbit(
     const orbitRecord: SatRec = { ...record };
     const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
     const orbitPathStartTime = sampleTime - periodMs / 2;
-    const orbitPathDurationMs = periodMs;
+    const orbitPathDurationMs = periodMs * 2;
     const positions = new Float32Array(ORBIT_SAMPLE_COUNT * SATELLITE_ORBIT_POSITION_STRIDE);
     let sampleCount = 0;
     let previousLongitude: number | null = null;
@@ -561,7 +562,7 @@ function publishOrbit(
     const orbitPositions = positions.slice(0, sampleCount * SATELLITE_ORBIT_POSITION_STRIDE);
     const orbitDurationMs = (orbitPathDurationMs * (sampleCount - 1)) / (ORBIT_SAMPLE_COUNT - 1);
     lastOrbitCenterTime = sampleTime;
-    lastOrbitDurationMs = orbitDurationMs;
+    lastOrbitDurationMs = periodMs;
     workerScope.postMessage(
         {
             type: "orbit",
@@ -571,6 +572,7 @@ function publishOrbit(
                 catalogIndex,
                 sampleTime: orbitPathStartTime,
                 durationMs: orbitDurationMs,
+                periodMs,
                 positions: orbitPositions
             }
         },

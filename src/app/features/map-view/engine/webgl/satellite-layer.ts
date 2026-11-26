@@ -53,6 +53,7 @@ interface OrbitMesh {
     catalogIndex: number;
     sampleTime: number;
     durationMs: number;
+    periodMs: number;
     positions: Float32Array<ArrayBufferLike>;
     pathPositions: Float32Array<ArrayBufferLike>;
     mode: MapCameraView["mode"];
@@ -595,6 +596,7 @@ export class SatelliteLayer {
             this.updateOrbitPath(currentOrbit, pathPositions, mode);
             currentOrbit.sampleTime = orbit.sampleTime;
             currentOrbit.durationMs = orbit.durationMs;
+            currentOrbit.periodMs = orbit.periodMs;
             currentOrbit.positions = orbit.positions;
             this.onInvalidate();
             return;
@@ -649,6 +651,7 @@ export class SatelliteLayer {
             catalogIndex: orbit.catalogIndex,
             sampleTime: orbit.sampleTime,
             durationMs: orbit.durationMs,
+            periodMs: orbit.periodMs,
             positions: orbit.positions,
             pathPositions,
             mode
@@ -1546,15 +1549,21 @@ function createOrbitPathPositions(
 ): Float32Array {
     const pointCount = orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     const intervalCount = pointCount - 1;
-    const pathPointCount = mode === "globe" ? pointCount : pointCount + 1;
+    const revolutionIntervalCount = (intervalCount * orbit.periodMs) / orbit.durationMs;
+    const revolutionPointCount = Math.max(2, Math.round(revolutionIntervalCount) + 1);
+    const pathPointCount = mode === "globe" ? revolutionPointCount : revolutionPointCount + 1;
     const positions = new Float32Array(pathPointCount * SATELLITE_ORBIT_POSITION_STRIDE);
     const startProgress = clamp((simulationTime - orbit.sampleTime) / orbit.durationMs, 0, 1);
+    const startSampleProgress = startProgress * intervalCount;
+    const sampleProgressStep = revolutionIntervalCount / revolutionPointCount;
     let previousLongitude: number | null = null;
 
     for (let point = 0; point < pathPointCount; point += 1) {
-        // Mercator includes the next-revolution endpoint; globe stops just before it closes.
-        const progress = point === 0 ? startProgress : (startProgress + point / pointCount) % 1;
-        const sampleProgress = progress * intervalCount;
+        // The two-revolution source window lets this path advance without wrapping its samples.
+        const sampleProgress = Math.min(
+            intervalCount,
+            startSampleProgress + point * sampleProgressStep
+        );
         const startSample = Math.floor(sampleProgress);
         const endSample = Math.min(startSample + 1, intervalCount);
         const interpolation = sampleProgress - startSample;
@@ -1602,7 +1611,7 @@ function createOrbitPathPositions(
                 interpolation
             );
         } else if (mode === "globe") {
-            const sampleTime = simulationTime + (orbit.durationMs * point) / pointCount;
+            const sampleTime = simulationTime + (orbit.periodMs * point) / revolutionPointCount;
             const geodetic = eciToGeodetic(
                 {
                     x: eciX * constants.earthRadius,
@@ -1614,7 +1623,7 @@ function createOrbitPathPositions(
             longitude = geodetic.longitude;
             projectedLatitude = mercatorY((geodetic.latitude * 180) / Math.PI);
         } else {
-            const sampleTime = simulationTime + (orbit.durationMs * point) / pointCount;
+            const sampleTime = simulationTime + (orbit.periodMs * point) / revolutionPointCount;
             const earthFixed = eciToEcf(
                 {
                     x: eciX * constants.earthRadius,
