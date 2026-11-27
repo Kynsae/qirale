@@ -8,19 +8,19 @@ import {
     linkedSignal,
     viewChild
 } from "@angular/core";
-import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
-import { Satellite } from "../satellite-catalog/domain/satellite.model";
-import { AppIconName } from "../../shared/ui/icon/app-icons.data";
-import { TimeSlider } from "../../shared/ui/time-slider/time-slider";
-import { SatInlineProperty } from "../../shared/ui/sat-inline-property/sat-inline-property";
+import { SVGViewer } from "../../shared/components/icon/svg-viewer";
+import { Satellite } from "../../core/models/satellite/satellite.model";
+import { AppIconName } from "../../core/constants/app-icons.data";
+import { TimeSlider } from "../../shared/components/time-slider/time-slider";
+import { SatInlineProperty } from "../../shared/components/sat-inline-property/sat-inline-property";
 import { SatViewManager } from "../sat-model-view/sat-view-manager";
-import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
-import { Button } from "../../shared/ui/button/button";
-import { UserLocationService } from "../../shared/services/user-location.service";
-import { SatellitePassService } from "../../shared/services/satellite-pass.service";
+import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
+import { Button } from "../../shared/components/button/button";
+import { UserLocationManager } from "../../core/services/user-location-manager";
+import { SatellitePassManager } from "../../core/services/satellite-pass-manager";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { MapApi } from "../map-view/state/map-api";
-import { SimulationClockService } from "../../shared/services/simulation-clock.service";
+import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 
 interface Menu {
     name: string;
@@ -54,11 +54,11 @@ export class SatPanel {
     /** SERVICES */
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
-    private readonly satellitePassService = inject(SatellitePassService);
+    private readonly satellitePassManager = inject(SatellitePassManager);
     private readonly satellitePositions = inject(SatellitePositionStore);
     private readonly mapApi = inject(MapApi);
-    private readonly simulationClock = inject(SimulationClockService);
-    protected readonly locationService = inject(UserLocationService);
+    private readonly simulationClockManager = inject(SimulationClockManager);
+    protected readonly userLocationManager = inject(UserLocationManager);
 
     /** INPUTS */
     public readonly satellite = input<Satellite | null>(null);
@@ -86,17 +86,17 @@ export class SatPanel {
     }
 
     protected readonly nextPass = computed(() =>
-        this.satellitePassService.calculateNextPass(
+        this.satellitePassManager.calculateNextPass(
             this._satellite(),
-            this.simulationClock.currentTime()
+            this.simulationClockManager.currentTime()
         )
     );
 
     public readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
         const nextPass = this.nextPass();
-        const now = this.simulationClock.currentTime();
-        const currentMetrics = this.satellitePassService.calculateCurrentMetrics(satellite, now);
+        const now = this.simulationClockManager.currentTime();
+        const currentMetrics = this.satellitePassManager.calculateCurrentMetrics(satellite, now);
         const visibleInMs = nextPass ? nextPass.aos - now : null;
         const durationMs = nextPass ? nextPass.los - nextPass.aos : null;
 
@@ -319,7 +319,7 @@ export class SatPanel {
     ];
 
     protected requestLocation(): void {
-        void this.locationService.getPosition();
+        void this.userLocationManager.getPosition();
     }
 
     protected trackSat(): void {

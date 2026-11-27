@@ -1,10 +1,10 @@
 import { Service, computed, effect, inject, signal } from "@angular/core";
-import type { OrbitalRegime } from "../domain/orbital-regimes.data";
-import type { SatelliteNetwork } from "../domain/satellite-networks.data";
-import type { SatelliteType } from "../domain/satellite-types.data";
-import type { Satellite } from "../domain/satellite.model";
+import type { OrbitalRegime } from "../../../core/models/satellite/orbital-regimes.data";
+import type { SatelliteNetwork } from "../../../core/models/satellite/satellite-networks.data";
+import type { SatelliteType } from "../../../core/models/satellite/satellite-types.data";
+import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { SatelliteCatalogData } from "../data-access/satellite-catalog.data";
-import { AppLoaderService, APP_LOAD_TASK_IDS } from "../../../shared/services/app-loader.service";
+import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../../core/services/app-loader-manager";
 
 export interface SatelliteFilters {
     networks: readonly SatelliteNetwork[];
@@ -37,7 +37,7 @@ interface IndexedSatellite {
 export class SatelliteCatalogStore {
     /** SERVICES */
     private readonly data = inject(SatelliteCatalogData);
-    private readonly appLoader = inject(AppLoaderService);
+    private readonly appLoaderManager = inject(AppLoaderManager);
 
     /** SIGNALS */
     private readonly _searchQuery = signal("");
@@ -120,9 +120,9 @@ export class SatelliteCatalogStore {
         effect(() => {
             const status = this.loadStatus();
             if (status === "resolved") {
-                this.appLoader.completeTask(APP_LOAD_TASK_IDS.satelliteCatalog);
+                this.appLoaderManager.completeTask(APP_LOAD_TASK_IDS.satelliteCatalog);
             } else if (status === "error") {
-                this.appLoader.failTask(APP_LOAD_TASK_IDS.satelliteCatalog, this.loadError());
+                this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.satelliteCatalog, this.loadError());
             }
         });
         effect(() => {

@@ -1,14 +1,14 @@
 import { Component, computed, DestroyRef, DOCUMENT, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { fromEvent } from "rxjs";
-import { SVGViewer } from "../../shared/ui/icon/svg-viewer";
-import { UserLocationService } from "../../shared/services/user-location.service";
+import { SVGViewer } from "../../shared/components/icon/svg-viewer";
+import { UserLocationManager } from "../../core/services/user-location-manager";
 import { gpsCoordinatesToMapCoordinate, MapApi, type MapLayer } from "../map-view/state/map-api";
-import { ContextMenuManager } from "../../shared/services/context-menu-manager";
-import { SimulationClockService } from "../../shared/services/simulation-clock.service";
-import { ContextMenuAction } from "../../shared/models/context-menu-action.model";
-import { ContextMenuSection } from "../../shared/models/context-menu-section.model";
-import { TooltipAlignment, TooltipManager } from "../../shared/ui/tooltip/tooltip-manager";
+import { ContextMenuManager } from "../../core/services/context-menu-manager";
+import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
+import { ContextMenuAction } from "../../core/models/context-menu/context-menu-action.model";
+import { ContextMenuSection } from "../../core/models/context-menu/context-menu-section.model";
+import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
 import { PolarPlotCamera } from "../polar-plot-view/polar-plot-camera";
 
 type MapControlView = "polar" | "globe" | "map";
@@ -27,18 +27,18 @@ export class MapControls {
     /** SERVICES */
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
-    private readonly locationService = inject(UserLocationService);
+    private readonly userLocationManager = inject(UserLocationManager);
     protected readonly mapApi = inject(MapApi);
     private readonly polarPlotCamera = inject(PolarPlotCamera);
-    protected readonly simulationClock = inject(SimulationClockService);
+    protected readonly simulationClockManager = inject(SimulationClockManager);
     private readonly contextMenuManager = inject(ContextMenuManager);
     private readonly tooltipManager = inject(TooltipManager);
 
     /** SIGNALS */
     protected readonly currentView = computed<MapControlView>(() => this.mapApi.activeView());
     protected readonly resetTimeDisabled = computed(() => {
-        if (!this.simulationClock.isPlaying() || this.simulationClock.rate() !== 1) return false;
-        return Math.abs(this.simulationClock.currentTime() - Date.now()) <= REAL_TIME_TOLERANCE_MS;
+        if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1) return false;
+        return Math.abs(this.simulationClockManager.currentTime() - Date.now()) <= REAL_TIME_TOLERANCE_MS;
     });
     private readonly testOrbitVisibility = signal(false);
 
@@ -49,7 +49,7 @@ export class MapControls {
     }
 
     protected async onLocationClick(): Promise<void> {
-        const location = await this.locationService.getPosition();
+        const location = await this.userLocationManager.getPosition();
         if (location) {
             if (this.mapApi.activeView() === "polar") {
                 this.polarPlotCamera.reset();
@@ -185,25 +185,25 @@ export class MapControls {
 
         if (event.code === "Space" || event.key === " ") {
             event.preventDefault();
-            this.simulationClock.togglePlayback();
+            this.simulationClockManager.togglePlayback();
             return true;
         }
 
         if (event.key === "ArrowLeft") {
             event.preventDefault();
-            this.simulationClock.decreaseRate();
+            this.simulationClockManager.decreaseRate();
             return true;
         }
 
         if (event.key === "ArrowRight") {
             event.preventDefault();
-            this.simulationClock.increaseRate();
+            this.simulationClockManager.increaseRate();
             return true;
         }
 
         if (event.key.toLowerCase() === "r") {
             event.preventDefault();
-            this.simulationClock.reset();
+            this.simulationClockManager.reset();
             return true;
         }
 

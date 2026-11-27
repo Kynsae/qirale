@@ -79,7 +79,7 @@
                         [los]="nextPass()?.los"
                     ></app-time-slider>
 
-                    @if (!locationService.location()) {
+                    @if (!userLocationManager.location()) {
                         <div class="location-warning">
                             <p>SET GROUND STATION LOCATION TO REVEAL</p>
                             <app-button (click)="requestLocation()" type="accent" size="compact">

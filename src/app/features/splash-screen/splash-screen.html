@@ -1,6 +1,6 @@
 <div 
-    [class.container--hide]="!appLoader.isLoading()"
+    [class.container--hide]="!appLoaderManager.isLoading()"
     class="container"
 >
-    {{ appLoader.progress() }}
+    {{ appLoaderManager.progress() }}
 </div>

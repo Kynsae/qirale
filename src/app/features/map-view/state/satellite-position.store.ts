@@ -1,6 +1,6 @@
 import { computed, OnDestroy, Service, signal } from "@angular/core";
 import { Subject } from "rxjs";
-import type { Satellite } from "../../satellite-catalog/domain/satellite.model";
+import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { packSatelliteOrbitCatalog } from "../engine/orbit/satellite-orbit-data";
 import type {
     SatelliteOrbit,

@@ -25,14 +25,14 @@ import {
 } from "../map-view/engine/orbit/satellite-position-interpolation";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
-import { UserLocationService } from "../../shared/services/user-location.service";
-import { SimulationClockService } from "../../shared/services/simulation-clock.service";
-import type { Satellite } from "../satellite-catalog/domain/satellite.model";
-import { getViewportCenterOffset } from "../../shared/utils/viewport-center-offset";
+import { UserLocationManager } from "../../core/services/user-location-manager";
+import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
+import type { Satellite } from "../../core/models/satellite/satellite.model";
+import { getViewportCenterOffset } from "../../core/utils/viewport-center-offset";
 import {
     SatelliteNameLabelSprite,
     SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS
-} from "../../shared/rendering/satellite-name-label-sprite";
+} from "../../core/utils/satellite-name-label-sprite";
 import {
     createTopocentricProjector,
     createTopocentricCoordinates,
@@ -130,11 +130,11 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private readonly host = inject(ElementRef<HTMLElement>);
     private readonly satellitePositions = inject(SatellitePositionStore);
     private readonly satelliteCatalog = inject(SatelliteCatalogStore);
-    private readonly locationService = inject(UserLocationService);
-    private readonly simulationClock = inject(SimulationClockService);
+    private readonly userLocationManager = inject(UserLocationManager);
+    private readonly simulationClockManager = inject(SimulationClockManager);
     private readonly polarCamera = inject(PolarPlotCamera);
 
-    protected readonly location = this.locationService.location;
+    protected readonly location = this.userLocationManager.location;
     protected readonly hoveredMarker = signal<HoveredMarker | null>(null);
     protected readonly visibleSatelliteCount = signal(0);
     protected readonly positionsReady = signal(false);
@@ -185,8 +185,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             this.satellitePositions.selectedOrbit();
             this.satelliteCatalog.satellites();
             this.location();
-            this.simulationClock.currentTime();
-            this.simulationClock.isPlaying();
+            this.simulationClockManager.currentTime();
+            this.simulationClockManager.isPlaying();
             this.polarCamera.zoom();
             this.requestDraw();
         });
@@ -215,7 +215,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     }
 
     protected async requestLocation(): Promise<void> {
-        await this.locationService.getPosition();
+        await this.userLocationManager.getPosition();
     }
 
     protected onPointerMove(event: PointerEvent): void {
@@ -354,7 +354,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         if (
             orbitRevealActive ||
             markerAppearanceAnimating ||
-            (this.simulationClock.isPlaying() &&
+            (this.simulationClockManager.isPlaying() &&
                 (markers.length > 0 || this.satellitePositions.selectedOrbit() !== null))
         ) {
             this.requestDraw();
@@ -585,7 +585,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             snapshot.sampleTimings.length < satelliteCount * 2
         );
 
-        const simulationTime = this.simulationClock.getCurrentTime();
+        const simulationTime = this.simulationClockManager.getCurrentTime();
         const selectedOrbit = this.satellitePositions.selectedOrbit();
         const selectedOrbitPosition =
             selectedCatalogIndex !== null && selectedOrbit?.catalogIndex === selectedCatalogIndex
@@ -997,7 +997,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         );
         const easedRevealProgress = revealProgress * revealProgress * (3 - 2 * revealProgress);
         const sampleCount = orbitCache.positions.length;
-        const simulationTime = this.simulationClock.getCurrentTime();
+        const simulationTime = this.simulationClockManager.getCurrentTime();
         const projectVisiblePosition = (
             position: { x: number; y: number; z: number } | null
         ): { x: number; y: number } | null => {

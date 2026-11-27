@@ -1,11 +1,11 @@
 import { Component, inject, input, signal } from "@angular/core";
 import { BaseModal } from "../base-modal/base-modal";
-import { ModalRef } from "../../services/modal-manager";
-import { Button } from "../../ui/button/button";
-import { SVGViewer } from "../../ui/icon/svg-viewer";
-import { TextInput } from "../../ui/text-input/text-input";
-import { AppStatusManager } from "../../ui/status-pill/app-status-manager";
-import type { GPSCoordinates } from "../../models/gps-coordinates.model";
+import { ModalRef } from "../../../core/services/modal-manager";
+import { Button } from "../../components/button/button";
+import { SVGViewer } from "../../components/icon/svg-viewer";
+import { TextInput } from "../../components/text-input/text-input";
+import { AppStatusManager } from "../../../core/services/app-status-manager";
+import type { GPSCoordinates } from "../../../core/models/geo/gps-coordinates.model";
 
 type ModalViews = "main" | "coordinate";
 

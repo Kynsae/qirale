@@ -1,5 +1,5 @@
 import { Component, inject } from "@angular/core";
-import { GlbModelViewer } from "../../shared/ui/glb-model-viewer/glb-model-viewer";
+import { GlbModelViewer } from "../../shared/components/glb-model-viewer/glb-model-viewer";
 import { SATELLITE_MODEL_SOURCE } from "./satellite-model/satellite-model.asset";
 import { SatViewManager } from "./sat-view-manager";
 

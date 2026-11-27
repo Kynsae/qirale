@@ -4,7 +4,7 @@ import {
     SatelliteNameLabelSprite,
     SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS,
     SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS
-} from "../../../../shared/rendering/satellite-name-label-sprite";
+} from "../../../../core/utils/satellite-name-label-sprite";
 
 const LABEL_VERTEX_SHADER = `#version 300 es
 precision highp float;

@@ -1,5 +1,5 @@
 import { Component, inject } from "@angular/core";
-import { AppLoaderService } from "../../shared/services/app-loader.service";
+import { AppLoaderManager } from "../../core/services/app-loader-manager";
 
 @Component({
     imports: [],
@@ -8,5 +8,5 @@ import { AppLoaderService } from "../../shared/services/app-loader.service";
     templateUrl: "./splash-screen.html"
 })
 export class SplashScreen {
-    protected readonly appLoader = inject(AppLoaderService);
+    protected readonly appLoaderManager = inject(AppLoaderManager);
 }

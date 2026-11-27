@@ -1,6 +1,6 @@
 import { Component, effect, inject } from "@angular/core";
 import { MapView } from "../map-view/map-view";
-import { SearchPanel } from "../satellite-catalog/ui/search-panel/search-panel";
+import { SearchPanel } from "../satellite-catalog/components/search-panel/search-panel";
 import { SatPanel } from "../sat-panel/sat-panel";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { MapControls } from "../map-controls/map-controls";
@@ -8,7 +8,7 @@ import { MenuBar } from "../menu-bar/menu-bar";
 import { PolarPlotView } from "../polar-plot-view/polar-plot-view";
 import { MapApi } from "../map-view/state/map-api";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
-import { SimulationClockService } from "../../shared/services/simulation-clock.service";
+import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 
 @Component({
     imports: [MapView, PolarPlotView, SearchPanel, SatPanel, MapControls, MenuBar],
@@ -20,7 +20,7 @@ export class Dashboard {
     /** SERVICES */
     private readonly satPositionStore = inject(SatellitePositionStore);
     private readonly satelliteCatalog = inject(SatelliteCatalogStore);
-    private readonly simulationClock = inject(SimulationClockService);
+    private readonly simulationClockManager = inject(SimulationClockManager);
     protected readonly mapApi = inject(MapApi);
 
     /** SIGNALS */
@@ -32,11 +32,11 @@ export class Dashboard {
             this.satPositionStore.setActiveSatellites(this.satelliteCatalog.activeSatellites())
         );
         effect(() => {
-            this.simulationClock.currentTime();
+            this.simulationClockManager.currentTime();
             this.satPositionStore.setSimulationClock(
-                this.simulationClock.getCurrentTime(),
-                this.simulationClock.isPlaying(),
-                this.simulationClock.rate()
+                this.simulationClockManager.getCurrentTime(),
+                this.simulationClockManager.isPlaying(),
+                this.simulationClockManager.rate()
             );
         });
     }

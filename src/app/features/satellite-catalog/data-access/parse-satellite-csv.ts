@@ -1,12 +1,12 @@
-import type { Satellite } from "../domain/satellite.model";
+import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { classifyOrbitalRegime } from "../domain/orbital-regime";
 import {
     SATELLITE_NETWORK_CODE_TO_NAME,
     type SatelliteNetwork
-} from "../domain/satellite-networks.data";
-import { SATELLITE_TYPES, type SatelliteType } from "../domain/satellite-types.data";
-import { objectTypeLabel } from "../../../shared/utils/mapping";
-import { parseCsvRows } from "../../../shared/utils/parse-csv-rows";
+} from "../../../core/models/satellite/satellite-networks.data";
+import { SATELLITE_TYPES, type SatelliteType } from "../../../core/models/satellite/satellite-types.data";
+import { objectTypeLabel } from "../../../core/utils/mapping";
+import { parseCsvRows } from "../../../core/utils/parse-csv-rows";
 
 /** CONSTANTS */
 const SATELLITE_COLUMNS = [

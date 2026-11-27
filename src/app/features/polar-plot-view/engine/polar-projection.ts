@@ -1,5 +1,5 @@
 import { gstime } from "satellite.js";
-import type { GPSCoordinates } from "../../../shared/models/gps-coordinates.model";
+import type { GPSCoordinates } from "../../../core/models/geo/gps-coordinates.model";
 
 const EARTH_EQUATORIAL_RADIUS_KM = 6378.137;
 const EARTH_POLAR_RADIUS_KM = 6356.7523142;

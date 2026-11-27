@@ -1,6 +1,6 @@
 import { Component, inject, input } from "@angular/core";
-import { SVGViewer } from "../../ui/icon/svg-viewer";
-import { ModalRef } from "../../services/modal-manager";
+import { SVGViewer } from "../../components/icon/svg-viewer";
+import { ModalRef } from "../../../core/services/modal-manager";
 
 /**
  * Global shell for modals. Read docs/modal-readme.md for more information.

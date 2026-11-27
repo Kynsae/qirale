@@ -1,8 +1,8 @@
 import { httpResource } from "@angular/common/http";
 import { Service } from "@angular/core";
-import type { Satellite } from "../domain/satellite.model";
+import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { parseSatelliteCsv } from "./parse-satellite-csv";
-import { publicAssetUrl } from "../../../shared/utils/public-asset-url";
+import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 
 /** CONSTANTS */
 const SATELLITE_CSV_PATH = "data/satellites.csv";

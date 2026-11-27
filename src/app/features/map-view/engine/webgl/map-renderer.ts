@@ -25,8 +25,8 @@ import { MapLabelLayer } from "./map-label-layer";
 import { UserLocationLayer } from "./user-location-layer";
 import { SunLayer } from "./sun-layer";
 import { WebGLBindings } from "./webgl-bindings";
-import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
-import { getViewportCenterOffset } from "../../../../shared/utils/viewport-center-offset";
+import type { GPSCoordinates } from "../../../../core/models/geo/gps-coordinates.model";
+import { getViewportCenterOffset } from "../../../../core/utils/viewport-center-offset";
 import type {
     CameraGoToOptions,
     CameraPan,

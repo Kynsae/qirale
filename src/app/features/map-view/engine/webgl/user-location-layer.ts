@@ -1,4 +1,4 @@
-import type { GPSCoordinates } from "../../../../shared/models/gps-coordinates.model";
+import type { GPSCoordinates } from "../../../../core/models/geo/gps-coordinates.model";
 import { mercatorY } from "../geometry/projection";
 import type { MapCameraView } from "./map-camera";
 import { createShaderProgram } from "./shader-program";

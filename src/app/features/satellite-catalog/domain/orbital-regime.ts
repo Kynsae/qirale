@@ -1,5 +1,5 @@
-import type { Satellite } from "./satellite.model";
-import { ORBITAL_REGIMES, type OrbitalRegime } from "./orbital-regimes.data";
+import type { Satellite } from "../../../core/models/satellite/satellite.model";
+import { ORBITAL_REGIMES, type OrbitalRegime } from "../../../core/models/satellite/orbital-regimes.data";
 
 type OrbitalRegimeInput = Pick<
     Satellite,

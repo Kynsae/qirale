@@ -1,4 +1,4 @@
-import { parseCsvRows } from "../../../shared/utils/parse-csv-rows";
+import { parseCsvRows } from "../../../core/utils/parse-csv-rows";
 import type { MapCountryLabel } from "../models/map-country-label.model";
 
 const REQUIRED_COLUMNS = ["RANK", "NAME_EN", "LATITUDE", "LONGITUDE"] as const;

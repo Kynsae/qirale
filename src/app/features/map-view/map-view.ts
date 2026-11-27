@@ -13,10 +13,10 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { MapAssetsData } from "./data-access/map-assets.data";
 import { MapRenderer } from "./engine/webgl/map-renderer";
 import { SatellitePositionStore } from "./state/satellite-position.store";
-import { UserLocationService } from "../../shared/services/user-location.service";
+import { UserLocationManager } from "../../core/services/user-location-manager";
 import { MapApi } from "./state/map-api";
-import { SimulationClockService } from "../../shared/services/simulation-clock.service";
-import { AppLoaderService, APP_LOAD_TASK_IDS } from "../../shared/services/app-loader.service";
+import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
+import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../core/services/app-loader-manager";
 
 @Component({
     selector: "app-map-view",
@@ -34,10 +34,10 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly host = inject(ElementRef<HTMLElement>);
     private readonly mapAssets = inject(MapAssetsData);
     private readonly satellitePositions = inject(SatellitePositionStore);
-    private readonly userLocation = inject(UserLocationService);
+    private readonly userLocation = inject(UserLocationManager);
     private readonly mapApi = inject(MapApi);
-    private readonly simulationClock = inject(SimulationClockService);
-    private readonly appLoader = inject(AppLoaderService);
+    private readonly simulationClockManager = inject(SimulationClockManager);
+    private readonly appLoaderManager = inject(AppLoaderManager);
 
     /** SIGNALS */
     protected readonly status = signal("Loading map data…");
@@ -77,7 +77,7 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer?.setFollowedSatellite(followedCatalogIndex);
         });
         effect(() => {
-            const simulationTime = this.simulationClock.currentTime();
+            const simulationTime = this.simulationClockManager.currentTime();
             this.renderer?.setSimulationTime(simulationTime);
         });
         effect(() => {
@@ -106,12 +106,12 @@ export class MapView implements AfterViewInit, OnDestroy {
                     this.satellitePositions.selectSatellite(catalogIndex);
                 },
                 () => this.satellitePositions.stopFollowingSatellite(),
-                () => this.simulationClock.getCurrentTime(),
-                () => this.simulationClock.isPlaying()
+                () => this.simulationClockManager.getCurrentTime(),
+                () => this.simulationClockManager.isPlaying()
             );
             this.renderer.setViewActive(this.viewActive());
             this.renderer.setUserLocation(this.userLocation.location());
-            this.renderer.setSimulationTime(this.simulationClock.currentTime());
+            this.renderer.setSimulationTime(this.simulationClockManager.currentTime());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setSelectedSatelliteCatalogIndex(
@@ -127,13 +127,13 @@ export class MapView implements AfterViewInit, OnDestroy {
                 .then((assets) => {
                     if (this.renderer !== renderer || !this.mapApi.ready()) return;
                     renderer.loadAssets(assets);
-                    this.appLoader.completeTask(APP_LOAD_TASK_IDS.mapAssets);
+                    this.appLoaderManager.completeTask(APP_LOAD_TASK_IDS.mapAssets);
                     this.status.set("");
                 })
                 .catch((error: unknown) => {
                     if (this.renderer !== renderer || !this.mapApi.ready()) return;
                     console.error("Could not load the local map assets.", error);
-                    this.appLoader.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
+                    this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
                     renderer.fail(error);
                     this.mapApi.fail(error);
                     this.status.set("Map data or shaders could not be loaded.");
@@ -147,7 +147,7 @@ export class MapView implements AfterViewInit, OnDestroy {
                 this.renderer = undefined;
             }
             console.error("Could not start the WebGL2 map viewer.", error);
-            this.appLoader.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
+            this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
             this.mapApi.fail(error);
             this.status.set("WebGL2 is unavailable.");
         }

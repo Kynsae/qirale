@@ -1,4 +1,4 @@
-import type { Satellite } from "../../../satellite-catalog/domain/satellite.model";
+import type { Satellite } from "../../../../core/models/satellite/satellite.model";
 import {
     ORBIT_ARG_OF_PERICENTER,
     ORBIT_BSTAR,

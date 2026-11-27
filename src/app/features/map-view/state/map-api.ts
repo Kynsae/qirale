@@ -1,5 +1,5 @@
 import { computed, inject, Service, signal } from "@angular/core";
-import type { GPSCoordinates } from "../../../shared/models/gps-coordinates.model";
+import type { GPSCoordinates } from "../../../core/models/geo/gps-coordinates.model";
 import { SatelliteCatalogStore } from "../../satellite-catalog/state/satellite-catalog.store";
 import type { MapViewMode } from "../models/map-view-mode";
 import type { SatellitePositionSnapshot } from "../engine/orbit/satellite-position.model";

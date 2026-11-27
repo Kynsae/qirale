@@ -1,11 +1,11 @@
 import { Component, HostListener, inject } from "@angular/core";
 import { Dashboard } from "./features/dashboard/dashboard";
-import { Tooltip } from "./shared/ui/tooltip/tooltip";
+import { Tooltip } from "./shared/components/tooltip/tooltip";
 import { SatModelView } from "./features/sat-model-view/sat-model-view";
-import { ModalHost } from "./features/modal-host/modal-host";
-import { StatusPill } from "./shared/ui/status-pill/status-pill";
-import { ContextMenu } from "./shared/ui/context-menu/context-menu";
-import { AppLoaderService, APP_LOAD_TASK_IDS } from "./shared/services/app-loader.service";
+import { ModalHost } from "./shared/modals/modal-host/modal-host";
+import { StatusPill } from "./shared/components/status-pill/status-pill";
+import { ContextMenu } from "./shared/components/context-menu/context-menu";
+import { AppLoaderManager, APP_LOAD_TASK_IDS } from "./core/services/app-loader-manager";
 import { SplashScreen } from "./features/splash-screen/splash-screen";
 
 @Component({
@@ -15,10 +15,10 @@ import { SplashScreen } from "./features/splash-screen/splash-screen";
     templateUrl: "./app.html"
 })
 export class App {
-    private readonly appLoader = inject(AppLoaderService);
+    private readonly appLoaderManager = inject(AppLoaderManager);
 
     constructor() {
-        this.appLoader.configure([
+        this.appLoaderManager.configure([
             { id: APP_LOAD_TASK_IDS.satelliteCatalog, label: "Satellite catalog", weight: 1 },
             { id: APP_LOAD_TASK_IDS.mapAssets, label: "Map assets", weight: 3 }
         ]);

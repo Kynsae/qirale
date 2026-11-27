@@ -1,7 +1,6 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from "@angular/core";
 
-/** APP CONFIGURATION */
-// Root Angular provider configuration for browser-wide error listeners and routing.
+/** Application-wide Angular providers. */
 export const appConfig: ApplicationConfig = {
     providers: [provideBrowserGlobalErrorListeners()]
 };

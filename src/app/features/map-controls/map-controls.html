@@ -44,34 +44,34 @@
     <div class="time-control">
         <div class="box">
             <div
-                (click)="simulationClock.togglePlayback()"
+                (click)="simulationClockManager.togglePlayback()"
                 (mouseenter)="
                     onTimeControlMouseEnter(
                         $event,
-                        simulationClock.isPlaying() ? 'Pause simulation' : 'Start simulation'
+                        simulationClockManager.isPlaying() ? 'Pause simulation' : 'Start simulation'
                     )
                 "
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="box__el"
             >
                 <app-svg-viewer
-                    [icon]="simulationClock.isPlaying() ? 'pause' : 'play'"
+                    [icon]="simulationClockManager.isPlaying() ? 'pause' : 'play'"
                     class="icon-xs"
                 />
             </div>
 
             <app-svg-viewer
-                (click)="simulationClock.decreaseRate()"
+                (click)="simulationClockManager.decreaseRate()"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Decrease playback speed')"
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="icon-xs box__el"
                 icon="speed_backward"
             />
 
-            <p class="box__el">X{{ simulationClock.rate() }}</p>
+            <p class="box__el">X{{ simulationClockManager.rate() }}</p>
 
             <app-svg-viewer
-                (click)="simulationClock.increaseRate()"
+                (click)="simulationClockManager.increaseRate()"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Increase playback speed')"
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="icon-xs box__el"
@@ -79,7 +79,7 @@
             />
 
             <app-svg-viewer
-                (click)="simulationClock.reset()"
+                (click)="simulationClockManager.reset()"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Reset time to now')"
                 (mouseleave)="onTimeControlMouseLeave()"
                 [class.box__el--disabled]="resetTimeDisabled()"
@@ -94,7 +94,7 @@
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="box__el"
             >
-                {{ formatClockTime(simulationClock.currentTime()) }}
+                {{ formatClockTime(simulationClockManager.currentTime()) }}
             </p>
         </div>
     </div>

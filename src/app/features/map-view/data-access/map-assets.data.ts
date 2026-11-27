@@ -3,8 +3,8 @@ import type { MapAssets } from "../engine/assets/map-assets.model";
 import type { LandMeshes } from "../engine/geometry/map-geometry.model";
 import { parseCitiesCsv } from "./parse-cities-csv";
 import { parseCountriesCsv } from "./parse-countries-csv";
-import { publicAssetUrl } from "../../../shared/utils/public-asset-url";
-import { AppLoaderService, APP_LOAD_TASK_IDS } from "../../../shared/services/app-loader.service";
+import { publicAssetUrl } from "../../../core/utils/public-asset-url";
+import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../../core/services/app-loader-manager";
 
 type MapWorkerResponse =
     { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
@@ -14,7 +14,7 @@ const MAP_ASSET_LOAD_STEPS = 20;
 
 @Service()
 export class MapAssetsData {
-    private readonly appLoader = inject(AppLoaderService);
+    private readonly appLoaderManager = inject(AppLoaderManager);
 
     async load(): Promise<MapAssets> {
         const shapefileUrl = publicAssetUrl("map-view/data/ne_50m_admin_0_countries.shp");
@@ -22,7 +22,7 @@ export class MapAssetsData {
         const track = <T>(promise: Promise<T>): Promise<T> =>
             promise.then((value) => {
                 completedLoads += 1;
-                this.appLoader.reportProgress(
+                this.appLoaderManager.reportProgress(
                     APP_LOAD_TASK_IDS.mapAssets,
                     completedLoads / MAP_ASSET_LOAD_STEPS
                 );
@@ -96,7 +96,7 @@ export class MapAssetsData {
                 }
             };
         } catch (error) {
-            this.appLoader.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
+            this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
             throw error;
         }
     }
