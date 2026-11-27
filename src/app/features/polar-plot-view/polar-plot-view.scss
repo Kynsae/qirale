@@ -16,12 +16,12 @@
         cursor: default;
     }
 
-    &__message,
     &__status {
         position: absolute;
         left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
+        top: auto;
+        bottom: var(--space-lg);
+        transform: translateX(-50%);
         max-width: min(360px, calc(100vw - 40px));
         box-sizing: border-box;
         padding: var(--space-md);
@@ -31,30 +31,6 @@
         color: var(--surface-700);
         text-align: center;
         backdrop-filter: blur(10px);
-        pointer-events: all;
-    }
-
-    &__message p {
-        margin: 0 0 var(--space-sm);
-    }
-
-    &__location-button {
-        padding: var(--space-xs) var(--space-sm);
-        border: 1px solid var(--surface-400);
-        border-radius: var(--border-radius-sm);
-        background: var(--surface-200);
-        color: var(--surface-800);
-        font: inherit;
-        cursor: pointer;
-
-        &:hover {
-            background: var(--surface-300);
-        }
-    }
-
-    &__status {
-        top: auto;
-        bottom: var(--space-lg);
         white-space: nowrap;
         pointer-events: none;
     }
@@ -74,5 +50,37 @@
         font-size: 12px;
         backdrop-filter: blur(10px);
         pointer-events: none;
+    }
+}
+
+.location-request {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    pointer-events: auto;
+
+    text-align: center;
+}
+
+button {
+    all: unset;
+
+    background-color: var(--surface-800);
+    color: var(--surface-000);
+    border: 1px solid transparent;
+
+    margin-top: var(--space-sm);
+    padding: var(--space-xs);
+
+    cursor: pointer;
+
+    transition: main(backdrop-color, color, border-color);
+
+    &:hover {
+        background-color: var(--surface-000);
+        color: var(--surface-800);
+        border-color: var(--surface-800);
     }
 }

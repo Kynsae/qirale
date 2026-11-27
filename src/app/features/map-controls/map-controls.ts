@@ -282,7 +282,11 @@ export class MapControls {
         });
     }
 
+    protected formatClockDate(timestamp: number): string {
+        return new Date(timestamp).toISOString().slice(0, 10);
+    }
+
     protected formatClockTime(timestamp: number): string {
-        return new Date(timestamp).toISOString().slice(0, 19).replace("T", " ");
+        return new Date(timestamp).toISOString().slice(11, 19);
     }
 }

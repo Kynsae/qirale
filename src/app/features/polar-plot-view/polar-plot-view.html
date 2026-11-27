@@ -6,16 +6,21 @@
     (wheel)="onWheel($event)"
     aria-label="Polar sky plot. Zenith is at the center, the horizon is the outer circle, and north is at the top."
     class="polar-plot__canvas"
-></canvas>
+>
+
+</canvas>
 
 @if (!location()) {
-    <div class="polar-plot__message">
-        <p>Set your location to see satellites above your horizon.</p>
-        <button (click)="requestLocation()" class="polar-plot__location-button" type="button">
-            SET LOCATION
-        </button>
+    <div [style.left.px]="centerX()" [style.top.px]="centerY()" class="location-request">
+        <p>
+            SET YOUR LOCATION TO SEE <br> SATELLITES ABOVE HORIZON
+        </p>
+
+        <button (click)="requestLocation()">SET LOCATION</button>
     </div>
-} @else if (positionsReady() && visibleSatelliteCount() === 0) {
+}
+
+@if (location() && positionsReady() && visibleSatelliteCount() === 0) {
     <div class="polar-plot__status">No active satellites are above the horizon right now.</div>
 }
 

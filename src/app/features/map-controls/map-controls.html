@@ -64,16 +64,18 @@
                 (click)="simulationClockManager.decreaseRate()"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Decrease playback speed')"
                 (mouseleave)="onTimeControlMouseLeave()"
+                [class.box__el--disabled]="!simulationClockManager.canDecreaseRate()"
                 class="icon-xs box__el"
                 icon="speed_backward"
             />
 
-            <p class="box__el">X{{ simulationClockManager.rate() }}</p>
+            <p class="box__el box__el--passive">X{{ simulationClockManager.rate() }}</p>
 
             <app-svg-viewer
                 (click)="simulationClockManager.increaseRate()"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Increase playback speed')"
                 (mouseleave)="onTimeControlMouseLeave()"
+                [class.box__el--disabled]="!simulationClockManager.canIncreaseRate()"
                 class="icon-xs box__el"
                 icon="speed_forward"
             />
@@ -92,7 +94,17 @@
             <p
                 (mouseenter)="onTimeControlMouseEnter($event, 'Simulation time')"
                 (mouseleave)="onTimeControlMouseLeave()"
-                class="box__el"
+                class="box__el box__el--passive"
+            >
+                {{ formatClockDate(simulationClockManager.currentTime()) }}
+            </p>
+
+            <div class="v-separator"></div>
+
+            <p
+                (mouseenter)="onTimeControlMouseEnter($event, 'Simulation time')"
+                (mouseleave)="onTimeControlMouseLeave()"
+                class="box__el box__el--passive"
             >
                 {{ formatClockTime(simulationClockManager.currentTime()) }}
             </p>

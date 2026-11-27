@@ -155,8 +155,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private width = 0;
     private height = 0;
     private pixelRatio = 1;
-    private centerOffsetX = 0;
-    private centerOffsetY = 0;
+    protected centerOffsetX = 0;
+    protected centerOffsetY = 0;
     private orbitCache: OrbitCache | null = null;
     private orbitRevealCatalogIndex: number | null = null;
     private orbitRevealStartedAt = 0;
@@ -291,6 +291,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         });
     }
 
+    protected centerX = signal(0);
+    protected centerY = signal(0);
+
     private draw(): void {
         const context = this.drawingContext;
         if (!context) return;
@@ -299,16 +302,17 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const canvas = this.canvas().nativeElement;
         context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
         context.clearRect(0, 0, this.width, this.height);
-        const centerX = this.width / 2 + this.centerOffsetX;
-        const centerY = this.height / 2 - this.centerOffsetY;
+        this.centerX.set(this.width / 2 + this.centerOffsetX);
+        this.centerY.set(this.height / 2 - this.centerOffsetY);
         const horizonRadius = Math.max(
             1,
             Math.min(this.width, this.height) * 0.42 * this.polarCamera.zoom()
         );
-        this.drawGrid(context, centerX, centerY, horizonRadius);
+        this.drawGrid(context, this.centerX(), this.centerY(), horizonRadius);
 
         const observer = this.location();
         if (!observer) {
+            this.drawLocationRequiredLabels(context, this.centerX(), this.centerY(), horizonRadius);
             this.hitTargets.length = 0;
             this.setVisibleSatelliteCount(0);
             this.updateHoveredMarker();
@@ -327,8 +331,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 satellites,
                 selectedCatalogIndex,
                 observerProjector,
-                centerX,
-                centerY,
+                this.centerX(),
+                this.centerY(),
                 horizonRadius
             );
         } else {
@@ -338,8 +342,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const orbitRevealActive = this.drawSelectedOrbit(
             context,
             observerProjector,
-            centerX,
-            centerY,
+            this.centerX(),
+            this.centerY(),
             horizonRadius
         );
         const markerAppearanceAnimating = this.drawMarkers(context, markers, selectedCatalogIndex);
@@ -359,6 +363,45 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         ) {
             this.requestDraw();
         }
+    }
+
+    private drawLocationRequiredLabels(
+        context: CanvasRenderingContext2D,
+        centerX: number,
+        centerY: number,
+        horizonRadius: number
+    ): void {
+        const fontSize = 12;
+        const horizontalPadding = 9;
+        const verticalPadding = 5;
+
+        context.save();
+        context.font = `${fontSize}px "JetBrains-Regular", monospace`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillStyle = "rgba(0, 0, 0, 0.8)";
+        context.strokeStyle = "red";
+        context.lineWidth = 1;
+
+        const labelWidth =
+            context.measureText("LOCATION REQUIRED").width + horizontalPadding * 2;
+        const labelHeight = fontSize + verticalPadding * 2;
+        const innerRingRadius = horizonRadius * (1 - ELEVATION_RING_ELEVATIONS[1] / 90);
+        const outerRingRadius = horizonRadius * (1 - ELEVATION_RING_ELEVATIONS[0] / 90);
+        const labelOffset = (innerRingRadius + outerRingRadius) / 2;
+
+        for (const centerYOffset of [-labelOffset, labelOffset]) {
+            const labelY = centerY + centerYOffset;
+            const left = centerX - labelWidth / 2;
+            const top = labelY - labelHeight / 2;
+            context.fillRect(left, top, labelWidth, labelHeight);
+            context.strokeRect(left, top, labelWidth, labelHeight);
+            context.fillStyle = "red";
+            context.fillText("LOCATION REQUIRED", centerX, labelY);
+            context.fillStyle = "rgba(0, 0, 0, 0.8)";
+        }
+
+        context.restore();
     }
 
     private drawGrid(

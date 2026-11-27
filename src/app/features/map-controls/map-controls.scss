@@ -99,6 +99,10 @@
             color: var(--surface-800);
         }
 
+        &--passive {
+            pointer-events: none;
+        }
+
         &:hover {
             color: var(--surface-800);
             background-color: var(--surface-200);
