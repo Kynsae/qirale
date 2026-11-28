@@ -1,17 +1,13 @@
 import {
     afterRenderEffect,
     Component,
-    computed,
-    DOCUMENT,
     ElementRef,
     HostListener,
     inject,
     input,
-    signal,
     viewChild
 } from "@angular/core";
-import { ContextMenuRef } from "../../../../core/services/context-menu-manager";
-import { clamp } from "../../../../core/utils/math";
+import { ContextMenuRef } from "../../../core/services/context-menu-manager";
 
 @Component({
     selector: "app-base-context-menu",
@@ -21,30 +17,18 @@ import { clamp } from "../../../../core/utils/math";
 export class BaseContextMenu {
     private readonly menuElement = viewChild<ElementRef<HTMLElement>>("menu");
     private readonly menuRef = inject<ContextMenuRef>(ContextMenuRef);
-    private readonly menuSize = signal({ width: 0, height: 0 });
-    private readonly marginPx = 13;
-
-    private readonly viewport = inject(DOCUMENT).defaultView;
 
     public readonly isOpen = input.required<boolean>();
     public readonly x = input.required<number>();
     public readonly y = input.required<number>();
-    public readonly align = input.required<"left" | "right">();
-
-    protected readonly position = computed(() => {
-        const maxX = (this.viewport?.innerWidth ?? 0) - this.menuSize().width - this.marginPx;
-        const maxY = (this.viewport?.innerHeight ?? 0) - this.menuSize().height - this.marginPx;
-        const offset = this.align() === "right" ? this.menuSize().width : 0;
-
-        return {
-            x: clamp(this.x() - offset, this.marginPx, maxX),
-            y: clamp(this.y(), this.marginPx, maxY)
-        };
-    });
 
     constructor() {
         afterRenderEffect({
             earlyRead: () => {
+                this.isOpen();
+                this.x();
+                this.y();
+
                 const menu = this.menuElement()?.nativeElement;
                 if (!menu) {
                     return null;
@@ -56,7 +40,7 @@ export class BaseContextMenu {
             write: (layout) => {
                 const size = layout();
                 if (size) {
-                    this.menuSize.set(size);
+                    this.menuRef.setSize(size);
                 }
             }
         });

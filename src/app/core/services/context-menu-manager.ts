@@ -12,6 +12,7 @@ import {
 } from "@angular/core";
 import { filter, fromEvent } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { clamp } from "../utils/math";
 
 type ContextMenuInputs = Record<string, unknown>;
 type ContextMenuResolve = (value: unknown) => void;
@@ -26,20 +27,41 @@ const DISMISSED_RESULT = Symbol("dismissed");
 export type ContextMenuPosition = {
     x: number;
     y: number;
-    align: "left" | "right";
 };
 
-export type ContextMenuShowOptions<Inputs extends ContextMenuInputs = ContextMenuInputs> =
-    ContextMenuPosition & {
-        inputs?: Inputs;
-        closeDelayMs?: number;
-    };
+export enum ContextMenuVerticalAlignment {
+    TOP = "top",
+    BOTTOM = "bottom"
+}
+
+export enum ContextMenuHorizontalAlignment {
+    LEFT = "left",
+    CENTER = "center",
+    RIGHT = "right"
+}
+
+export type ContextMenuAlignment = {
+    vertical: ContextMenuVerticalAlignment;
+    horizontal: ContextMenuHorizontalAlignment;
+};
+
+export type ContextMenuSize = {
+    width: number;
+    height: number;
+};
+
+export type ContextMenuShowOptions<Inputs extends ContextMenuInputs = ContextMenuInputs> = {
+    inputs?: Inputs;
+    closeDelayMs?: number;
+    verticalGapPx?: number;
+};
 
 /** Contract exposed to dynamically rendered context-menu components. */
 export abstract class ContextMenuRef<Result = unknown> {
     public abstract readonly id: number;
     public abstract close(result?: Result): void;
     public abstract dismiss(): void;
+    public abstract setSize(size: ContextMenuSize): void;
 }
 
 /** State rendered by the context-menu host. */
@@ -54,7 +76,11 @@ export interface ManagedContextMenuInstance {
 interface StoredContextMenuInstance extends ManagedContextMenuInstance {
     isOpen: WritableSignal<boolean>;
     inputs: ContextMenuInputs;
-    position: ContextMenuPosition;
+    position: WritableSignal<ContextMenuPosition>;
+    anchorRect: DOMRect;
+    alignment: ContextMenuAlignment;
+    size: ContextMenuSize;
+    verticalGapPx: number;
     closeDelayMs: number;
     isClosing: boolean;
     pendingResult: unknown;
@@ -67,7 +93,8 @@ class ManagedContextMenuRef<Result = unknown> extends ContextMenuRef<Result> {
     public constructor(
         public readonly id: number,
         private readonly closeMenu: (id: number, result?: Result) => void,
-        private readonly dismissMenu: (id: number) => void
+        private readonly dismissMenu: (id: number) => void,
+        private readonly updateMenuSize: (id: number, size: ContextMenuSize) => void
     ) {
         super();
     }
@@ -78,6 +105,10 @@ class ManagedContextMenuRef<Result = unknown> extends ContextMenuRef<Result> {
 
     public dismiss(): void {
         this.dismissMenu(this.id);
+    }
+
+    public setSize(size: ContextMenuSize): void {
+        this.updateMenuSize(this.id, size);
     }
 }
 
@@ -92,6 +123,8 @@ export class ContextMenuManager {
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
     private readonly injector = inject(Injector);
+    private readonly viewport = this.doc.defaultView;
+    private readonly DEFAULT_VERTICAL_GAP_PX = 8;
 
     /** SIGNALS */
     private readonly _state = signal<StoredContextMenuInstance | null>(null);
@@ -125,7 +158,9 @@ export class ContextMenuManager {
      * Shows a component as a managed context menu and resolves when it closes.
      * Dismissal resolves to `null`; an explicit close result is passed through.
      * @param component - Component type to render.
-     * @param options - Position and component-specific inputs.
+     * @param rect - The full anchor rectangle.
+     * @param alignment - The side of the anchor where the menu is placed.
+     * @param options - Component inputs, lifecycle options, and optional vertical gap.
      * @returns A promise that resolves with the close result or `null` when dismissed.
      */
     public show<
@@ -134,7 +169,9 @@ export class ContextMenuManager {
         Inputs extends ContextMenuInputs = ContextMenuInputs
     >(
         component: Type<ComponentType>,
-        options: ContextMenuShowOptions<Inputs>
+        rect: DOMRect,
+        alignment: ContextMenuAlignment,
+        options: ContextMenuShowOptions<Inputs> = {}
     ): Promise<Result | null> {
         const currentMenu = this._state();
         if (currentMenu) {
@@ -150,15 +187,22 @@ export class ContextMenuManager {
                 isOpen,
                 outletInputs: computed(() => ({
                     ...menu.inputs,
-                    ...menu.position,
+                    ...menu.position(),
                     isOpen: isOpen()
                 })),
                 inputs: options.inputs ?? {},
-                position: {
-                    x: options.x,
-                    y: options.y,
-                    align: options.align
-                },
+                position: signal(
+                    this.calculatePosition(
+                        rect,
+                        alignment,
+                        { width: 0, height: 0 },
+                        options.verticalGapPx ?? this.DEFAULT_VERTICAL_GAP_PX
+                    )
+                ),
+                anchorRect: rect,
+                alignment,
+                size: { width: 0, height: 0 },
+                verticalGapPx: options.verticalGapPx ?? this.DEFAULT_VERTICAL_GAP_PX,
                 closeDelayMs: options.closeDelayMs ?? DEFAULT_CLOSE_DELAY_MS,
                 isClosing: false,
                 pendingResult: DISMISSED_RESULT,
@@ -171,7 +215,8 @@ export class ContextMenuManager {
                             useValue: new ManagedContextMenuRef<Result>(
                                 id,
                                 (menuId, result) => this.beginCloseById(menuId, result),
-                                (menuId) => this.beginDismissById(menuId)
+                                (menuId) => this.beginDismissById(menuId),
+                                (menuId, size) => this.updateMenuSize(menuId, size)
                             )
                         }
                     ],
@@ -207,6 +252,48 @@ export class ContextMenuManager {
         if (menu) {
             this.beginRemoval(menu, DISMISSED_RESULT);
         }
+    }
+
+    private updateMenuSize(id: number, size: ContextMenuSize): void {
+        const menu = this.findMenu(id);
+        if (!menu || (menu.size.width === size.width && menu.size.height === size.height)) {
+            return;
+        }
+
+        menu.size = size;
+        menu.position.set(
+            this.calculatePosition(menu.anchorRect, menu.alignment, size, menu.verticalGapPx)
+        );
+    }
+
+    private calculatePosition(
+        rect: DOMRect,
+        alignment: ContextMenuAlignment,
+        size: ContextMenuSize,
+        verticalGapPx: number
+    ): ContextMenuPosition {
+        const margin = 13;
+        let x = rect.left;
+        switch (alignment.horizontal) {
+            case ContextMenuHorizontalAlignment.LEFT:
+                x = rect.left;
+                break;
+            case ContextMenuHorizontalAlignment.CENTER:
+                x = rect.left + (rect.width - size.width) / 2;
+                break;
+            case ContextMenuHorizontalAlignment.RIGHT:
+                x = rect.right - size.width;
+                break;
+        }
+        const y =
+            alignment.vertical === ContextMenuVerticalAlignment.TOP
+                ? rect.top - size.height - verticalGapPx
+                : rect.bottom + verticalGapPx;
+
+        return {
+            x: clamp(x, margin, (this.viewport?.innerWidth ?? 0) - size.width - margin),
+            y: clamp(y, margin, (this.viewport?.innerHeight ?? 0) - size.height - margin)
+        };
     }
 
     private beginRemoval(menu: StoredContextMenuInstance, result: unknown): void {

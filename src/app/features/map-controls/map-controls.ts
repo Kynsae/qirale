@@ -4,14 +4,18 @@ import { fromEvent } from "rxjs";
 import { SVGViewer } from "../../shared/components/icon/svg-viewer";
 import { UserLocationManager } from "../../core/services/user-location-manager";
 import { gpsCoordinatesToMapCoordinate, MapApi, type MapLayer } from "../map-view/state/map-api";
-import { ContextMenuManager } from "../../core/services/context-menu-manager";
+import {
+    ContextMenuHorizontalAlignment,
+    ContextMenuManager,
+    ContextMenuVerticalAlignment
+} from "../../core/services/context-menu-manager";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 import { ContextMenuAction } from "../../core/models/context-menu/context-menu-action.model";
 import { ContextMenuSection } from "../../core/models/context-menu/context-menu-section.model";
 import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
 import { PolarPlotCamera } from "../polar-plot-view/polar-plot-camera";
-import { DatePickerMenu } from "../../shared/components/context-menu/date-picker-menu/date-picker-menu";
-import { MapLayersMenu } from "../../shared/components/context-menu/map-layers-menu/map-layers-menu";
+import { DatePickerMenu } from "../../shared/context-menu/date-picker-menu/date-picker-menu";
+import { MapLayersMenu } from "../../shared/context-menu/map-layers-menu/map-layers-menu";
 
 type MapControlView = "polar" | "globe" | "map";
 
@@ -272,31 +276,33 @@ export class MapControls {
         return state?.component === MapLayersMenu && state.isOpen();
     });
 
-    protected toggleMapLayers(event: MouseEvent): void {
-        event.preventDefault();
-
+    protected toggleMapLayers(element: HTMLElement): void {
         if (this.mapLayersMenuOpen()) {
             this.contextMenuManager.close();
             return;
         }
 
-        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        void this.contextMenuManager.show(MapLayersMenu, {
-            x: rect.right,
-            y: rect.bottom + 20,
-            align: "right",
-            inputs: {
-                sections: this.MAP_LAYERS_MENU
+        const rect = element.getBoundingClientRect();
+        void this.contextMenuManager.show(
+            MapLayersMenu,
+            rect,
+            {
+                vertical: ContextMenuVerticalAlignment.BOTTOM,
+                horizontal: ContextMenuHorizontalAlignment.RIGHT
+            },
+            {
+                inputs: {
+                    sections: this.MAP_LAYERS_MENU
+                }
             }
-        });
+        );
     }
 
     protected openDatePicker(event: MouseEvent): void {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        void this.contextMenuManager.show(DatePickerMenu, {
-            x: rect.left,
-            y: rect.bottom + 8,
-            align: "left"
+        void this.contextMenuManager.show(DatePickerMenu, rect, {
+            vertical: ContextMenuVerticalAlignment.TOP,
+            horizontal: ContextMenuHorizontalAlignment.CENTER
         });
     }
 

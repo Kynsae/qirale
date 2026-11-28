@@ -31,9 +31,9 @@
             />
         </div>
 
-        <div class="box">
+        <div #el class="box">
             <app-svg-viewer
-                (click)="toggleMapLayers($event)"
+                (click)="toggleMapLayers(el)"
                 (pointerup)="$event.stopPropagation()"
                 class="icon-xs box__el"
                 [icon]="mapLayersMenuOpen() ? 'close' : 'ellipsis'"

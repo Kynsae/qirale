@@ -1,6 +1,6 @@
 import { NgComponentOutlet } from "@angular/common";
 import { Component, inject } from "@angular/core";
-import { ContextMenuManager } from "../../../../core/services/context-menu-manager";
+import { ContextMenuManager } from "../../../core/services/context-menu-manager";
 
 @Component({
     selector: "app-context-menu-host",

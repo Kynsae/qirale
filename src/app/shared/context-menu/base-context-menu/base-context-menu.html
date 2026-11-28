@@ -9,8 +9,8 @@
     class="context-menu-shell"
     (contextmenu)="preventContextMenu($event)"
     [class.context-menu-shell--hidden]="!isOpen()"
-    [style.left.px]="position().x"
-    [style.top.px]="position().y"
+    [style.left.px]="x()"
+    [style.top.px]="y()"
 >
     <ng-content />
 </div>

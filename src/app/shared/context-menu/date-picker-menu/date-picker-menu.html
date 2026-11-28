@@ -1,0 +1,20 @@
+<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
+    <div class="container">
+        <div class="header">
+            <app-svg-viewer class="button--ghost icon-xs" icon="arrow_left"/>
+
+            <div class="header__date">
+                <div class="button">SETPEMBER</div>
+                <div class="button">2027</div>
+            </div>
+
+            <app-svg-viewer class="button--ghost icon-xs" icon="arrow_left"/>
+        </div>
+
+        <div class="days">
+            @for (day of days; track day) {
+                <div class="days__item">{{ day }}</div>
+            }
+        </div>
+    </div>
+</app-base-context-menu>

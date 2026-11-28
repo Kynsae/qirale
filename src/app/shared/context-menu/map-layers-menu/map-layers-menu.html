@@ -1,4 +1,4 @@
-<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()" [align]="align()">
+<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
     @for (section of sections(); track section.id) {
         <div class="context-menu__items">
             <p class="context-menu__section-name">{{ section.name }}</p>

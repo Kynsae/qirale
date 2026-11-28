@@ -1,0 +1,48 @@
+.container {
+    padding: var(--space-xs);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    &__date {
+        display: flex;
+        gap: var(--space-xs);
+    }
+}
+
+.button {
+    background-color: var(--surface-200);
+    border-radius: var(--border-radius-md);
+    padding: var(--space-xs);
+    cursor: pointer;
+
+    &--ghost {
+        border-radius: var(--border-radius-md);
+        padding: var(--space-xs);
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--surface-200);
+        }
+    }
+}
+
+.days {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    margin-top: var(--space-sm);
+
+    &__item {
+        text-align: center;
+        padding: var(--space-xs);
+        border-radius: var(--border-radius-md);
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--surface-200);
+        }
+    }
+}
