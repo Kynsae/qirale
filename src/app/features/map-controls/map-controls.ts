@@ -10,6 +10,7 @@ import { ContextMenuAction } from "../../core/models/context-menu/context-menu-a
 import { ContextMenuSection } from "../../core/models/context-menu/context-menu-section.model";
 import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
 import { PolarPlotCamera } from "../polar-plot-view/polar-plot-camera";
+import { MapLayersMenu } from "../../shared/components/context-menu/map-layers-menu/map-layers-menu";
 
 type MapControlView = "polar" | "globe" | "map";
 
@@ -37,8 +38,12 @@ export class MapControls {
     /** SIGNALS */
     protected readonly currentView = computed<MapControlView>(() => this.mapApi.activeView());
     protected readonly resetTimeDisabled = computed(() => {
-        if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1) return false;
-        return Math.abs(this.simulationClockManager.currentTime() - Date.now()) <= REAL_TIME_TOLERANCE_MS;
+        if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1)
+            return false;
+        return (
+            Math.abs(this.simulationClockManager.currentTime() - Date.now()) <=
+            REAL_TIME_TOLERANCE_MS
+        );
     });
     private readonly testOrbitVisibility = signal(false);
 
@@ -261,9 +266,10 @@ export class MapControls {
         );
     }
 
-    protected readonly mapLayersMenuOpen = computed(
-        () => this.contextMenuManager.state()?.sections === this.MAP_LAYERS_MENU
-    );
+    protected readonly mapLayersMenuOpen = computed(() => {
+        const state = this.contextMenuManager.state();
+        return state?.component === MapLayersMenu && state.isOpen();
+    });
 
     protected toggleMapLayers(event: MouseEvent): void {
         event.preventDefault();
@@ -274,11 +280,13 @@ export class MapControls {
         }
 
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        this.contextMenuManager.open({
+        void this.contextMenuManager.show(MapLayersMenu, {
             x: rect.right,
             y: rect.bottom + 20,
             align: "right",
-            sections: this.MAP_LAYERS_MENU
+            inputs: {
+                sections: this.MAP_LAYERS_MENU
+            }
         });
     }
 

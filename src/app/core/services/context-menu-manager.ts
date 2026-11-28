@@ -1,11 +1,88 @@
-import { DestroyRef, DOCUMENT, inject, Injectable, signal } from "@angular/core";
+import {
+    computed,
+    DestroyRef,
+    DOCUMENT,
+    Injector,
+    inject,
+    Injectable,
+    Signal,
+    signal,
+    Type,
+    WritableSignal
+} from "@angular/core";
 import { filter, fromEvent } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ContextMenuConfig } from "../models/context-menu/context-menu-config.model";
-import { ContextMenuSection } from "../models/context-menu/context-menu-section.model";
+
+type ContextMenuInputs = Record<string, unknown>;
+type ContextMenuResolve = (value: unknown) => void;
+type CloseTimer = ReturnType<typeof setTimeout>;
+type OpenTimer =
+    | { kind: "animation-frame"; handle: number }
+    | { kind: "timeout"; handle: ReturnType<typeof setTimeout> };
+
+const DEFAULT_CLOSE_DELAY_MS = 150;
+const DISMISSED_RESULT = Symbol("dismissed");
+
+export type ContextMenuPosition = {
+    x: number;
+    y: number;
+    align: "left" | "right";
+};
+
+export type ContextMenuShowOptions<Inputs extends ContextMenuInputs = ContextMenuInputs> =
+    ContextMenuPosition & {
+        inputs?: Inputs;
+        closeDelayMs?: number;
+    };
+
+/** Contract exposed to dynamically rendered context-menu components. */
+export abstract class ContextMenuRef<Result = unknown> {
+    public abstract readonly id: number;
+    public abstract close(result?: Result): void;
+    public abstract dismiss(): void;
+}
+
+/** State rendered by the context-menu host. */
+export interface ManagedContextMenuInstance {
+    id: number;
+    component: Type<unknown>;
+    isOpen: Signal<boolean>;
+    outletInputs: Signal<ContextMenuInputs>;
+    injector: Injector;
+}
+
+interface StoredContextMenuInstance extends ManagedContextMenuInstance {
+    isOpen: WritableSignal<boolean>;
+    inputs: ContextMenuInputs;
+    position: ContextMenuPosition;
+    closeDelayMs: number;
+    isClosing: boolean;
+    pendingResult: unknown;
+    openTimer: OpenTimer | null;
+    closeTimer: CloseTimer | null;
+    resolve: ContextMenuResolve;
+}
+
+class ManagedContextMenuRef<Result = unknown> extends ContextMenuRef<Result> {
+    public constructor(
+        public readonly id: number,
+        private readonly closeMenu: (id: number, result?: Result) => void,
+        private readonly dismissMenu: (id: number) => void
+    ) {
+        super();
+    }
+
+    public close(result?: Result): void {
+        this.closeMenu(this.id, result);
+    }
+
+    public dismiss(): void {
+        this.dismissMenu(this.id);
+    }
+}
 
 /**
- * Manages context-menu state and dismisses the open menu when Escape is pressed.
+ * Dynamically renders one context-menu component at a time and manages its lifecycle.
  */
 @Injectable({
     providedIn: "root"
@@ -14,40 +91,209 @@ export class ContextMenuManager {
     /** SERVICES */
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
+    private readonly injector = inject(Injector);
 
     /** SIGNALS */
-    private readonly _state = signal<ContextMenuConfig | null>(null);
+    private readonly _state = signal<StoredContextMenuInstance | null>(null);
     public readonly state = this._state.asReadonly();
+
+    private nextId = 0;
 
     constructor() {
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(
-                filter((e) => e.key === "Escape"),
+                filter((event) => event.key === "Escape" && !event.repeat),
                 takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe((event: KeyboardEvent) => {
-                if (this._state()) {
+            .subscribe((event) => {
+                if (this._state()?.isOpen()) {
                     event.preventDefault();
-                    this._state.set(null);
+                    this.close();
                 }
             });
+
+        this.destroyRef.onDestroy(() => {
+            const menu = this._state();
+            if (menu) {
+                this.clearOpenTimer(menu);
+                this.clearCloseTimer(menu);
+            }
+        });
     }
 
     /**
-     * Opens the context menu.
-     * @param x - Horizontal position in pixels.
-     * @param y - Vertical position in pixels.
-     * @param align - Horizontal alignment relative to the x position.
-     * @param sections - Named sections and their actions displayed in the context menu.
+     * Shows a component as a managed context menu and resolves when it closes.
+     * Dismissal resolves to `null`; an explicit close result is passed through.
+     * @param component - Component type to render.
+     * @param options - Position and component-specific inputs.
+     * @returns A promise that resolves with the close result or `null` when dismissed.
      */
-    public open(config: ContextMenuConfig): void {
-        this._state.set(config);
+    public show<
+        Result = unknown,
+        ComponentType = unknown,
+        Inputs extends ContextMenuInputs = ContextMenuInputs
+    >(
+        component: Type<ComponentType>,
+        options: ContextMenuShowOptions<Inputs>
+    ): Promise<Result | null> {
+        const currentMenu = this._state();
+        if (currentMenu) {
+            this.removeMenu(currentMenu, DISMISSED_RESULT);
+        }
+
+        return new Promise<Result | null>((resolve) => {
+            const id = ++this.nextId;
+            const isOpen = signal(false);
+            const menu: StoredContextMenuInstance = {
+                id,
+                component,
+                isOpen,
+                outletInputs: computed(() => ({
+                    ...menu.inputs,
+                    ...menu.position,
+                    isOpen: isOpen()
+                })),
+                inputs: options.inputs ?? {},
+                position: {
+                    x: options.x,
+                    y: options.y,
+                    align: options.align
+                },
+                closeDelayMs: options.closeDelayMs ?? DEFAULT_CLOSE_DELAY_MS,
+                isClosing: false,
+                pendingResult: DISMISSED_RESULT,
+                openTimer: null,
+                closeTimer: null,
+                injector: Injector.create({
+                    providers: [
+                        {
+                            provide: ContextMenuRef,
+                            useValue: new ManagedContextMenuRef<Result>(
+                                id,
+                                (menuId, result) => this.beginCloseById(menuId, result),
+                                (menuId) => this.beginDismissById(menuId)
+                            )
+                        }
+                    ],
+                    parent: this.injector
+                }),
+                resolve: (value) => resolve(value as Result | null)
+            };
+
+            this._state.set(menu);
+            this.scheduleOpen(menu);
+        });
     }
 
     /**
      * Closes the context menu.
      */
     public close(): void {
+        const menu = this._state();
+        if (menu) {
+            this.beginDismissById(menu.id);
+        }
+    }
+
+    private beginCloseById(id: number, result: unknown): void {
+        const menu = this.findMenu(id);
+        if (menu) {
+            this.beginRemoval(menu, result);
+        }
+    }
+
+    private beginDismissById(id: number): void {
+        const menu = this.findMenu(id);
+        if (menu) {
+            this.beginRemoval(menu, DISMISSED_RESULT);
+        }
+    }
+
+    private beginRemoval(menu: StoredContextMenuInstance, result: unknown): void {
+        if (menu.isClosing) {
+            return;
+        }
+
+        menu.isClosing = true;
+        menu.pendingResult = result;
+        this.clearOpenTimer(menu);
+        menu.isOpen.set(false);
+        menu.closeTimer = setTimeout(() => this.finalizeRemoval(menu.id), menu.closeDelayMs);
+    }
+
+    private scheduleOpen(menu: StoredContextMenuInstance): void {
+        if (typeof requestAnimationFrame === "function") {
+            const handle = requestAnimationFrame(() => {
+                menu.openTimer = null;
+                if (!menu.isClosing) {
+                    menu.isOpen.set(true);
+                }
+            });
+
+            menu.openTimer = { kind: "animation-frame", handle };
+            return;
+        }
+
+        const handle = setTimeout(() => {
+            menu.openTimer = null;
+            if (!menu.isClosing) {
+                menu.isOpen.set(true);
+            }
+        }, 0);
+
+        menu.openTimer = { kind: "timeout", handle };
+    }
+
+    private findMenu(id: number): StoredContextMenuInstance | null {
+        const menu = this._state();
+        return menu?.id === id ? menu : null;
+    }
+
+    private finalizeRemoval(id: number): void {
+        const menu = this.findMenu(id);
+        if (!menu) {
+            return;
+        }
+
+        this.clearOpenTimer(menu);
+        this.clearCloseTimer(menu);
         this._state.set(null);
+        menu.resolve(
+            menu.pendingResult === DISMISSED_RESULT || menu.pendingResult === undefined
+                ? null
+                : menu.pendingResult
+        );
+    }
+
+    private removeMenu(menu: StoredContextMenuInstance, result: unknown): void {
+        this.clearOpenTimer(menu);
+        this.clearCloseTimer(menu);
+        if (this._state()?.id === menu.id) {
+            this._state.set(null);
+        }
+        menu.resolve(result === DISMISSED_RESULT ? null : result);
+    }
+
+    private clearOpenTimer(menu: StoredContextMenuInstance): void {
+        if (!menu.openTimer) {
+            return;
+        }
+
+        if (menu.openTimer.kind === "animation-frame") {
+            cancelAnimationFrame(menu.openTimer.handle);
+        } else {
+            clearTimeout(menu.openTimer.handle);
+        }
+
+        menu.openTimer = null;
+    }
+
+    private clearCloseTimer(menu: StoredContextMenuInstance): void {
+        if (!menu.closeTimer) {
+            return;
+        }
+
+        clearTimeout(menu.closeTimer);
+        menu.closeTimer = null;
     }
 }

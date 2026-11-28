@@ -1,0 +1,38 @@
+@use "transitions" as *;
+
+.context-menu-background {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+
+    &--visible {
+        pointer-events: all;
+    }
+}
+
+.context-menu-shell {
+    position: fixed;
+    z-index: 51;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-sizing: border-box;
+    width: max-content;
+    padding: var(--space-xs);
+
+    background-color: var(--surface-050);
+    border: 1px solid var(--surface-300);
+    border-radius: 15px;
+    backdrop-filter: blur(5px);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
+
+    transform: scale(1);
+    transition: main(opacity, transform);
+
+    &--hidden {
+        opacity: 0;
+        transform: translateY(5px);
+        pointer-events: none;
+    }
+}

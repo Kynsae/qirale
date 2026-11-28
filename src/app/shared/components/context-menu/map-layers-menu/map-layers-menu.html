@@ -1,28 +1,16 @@
-<div class="background" [class.background--show]="isOpen()" (click)="close()"></div>
-
-<div
-    #menu
-    class="context-menu"
-    (contextmenu)="preventContextMenu($event)"
-    (transitionend)="onTransitionEnd($event)"
-    [class.context-menu--hidden]="!isOpen()"
-    [style.left.px]="position().x"
-    [style.top.px]="position().y"
->
-    @for (section of displayedState()?.sections ?? []; track section.id) {
+<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()" [align]="align()">
+    @for (section of sections(); track section.id) {
         <div class="context-menu__items">
             <p class="context-menu__section-name">{{ section.name }}</p>
 
             @for (menu of section.actions; track menu.id) {
                 <div
                     class="context-menu__item"
-                    [class.context-menu__item--disabled]="
-                        menu.type == 'toggle' ? !menu.active() : false
-                    "
+                    [class.context-menu__item--disabled]="menu.type === 'toggle' && !menu.active()"
                     (click)="onMenuClick(menu)"
                 >
                     @if (menu.icon) {
-                        <app-svg-viewer class="icon-xs" [icon]="menu.icon"></app-svg-viewer>
+                        <app-svg-viewer class="icon-xs" [icon]="menu.icon" />
                     }
 
                     <p class="context-menu__label">{{ menu.label }}</p>
@@ -36,4 +24,4 @@
             }
         </div>
     }
-</div>
+</app-base-context-menu>
