@@ -92,9 +92,10 @@
             <div class="v-separator"></div>
 
             <p
+                (click)="openDatePicker($event)"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Simulation time')"
                 (mouseleave)="onTimeControlMouseLeave()"
-                class="box__el box__el--passive"
+                class="box__el"
             >
                 {{ formatClockDate(simulationClockManager.currentTime()) }}
             </p>

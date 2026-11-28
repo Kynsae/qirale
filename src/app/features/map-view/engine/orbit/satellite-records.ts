@@ -1,4 +1,5 @@
 import { json2satrec, type OMMJsonObject, type SatRec } from "satellite.js";
+import { restoreSatelliteEpochPrecision } from "../../../../core/utils/satellite-epoch";
 import {
     ORBIT_ARG_OF_PERICENTER,
     ORBIT_BSTAR,
@@ -72,7 +73,9 @@ export function buildSatelliteRecords(orbitalElements: Float64Array): (SatRec | 
         };
 
         try {
-            records[index] = json2satrec(omm);
+            const record = json2satrec(omm);
+            restoreSatelliteEpochPrecision(record, epoch);
+            records[index] = record;
         } catch {
             // Keep malformed orbital rows out of the marker layer.
         }

@@ -135,7 +135,7 @@ def network_code(name: str) -> str:
 
 
 def epoch_timestamp(value: str | None) -> str:
-    """Convert an ISO-8601 GP epoch to Unix seconds, rounded to milliseconds."""
+    """Convert an ISO-8601 GP epoch to decimal Unix seconds without losing fractions."""
     value = (value or "").strip()
     if not value:
         return ""
@@ -149,11 +149,13 @@ def epoch_timestamp(value: str | None) -> str:
     unix_epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
     delta = epoch - unix_epoch
     total_microseconds = (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
-    rounded_seconds = (abs(total_microseconds) + 500_000) // 1_000_000
-    if total_microseconds < 0:
-        rounded_seconds = -rounded_seconds
+    sign = "-" if total_microseconds < 0 else ""
+    whole_seconds, fractional_microseconds = divmod(abs(total_microseconds), 1_000_000)
+    if fractional_microseconds == 0:
+        return f"{sign}{whole_seconds}"
 
-    return str(rounded_seconds)
+    fractional_seconds = f"{fractional_microseconds:06d}".rstrip("0")
+    return f"{sign}{whole_seconds}.{fractional_seconds}"
 
 
 def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:

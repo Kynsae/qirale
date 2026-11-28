@@ -10,6 +10,7 @@ import { ContextMenuAction } from "../../core/models/context-menu/context-menu-a
 import { ContextMenuSection } from "../../core/models/context-menu/context-menu-section.model";
 import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
 import { PolarPlotCamera } from "../polar-plot-view/polar-plot-camera";
+import { DatePickerMenu } from "../../shared/components/context-menu/date-picker-menu/date-picker-menu";
 import { MapLayersMenu } from "../../shared/components/context-menu/map-layers-menu/map-layers-menu";
 
 type MapControlView = "polar" | "globe" | "map";
@@ -287,6 +288,15 @@ export class MapControls {
             inputs: {
                 sections: this.MAP_LAYERS_MENU
             }
+        });
+    }
+
+    protected openDatePicker(event: MouseEvent): void {
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        void this.contextMenuManager.show(DatePickerMenu, {
+            x: rect.left,
+            y: rect.bottom + 8,
+            align: "left"
         });
     }
 

@@ -14,6 +14,7 @@ import {
     type SatRec
 } from "satellite.js";
 import type { Satellite } from "../models/satellite/satellite.model";
+import { restoreSatelliteEpochPrecision } from "../utils/satellite-epoch";
 import { UserLocationManager } from "./user-location-manager";
 
 const PASS_SEARCH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -362,8 +363,9 @@ export class SatellitePassManager {
             raOfAscNode,
             argOfPericenter,
             meanAnomaly,
-            bstar
+            bstar: catalogBstar
         } = satellite;
+        const bstar = catalogBstar ?? 0;
         const requiredElements = [
             epochSeconds,
             meanMotion,
@@ -382,8 +384,7 @@ export class SatellitePassManager {
             inclination === null ||
             raOfAscNode === null ||
             argOfPericenter === null ||
-            meanAnomaly === null ||
-            bstar === null
+            meanAnomaly === null
         ) {
             return null;
         }
@@ -420,7 +421,9 @@ export class SatellitePassManager {
         };
 
         try {
-            return json2satrec(omm);
+            const satrec = json2satrec(omm);
+            restoreSatelliteEpochPrecision(satrec, epochSeconds);
+            return satrec;
         } catch {
             return null;
         }
