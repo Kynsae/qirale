@@ -9,31 +9,23 @@
 
     &__date {
         display: flex;
-        gap: var(--space-xs);
     }
 }
 
 .button {
-    background-color: var(--surface-200);
     border-radius: var(--border-radius-md);
     padding: var(--space-xs);
     cursor: pointer;
 
-    &--ghost {
-        border-radius: var(--border-radius-md);
-        padding: var(--space-xs);
-        cursor: pointer;
-
-        &:hover {
-            background-color: var(--surface-200);
-        }
+    &:hover {
+        background-color: var(--surface-200);
     }
 }
 
 .days {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    margin-top: var(--space-sm);
+    grid-template-columns: repeat(7, 1fr);
+    margin-top: var(--space-xs);
 
     &__item {
         text-align: center;

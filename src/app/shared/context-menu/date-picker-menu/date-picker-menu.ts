@@ -13,5 +13,5 @@ export class DatePickerMenu {
     public readonly x = input.required<number>();
     public readonly y = input.required<number>();
 
-    public days = Array.from({ length: 30 }, (_, i) => i);
+    public days = Array.from({ length: 30 }, (_, i) => i + 1);
 }

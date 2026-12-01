@@ -31,6 +31,16 @@ export const APP_ICONS = {
             d: "m6 9 6 6 6-6"
         }
     ],
+    chevron_left: [
+        {
+            d: "m15 6-6 6 6 6"
+        }
+    ],
+    chevron_right: [
+        {
+            d: "m9 18 6-6-6-6"
+        }
+    ],
     close: [
         {
             d: "M18 6 6 18M6 6l12 12"
