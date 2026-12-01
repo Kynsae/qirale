@@ -1,4 +1,5 @@
-import { Component, computed, input, signal } from "@angular/core";
+import { Component, computed, inject, input, signal } from "@angular/core";
+import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 import { SVGViewer } from "../../components/icon/svg-viewer";
 
@@ -9,13 +10,14 @@ import { SVGViewer } from "../../components/icon/svg-viewer";
     templateUrl: "./date-picker-menu.html"
 })
 export class DatePickerMenu {
+    private readonly simulationClockManager = inject(SimulationClockManager);
     public readonly isOpen = input.required<boolean>();
     public readonly x = input.required<number>();
     public readonly y = input.required<number>();
 
-    private readonly initialDate = new Date();
+    private readonly initialDate = new Date(this.simulationClockManager.getCurrentTime());
     protected readonly displayedMonth = signal(
-        new Date(this.initialDate.getFullYear(), this.initialDate.getMonth(), 1)
+        new Date(Date.UTC(this.initialDate.getUTCFullYear(), this.initialDate.getUTCMonth(), 1))
     );
     private readonly selectedDate = signal(this.initialDate);
     protected readonly hasNavigated = signal(false);
@@ -27,12 +29,15 @@ export class DatePickerMenu {
         return [
             {
                 key: month.getTime(),
-                text: new Intl.DateTimeFormat(undefined, { month: "long" }).format(month)
+                text: new Intl.DateTimeFormat(undefined, {
+                    month: "long",
+                    timeZone: "UTC"
+                }).format(month)
             }
         ];
     });
     protected readonly monthWidth = computed(() => this.monthLabel()[0].text.length);
-    protected readonly year = computed(() => this.displayedMonth().getFullYear());
+    protected readonly year = computed(() => this.displayedMonth().getUTCFullYear());
     protected readonly yearLabel = computed(() => {
         const year = this.year();
 
@@ -40,8 +45,10 @@ export class DatePickerMenu {
     });
     protected readonly calendarDays = computed((): number[] => {
         const month = this.displayedMonth();
-        const monthIndex = month.getMonth();
-        const daysInMonth = new Date(month.getFullYear(), monthIndex + 1, 0).getDate();
+        const monthIndex = month.getUTCMonth();
+        const daysInMonth = new Date(
+            Date.UTC(month.getUTCFullYear(), monthIndex + 1, 0)
+        ).getUTCDate();
 
         return Array.from({ length: daysInMonth }, (_, index) => index + 1);
     });
@@ -56,12 +63,17 @@ export class DatePickerMenu {
         const month = this.displayedMonth();
         this.hasNavigated.set(true);
         this.navigationDirection.set(offset > 0 ? "next" : "previous");
-        this.displayedMonth.set(new Date(month.getFullYear(), month.getMonth() + offset, 1));
+        this.displayedMonth.set(
+            new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + offset, 1))
+        );
     }
 
     protected selectDay(day: number): void {
         const month = this.displayedMonth();
-        this.selectedDate.set(new Date(month.getFullYear(), month.getMonth(), day));
+        const year = month.getUTCFullYear();
+        const monthIndex = month.getUTCMonth();
+        this.simulationClockManager.setDate(year, monthIndex, day);
+        this.selectedDate.set(new Date(this.simulationClockManager.getCurrentTime()));
     }
 
     protected isSelected(day: number): boolean {
@@ -69,17 +81,18 @@ export class DatePickerMenu {
         const month = this.displayedMonth();
 
         return (
-            selectedDate.getFullYear() === month.getFullYear() &&
-            selectedDate.getMonth() === month.getMonth() &&
-            selectedDate.getDate() === day
+            selectedDate.getUTCFullYear() === month.getUTCFullYear() &&
+            selectedDate.getUTCMonth() === month.getUTCMonth() &&
+            selectedDate.getUTCDate() === day
         );
     }
 
     protected dayLabel(day: number): string {
         const month = this.displayedMonth();
 
-        return new Intl.DateTimeFormat(undefined, { dateStyle: "full" }).format(
-            new Date(month.getFullYear(), month.getMonth(), day)
-        );
+        return new Intl.DateTimeFormat(undefined, {
+            dateStyle: "full",
+            timeZone: "UTC"
+        }).format(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), day)));
     }
 }

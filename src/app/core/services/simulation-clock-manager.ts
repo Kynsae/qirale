@@ -55,6 +55,14 @@ export class SimulationClockManager {
         return this.readCurrentTime();
     }
 
+    setDate(year: number, month: number, day: number): void {
+        const date = new Date(this.readCurrentTime());
+        date.setUTCFullYear(year, month, day);
+        this.anchorSimulationTime = date.getTime();
+        this.anchorMonotonicTime = monotonicNow();
+        this.currentTimeState.set(this.anchorSimulationTime);
+    }
+
     private readonly updateClock = (): void => {
         if (!this.playingState()) return;
         this.currentTimeState.set(this.readCurrentTime());
