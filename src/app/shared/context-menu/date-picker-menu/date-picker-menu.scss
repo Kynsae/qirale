@@ -1,3 +1,5 @@
+@use "transitions" as *;
+
 .container {
     padding: var(--space-xs);
 }
@@ -9,12 +11,53 @@
 
     &__date {
         display: flex;
+
+        &--next {
+            --label-enter-offset: 100%;
+            --label-leave-offset: -100%;
+        }
+
+        &--previous {
+            --label-enter-offset: -100%;
+            --label-leave-offset: 100%;
+        }
+    }
+
+    &__month,
+    &__year {
+        display: grid;
+        overflow: hidden;
+    }
+
+    &__month {
+        text-transform: uppercase;
+        transition: main(width);
+        will-change: width;
+    }
+
+    &__month-label,
+    &__year-label {
+        grid-area: 1 / 1;
+        white-space: nowrap;
+        will-change: transform, opacity;
+    }
+
+    &__month-label {
+        text-transform: uppercase;
+    }
+
+    &__year {
+        text-align: center;
     }
 }
 
 .button {
+    border: 0;
     border-radius: var(--border-radius-md);
     padding: var(--space-xs);
+    background: transparent;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
 
     &:hover {
@@ -22,19 +65,117 @@
     }
 }
 
+.month-enter {
+    animation: month-enter 220ms ease both;
+}
+
+.month-leave {
+    animation: month-leave 220ms ease both;
+}
+
+.days-enter {
+    animation: days-enter 220ms ease both;
+}
+
+.days-leave {
+    animation: days-leave 220ms ease both;
+}
+
+@keyframes month-enter {
+    from {
+        opacity: 0;
+        transform: translateX(var(--label-enter-offset));
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes month-leave {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateX(var(--label-leave-offset));
+    }
+}
+
+.days-viewport {
+    display: grid;
+    overflow: hidden;
+    margin-top: var(--space-xs);
+
+    &--next {
+        --days-enter-offset: 100%;
+        --days-leave-offset: -100%;
+    }
+
+    &--previous {
+        --days-enter-offset: -100%;
+        --days-leave-offset: 100%;
+    }
+}
+
+@keyframes days-enter {
+    from {
+        opacity: 0;
+        transform: translateX(var(--days-enter-offset));
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes days-leave {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateX(var(--days-leave-offset));
+    }
+}
+
 .days {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    margin-top: var(--space-xs);
+    grid-area: 1 / 1;
+    gap: 1px;
+    align-content: start;
+    will-change: transform, opacity;
 
     &__item {
-        text-align: center;
-        padding: var(--space-xs);
+        box-sizing: border-box;
+        width: 100%;
+        border: 0;
         border-radius: var(--border-radius-md);
+        padding: var(--space-xs);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: center;
         cursor: pointer;
 
         &:hover {
             background-color: var(--surface-200);
+        }
+
+        &--selected {
+            background-color: var(--accent-300);
+            color: var(--surface-800);
+
+            &:hover {
+                background-color: var(--accent-300);
+            }
         }
     }
 }
