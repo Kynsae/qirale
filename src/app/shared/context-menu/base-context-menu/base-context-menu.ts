@@ -1,6 +1,7 @@
 import {
     afterRenderEffect,
     Component,
+    DestroyRef,
     ElementRef,
     HostListener,
     inject,
@@ -17,6 +18,8 @@ import { ContextMenuRef } from "../../../core/services/context-menu-manager";
 export class BaseContextMenu {
     private readonly menuElement = viewChild<ElementRef<HTMLElement>>("menu");
     private readonly menuRef = inject<ContextMenuRef>(ContextMenuRef);
+    private readonly destroyRef = inject(DestroyRef);
+    private resizeObserver: ResizeObserver | null = null;
 
     public readonly isOpen = input.required<boolean>();
     public readonly x = input.required<number>();
@@ -35,15 +38,18 @@ export class BaseContextMenu {
                 }
 
                 const { width, height } = menu.getBoundingClientRect();
-                return { width, height };
+                return { menu, width, height };
             },
             write: (layout) => {
                 const size = layout();
                 if (size) {
-                    this.menuRef.setSize(size);
+                    this.menuRef.setSize({ width: size.width, height: size.height });
+                    this.observeMenuSize(size.menu);
                 }
             }
         });
+
+        this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
     }
 
     @HostListener("window:resize")
@@ -57,5 +63,17 @@ export class BaseContextMenu {
 
     protected preventContextMenu(event: MouseEvent): void {
         event.preventDefault();
+    }
+
+    private observeMenuSize(menu: HTMLElement): void {
+        if (this.resizeObserver || typeof ResizeObserver === "undefined") {
+            return;
+        }
+
+        this.resizeObserver = new ResizeObserver(() => {
+            const { width, height } = menu.getBoundingClientRect();
+            this.menuRef.setSize({ width, height });
+        });
+        this.resizeObserver.observe(menu);
     }
 }

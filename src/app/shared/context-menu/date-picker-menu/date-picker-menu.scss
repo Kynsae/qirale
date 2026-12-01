@@ -106,9 +106,15 @@
 }
 
 .days-viewport {
+    --days-row-height: calc(1lh + var(--space-xs) + var(--space-xs));
+
     display: grid;
     overflow: hidden;
     margin-top: var(--space-xs);
+    height: calc(
+        var(--days-row-height) + var(--days-row-height) + var(--days-row-height) +
+            var(--days-row-height) + var(--days-row-height) + 4px
+    );
 
     &--next {
         --days-enter-offset: 100%;
@@ -148,6 +154,7 @@
 .days {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
+    grid-auto-rows: var(--days-row-height);
     grid-area: 1 / 1;
     gap: 1px;
     align-content: start;

@@ -1,11 +1,7 @@
 <app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
     <div class="container">
         <div class="header">
-            <app-svg-viewer 
-                (click)="changeMonth(-1)"
-                class="button icon-xs"
-                icon="chevron_left" 
-            />
+            <app-svg-viewer (click)="changeMonth(-1)" class="button icon-xs" icon="chevron_left" />
 
             <div
                 [class.header__date--next]="navigationDirection() === 'next'"
@@ -36,11 +32,7 @@
                 </div>
             </div>
 
-            <app-svg-viewer 
-                (click)="changeMonth(1)"
-                class="button icon-xs"
-                icon="chevron_right" 
-            />
+            <app-svg-viewer (click)="changeMonth(1)" class="button icon-xs" icon="chevron_right" />
         </div>
 
         <div
