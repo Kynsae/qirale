@@ -16,6 +16,7 @@ import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-ma
 import { PolarPlotCamera } from "../polar-plot-view/polar-plot-camera";
 import { DatePickerMenu } from "../../shared/context-menu/date-picker-menu/date-picker-menu";
 import { MapLayersMenu } from "../../shared/context-menu/map-layers-menu/map-layers-menu";
+import { TimePickerMenu } from "../../shared/context-menu/time-picker-menu/time-picker-menu";
 
 type MapControlView = "polar" | "globe" | "map";
 
@@ -301,6 +302,14 @@ export class MapControls {
     protected openDatePicker(event: MouseEvent): void {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
         void this.contextMenuManager.show(DatePickerMenu, rect, {
+            vertical: ContextMenuVerticalAlignment.TOP,
+            horizontal: ContextMenuHorizontalAlignment.CENTER
+        });
+    }
+
+    protected openTimePicker(event: MouseEvent): void {
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        void this.contextMenuManager.show(TimePickerMenu, rect, {
             vertical: ContextMenuVerticalAlignment.TOP,
             horizontal: ContextMenuHorizontalAlignment.CENTER
         });
