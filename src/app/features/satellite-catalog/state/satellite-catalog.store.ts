@@ -6,18 +6,26 @@ import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { SatelliteCatalogData } from "../data-access/satellite-catalog.data";
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../../core/services/app-loader-manager";
 
+/**
+ * Describes the satellite filters contract.
+ */
 export interface SatelliteFilters {
     networks: readonly SatelliteNetwork[];
     objectTypes: readonly SatelliteType[];
     orbitalRegimes: readonly OrbitalRegime[];
 }
 
+/**
+ * Defines the satellite sort type.
+ */
 export type SatelliteSort = {
     field: "name" | "launchDate";
     direction: "ASC" | "DESC";
 } | null;
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const EMPTY_SATELLITES: readonly Satellite[] = [];
 const EMPTY_FILTERS: SatelliteFilters = {
     networks: [],
@@ -26,20 +34,29 @@ const EMPTY_FILTERS: SatelliteFilters = {
 };
 const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
+/**
+ * Describes the indexed satellite contract.
+ */
 interface IndexedSatellite {
     satellite: Satellite;
     normalizedName: string;
     normalizedId: string;
 }
 
-/** Owns satellite catalog state shared by the map and search panel. */
+/**
+ * Owns satellite catalog state shared by the map and search panel.
+ */
 @Service()
 export class SatelliteCatalogStore {
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly data = inject(SatelliteCatalogData);
     private readonly appLoaderManager = inject(AppLoaderManager);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     private readonly _searchQuery = signal("");
     private readonly _filters = signal<SatelliteFilters>(EMPTY_FILTERS);
     private readonly _sort = signal<SatelliteSort>(null);
@@ -55,7 +72,9 @@ export class SatelliteCatalogStore {
     readonly filters = this._filters.asReadonly();
     readonly sort = this._sort.asReadonly();
 
-    /** COMPUTED SIGNALS */
+    /**
+     * COMPUTED SIGNALS
+     */
     private readonly indexedCatalog = computed(() =>
         this.satellites().map((satellite): IndexedSatellite => ({
             satellite,
@@ -116,6 +135,9 @@ export class SatelliteCatalogStore {
         return results;
     });
 
+    /**
+     * Creates a new satellite catalog store instance.
+     */
     constructor() {
         effect(() => {
             const status = this.loadStatus();
@@ -131,10 +153,16 @@ export class SatelliteCatalogStore {
         });
     }
 
+    /**
+     * Sets search query.
+     */
     setSearchQuery(query: string): void {
         this._searchQuery.set(query);
     }
 
+    /**
+     * Applies the selected catalog filters.
+     */
     setFilters(filters: SatelliteFilters): void {
         this._filters.set({
             networks: [...filters.networks],
@@ -143,12 +171,17 @@ export class SatelliteCatalogStore {
         });
     }
 
+    /**
+     * Changes the satellite catalog sort order.
+     */
     setSort(sort: SatelliteSort): void {
         this._sort.set(sort);
     }
 }
 
-/** Keeps unknown launch dates at the end in either sort direction. */
+/**
+ * Keeps unknown launch dates at the end in either sort direction.
+ */
 function compareLaunchDates(
     left: string,
     right: string,

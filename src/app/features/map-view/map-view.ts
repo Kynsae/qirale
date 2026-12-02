@@ -18,6 +18,9 @@ import { MapApi } from "./state/map-api";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../core/services/app-loader-manager";
 
+/**
+ * Provides the map view.
+ */
 @Component({
     selector: "app-map-view",
     host: {
@@ -28,9 +31,11 @@ import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../core/services/app-loa
     templateUrl: "./map-view.html"
 })
 export class MapView implements AfterViewInit, OnDestroy {
-    readonly viewActive = input(true);
+    public readonly viewActive = input(true);
 
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly host = inject(ElementRef<HTMLElement>);
     private readonly mapAssets = inject(MapAssetsData);
     private readonly satellitePositions = inject(SatellitePositionStore);
@@ -39,18 +44,27 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly simulationClockManager = inject(SimulationClockManager);
     private readonly appLoaderManager = inject(AppLoaderManager);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     protected readonly status = signal("Loading map data…");
     protected readonly selectedSatellite = this.satellitePositions.selectedSatellite;
 
-    /** VIEW QUERIES */
+    /**
+     * VIEW QUERIES
+     */
     private readonly mapCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>("mapCanvas");
     private readonly mapLabelsCanvas =
         viewChild.required<ElementRef<HTMLCanvasElement>>("mapLabelsCanvas");
 
-    /** RENDERER STATE */
+    /**
+     * RENDERER STATE
+     */
     private renderer?: MapRenderer;
 
+    /**
+     * Creates a new map view instance.
+     */
     constructor() {
         this.satellitePositions.positionStream
             .pipe(takeUntilDestroyed())
@@ -87,6 +101,9 @@ export class MapView implements AfterViewInit, OnDestroy {
         effect(() => this.renderer?.setViewActive(this.viewActive()));
     }
 
+    /**
+     * Initializes behavior that depends on the component view.
+     */
     ngAfterViewInit(): void {
         try {
             this.renderer = new MapRenderer(
@@ -157,6 +174,9 @@ export class MapView implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Releases resources when the component is destroyed.
+     */
     ngOnDestroy(): void {
         const renderer = this.renderer;
         if (!renderer) return;

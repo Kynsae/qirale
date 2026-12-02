@@ -25,7 +25,9 @@ import {
     SATELLITE_POSITION_STRIDE
 } from "./satellite-position.model";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const POSITION_UPDATE_INTERVAL_MS = 2000;
 // Keep periodic propagation from trying to run faster than 20 times per second.
 const MAX_SIMULATION_UPDATE_STEP_MS = 50_000;
@@ -44,12 +46,20 @@ const ORBIT_SAMPLES_PER_REVOLUTION = 721;
 const ORBIT_SAMPLE_COUNT = (ORBIT_SAMPLES_PER_REVOLUTION - 1) * 2 + 1;
 const TWO_PI = 2 * Math.PI;
 
+/**
+ * Describes the satellite worker scope contract.
+ */
 interface SatelliteWorkerScope {
     onmessage: ((event: MessageEvent<SatellitePropagationRequest>) => void) | null;
+    /**
+     * Sends a message from the worker to its caller.
+     */
     postMessage(message: SatellitePropagationResponse, transfer?: Transferable[]): void;
 }
 
-/** WORKER STATE */
+/**
+ * WORKER STATE
+ */
 const workerScope = self as unknown as SatelliteWorkerScope;
 let activeCatalogRevision = -1;
 let satelliteRecords: (SatRec | null)[] = [];
@@ -221,6 +231,9 @@ workerScope.onmessage = ({ data }): void => {
     }
 };
 
+/**
+ * Processes catalog.
+ */
 async function initializeCatalog(
     catalogRevision: number,
     orbitalElements: Float64Array
@@ -483,6 +496,9 @@ async function initializeCatalog(
     schedulePositionUpdate(0, true);
 }
 
+/**
+ * Sends an empty satellite position snapshot to the caller.
+ */
 function postEmptySnapshot(): void {
     const sampleTime = getCurrentSimulationTime();
     lastPositionSampleTime = sampleTime;
@@ -500,6 +516,11 @@ function postEmptySnapshot(): void {
     });
 }
 
+/**
+ * Publishes the selected satellite orbit to the caller.
+ * @param catalogIndex - Index of the item to process.
+ * @param sampleTime - Time used by this operation.
+ */
 function publishOrbit(
     catalogIndex: number,
     requestId: number,
@@ -580,6 +601,9 @@ function publishOrbit(
     );
 }
 
+/**
+ * Rebuilds orbital records for the active satellite catalog.
+ */
 function rebuildCatalogRecords(): void {
     catalogRecords = [];
     catalogRecordIndices = [];
@@ -592,6 +616,9 @@ function rebuildCatalogRecords(): void {
     }
 }
 
+/**
+ * Sends a satellite position snapshot to the caller.
+ */
 function postSnapshot(snapshot: SatellitePositionSnapshot): void {
     const transfer: Transferable[] = [snapshot.positions.buffer, snapshot.sampleTimings.buffer];
     transfer.push(
@@ -605,6 +632,9 @@ function postSnapshot(snapshot: SatellitePositionSnapshot): void {
     );
 }
 
+/**
+ * Sends a satellite position chunk to the caller.
+ */
 function postPositionChunk(chunk: SatellitePositionChunk): void {
     workerScope.postMessage(
         { type: "positionChunk", catalogRevision: activeCatalogRevision, chunk },
@@ -617,10 +647,16 @@ function postPositionChunk(chunk: SatellitePositionChunk): void {
     );
 }
 
+/**
+ * Sends a worker error message to the caller.
+ */
 function reportError(catalogRevision: number, message: string): void {
     workerScope.postMessage({ type: "error", catalogRevision, message });
 }
 
+/**
+ * Schedules the next satellite position update.
+ */
 function schedulePositionUpdate(delay: number, allowPaused = false): void {
     if (documentUpdatesPaused || (!simulationPlaying && !allowPaused)) return;
     stopPeriodicUpdates();
@@ -631,6 +667,9 @@ function schedulePositionUpdate(delay: number, allowPaused = false): void {
     }, delay);
 }
 
+/**
+ * Starts periodic updates.
+ */
 function startPeriodicUpdates(): void {
     if (
         isPropagationPaused() ||
@@ -652,12 +691,18 @@ function startPeriodicUpdates(): void {
     }, intervalMs);
 }
 
+/**
+ * Stops periodic updates.
+ */
 function stopPeriodicUpdates(): void {
     if (periodicTimer !== undefined) clearTimeout(periodicTimer);
     periodicTimer = undefined;
     periodicTimerIntervalMs = undefined;
 }
 
+/**
+ * Runs a satellite position update.
+ */
 function runPositionUpdate(allowPaused = false): void {
     if (positionUpdateRunning) {
         positionUpdateRequested = true;
@@ -669,6 +714,9 @@ function runPositionUpdate(allowPaused = false): void {
     void executePositionUpdate();
 }
 
+/**
+ * Calculates and publishes updated satellite positions.
+ */
 async function executePositionUpdate(): Promise<void> {
     try {
         await publishPositions?.();
@@ -690,6 +738,9 @@ async function executePositionUpdate(): Promise<void> {
     }
 }
 
+/**
+ * Returns position propagation chunk size.
+ */
 function getPositionPropagationChunkSize(remainingSatellites: number): number {
     const estimatedWorkMs = estimatedPositionChunkMsPerSatellite;
     const targetChunkSize =
@@ -705,6 +756,9 @@ function getPositionPropagationChunkSize(remainingSatellites: number): number {
     );
 }
 
+/**
+ * Updates position chunk cost.
+ */
 function updatePositionChunkCost(satelliteCount: number, durationMs: number): void {
     if (satelliteCount <= 0 || !Number.isFinite(durationMs)) return;
 
@@ -715,10 +769,16 @@ function updatePositionChunkCost(satelliteCount: number, durationMs: number): vo
             : estimatedPositionChunkMsPerSatellite * 0.5 + measuredMsPerSatellite * 0.5;
 }
 
+/**
+ * Yields control so the worker can process pending messages.
+ */
 function yieldWorkerTurn(): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * Returns position update interval ms.
+ */
 function getPositionUpdateIntervalMs(): number {
     const rate = Math.max(playbackRate, Number.EPSILON);
     const simulationIntervalMs = Math.max(
@@ -733,6 +793,9 @@ function getPositionUpdateIntervalMs(): number {
     return Math.max(simulationIntervalMs, workerYieldIntervalMs);
 }
 
+/**
+ * Returns position refresh delay ms.
+ */
 function getPositionRefreshDelayMs(): number {
     if (lastPositionSampleTime === undefined || lastPositionSampleDurationMs === undefined) {
         return 0;
@@ -746,6 +809,10 @@ function getPositionRefreshDelayMs(): number {
     return Math.max(0, sampleCoverageRemainingMs / rate - computeLeadWallMs);
 }
 
+/**
+ * Returns position sample duration ms.
+ * @param sampleTime - Time used by this operation.
+ */
 function getPositionSampleDurationMs(sampleTime: number): number {
     const updateIntervalWallMs = getPositionUpdateIntervalMs();
     const rate = Math.max(playbackRate, Number.EPSILON);
@@ -762,6 +829,9 @@ function getPositionSampleDurationMs(sampleTime: number): number {
     return Math.max(targetCoverageSimulatedMs, computeLatencySimulatedMs);
 }
 
+/**
+ * Stops runtime.
+ */
 function stopRuntime(): void {
     catalogReady = false;
     positionUpdateGeneration += 1;
@@ -788,15 +858,25 @@ function stopRuntime(): void {
     publishPositions = undefined;
 }
 
+/**
+ * Checks whether satellite propagation is paused.
+ * @returns `true` when the condition holds; otherwise, `false`.
+ */
 function isPropagationPaused(): boolean {
     return documentUpdatesPaused || !simulationPlaying;
 }
 
+/**
+ * Returns current simulation time.
+ */
 function getCurrentSimulationTime(): number {
     if (!simulationPlaying) return simulationTime;
     return simulationTime + (performance.now() - simulationClockMonotonicTime) * playbackRate;
 }
 
+/**
+ * Returns the current monotonic timestamp in milliseconds.
+ */
 function monotonicTimestamp(): number {
     return performance.timeOrigin + performance.now();
 }

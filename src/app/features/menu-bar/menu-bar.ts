@@ -1,5 +1,8 @@
 import { Component } from "@angular/core";
 
+/**
+ * Defines the menu bar class.
+ */
 @Component({
     imports: [],
     selector: "app-menu-bar",

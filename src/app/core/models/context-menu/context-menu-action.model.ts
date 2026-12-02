@@ -1,6 +1,9 @@
 import type { Signal } from "@angular/core";
 import type { AppIconName } from "../../constants/app-icons.data";
 
+/**
+ * Defines the context menu action base type.
+ */
 type ContextMenuActionBase = {
     id: string;
     label: string;
@@ -8,6 +11,9 @@ type ContextMenuActionBase = {
     icon?: AppIconName;
 };
 
+/**
+ * Defines the context menu action type.
+ */
 export type ContextMenuAction =
     | (ContextMenuActionBase & {
           type?: "action";

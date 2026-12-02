@@ -1,6 +1,9 @@
 import { Component, inject } from "@angular/core";
 import { AppLoaderManager } from "../../core/services/app-loader-manager";
 
+/**
+ * Defines the splash screen class.
+ */
 @Component({
     imports: [],
     selector: "app-splash-screen",

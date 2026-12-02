@@ -1,4 +1,6 @@
-/** Captures the WebGL state changed by the line-art pass and returns a restore function. */
+/**
+ * Captures the WebGL state changed by the line-art pass and returns a restore function.
+ */
 export function captureWebGLState(gl: WebGL2RenderingContext): () => void {
     const activeTexture = gl.getParameter(gl.ACTIVE_TEXTURE) as number;
     gl.activeTexture(gl.TEXTURE0);

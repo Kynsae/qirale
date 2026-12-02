@@ -37,7 +37,9 @@ import type {
 
 export type { MapViewMode } from "../../models/map-view-mode";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
@@ -62,9 +64,13 @@ void main() {
   outColor = texture(u_sceneTexture, v_textureCoordinate);
 }`;
 
-/** Coordinates canvas lifetime and draw order for the WebGL map layers. */
+/**
+ * Coordinates canvas lifetime and draw order for the WebGL map layers.
+ */
 export class MapRenderer implements MapRendererPort {
-    /** RENDERER RESOURCES */
+    /**
+     * RENDERER RESOURCES
+     */
     private readonly gl: WebGL2RenderingContext;
     private readonly bindings: WebGLBindings;
     private readonly camera: MapCamera;
@@ -87,7 +93,9 @@ export class MapRenderer implements MapRendererPort {
     private readonly resizeObserver?: ResizeObserver;
     private readonly inputController: MapInputController;
 
-    /** RENDER STATE */
+    /**
+     * RENDER STATE
+     */
     private sceneWidth = 0;
     private sceneHeight = 0;
     private baseSceneDirty = true;
@@ -107,12 +115,21 @@ export class MapRenderer implements MapRendererPort {
     private gridEnabled = false;
     private coverageEnabled = false;
     private simulationTime = Date.now();
-    /** CONTEXT EVENT HANDLERS */
+    /**
+     * CONTEXT EVENT HANDLERS
+     */
+    /**
+     * Handles context lost events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onContextLost = (event: Event): void => {
         event.preventDefault();
         this.fail();
         this.onError("The map renderer stopped because the WebGL2 context was lost.");
     };
+    /**
+     * Handles visibility change events.
+     */
     private readonly onVisibilityChange = (): void => {
         if (document.hidden) {
             this.cancelScheduledFrame();
@@ -121,7 +138,17 @@ export class MapRenderer implements MapRendererPort {
         this.scheduleFrame();
     };
 
-    /** DEPENDENCIES */
+    /**
+     * DEPENDENCIES
+     */
+    /**
+     * Creates a new map renderer instance.
+     * @param onError - Callback invoked by this operation.
+     * @param onSatelliteClick - Callback invoked by this operation.
+     * @param onSatelliteDoubleClick - Callback invoked by this operation.
+     * @param onFollowCancelled - Callback invoked by this operation.
+     * @param getCurrentSimulationTime - Time used by this operation.
+     */
     constructor(
         private readonly canvas: HTMLCanvasElement,
         mapLabelsCanvas: HTMLCanvasElement,
@@ -208,6 +235,9 @@ export class MapRenderer implements MapRendererPort {
         this.resize();
     }
 
+    /**
+     * Loads the map assets required by this layer.
+     */
     loadAssets(assets: MapAssets): void {
         if (this.isDestroyed || this.isFailed) return;
         this.surfaceLayer.loadAssets(assets);
@@ -216,12 +246,18 @@ export class MapRenderer implements MapRendererPort {
         this.invalidate();
     }
 
+    /**
+     * Sets satellite positions.
+     */
     setSatellitePositions(snapshot: SatellitePositionSnapshot | null): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satellitePositionSnapshot = snapshot;
         this.satelliteLayer.setPositions(snapshot);
     }
 
+    /**
+     * Sets view active.
+     */
     setViewActive(active: boolean): void {
         if (this.isDestroyed || this.isFailed || this.isViewActive === active) return;
         this.isViewActive = active;
@@ -233,11 +269,19 @@ export class MapRenderer implements MapRendererPort {
         this.scheduleFrame();
     }
 
+    /**
+     * Sets satellite position stream event.
+     * @param event - Event that triggered this operation.
+     */
     setSatellitePositionStreamEvent(event: SatellitePositionStreamEvent): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setPositionStreamEvent(event);
     }
 
+    /**
+     * Sets followed satellite.
+     * @param catalogIndex - Index of the item to process.
+     */
     setFollowedSatellite(catalogIndex: number | null): void {
         if (this.isDestroyed || this.isFailed) return;
         if (this.followedSatelliteCatalogIndex === catalogIndex) {
@@ -258,28 +302,44 @@ export class MapRenderer implements MapRendererPort {
         this.scheduleFrame();
     }
 
+    /**
+     * Sets selected satellite catalog index.
+     * @param catalogIndex - Index of the item to process.
+     */
     setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.isFailed || this.isDestroyed) return;
         this.satelliteLayer.setSelectedSatelliteCatalogIndex(catalogIndex);
     }
 
+    /**
+     * Sets selected satellite label.
+     */
     setSelectedSatelliteLabel(label: string): void {
         if (this.isDestroyed || this.isFailed) return;
         this.selectedSatelliteLabelLayer.setLabel(label);
         this.invalidateMarkers();
     }
 
+    /**
+     * Sets labels enabled.
+     */
     setLabelsEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed) return;
         this.labelLayer.setLabelsEnabled(enabled);
     }
 
+    /**
+     * Sets grid enabled.
+     */
     setGridEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed || this.gridEnabled === enabled) return;
         this.gridEnabled = enabled;
         this.invalidate();
     }
 
+    /**
+     * Sets coverage enabled.
+     */
     setCoverageEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed || this.coverageEnabled === enabled) return;
         this.coverageEnabled = enabled;
@@ -287,12 +347,19 @@ export class MapRenderer implements MapRendererPort {
         this.invalidateMarkers();
     }
 
+    /**
+     * Sets user location.
+     */
     setUserLocation(location: GPSCoordinates | null): void {
         if (this.isDestroyed || this.isFailed) return;
         this.userLocationLayer.setLocation(location);
         this.invalidateMarkers();
     }
 
+    /**
+     * Centers the camera on the selected satellite.
+     * @param catalogIndex - Index of the item to process.
+     */
     centerOnSatellite(catalogIndex: number, snapshot: SatellitePositionSnapshot): boolean {
         this.assertActive();
         if (snapshot !== this.satellitePositionSnapshot) this.setSatellitePositions(snapshot);
@@ -310,6 +377,9 @@ export class MapRenderer implements MapRendererPort {
         return true;
     }
 
+    /**
+     * Pans by.
+     */
     panBy(delta: CameraPan): void {
         this.assertActive();
         this.inputController.stopInertia();
@@ -317,18 +387,28 @@ export class MapRenderer implements MapRendererPort {
         this.camera.pan(delta.x, delta.y);
     }
 
+    /**
+     * Changes the zoom for by.
+     */
     zoomBy(factor: number): void {
         this.assertActive();
         this.inputController.stopInertia();
         this.camera.zoomBy(factor);
     }
 
+    /**
+     * Changes the zoom for to.
+     */
     zoomTo(level: number): void {
         this.assertActive();
         this.inputController.stopInertia();
         this.camera.zoomTo(level);
     }
 
+    /**
+     * Moves the camera to the requested location.
+     * @param options - Options that configure this operation.
+     */
     goTo(coordinates: MapCoordinate, options?: CameraGoToOptions): void {
         this.assertActive();
         this.inputController.stopInertia();
@@ -338,6 +418,9 @@ export class MapRenderer implements MapRendererPort {
         if (options?.zoom !== undefined) this.camera.zoomTo(options.zoom);
     }
 
+    /**
+     * Returns camera state.
+     */
     getCameraState(): MapCameraState {
         this.assertActive();
         const view = this.camera.snapshot();
@@ -351,11 +434,17 @@ export class MapRenderer implements MapRendererPort {
         });
     }
 
+    /**
+     * Sets selected orbit.
+     */
     setSelectedOrbit(orbit: SatelliteOrbit | null): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setSelectedOrbit(orbit, this.camera.mode);
     }
 
+    /**
+     * Sets simulation time.
+     */
     setSimulationTime(timestamp: number): void {
         if (this.isDestroyed || this.isFailed || !Number.isFinite(timestamp)) return;
         if (this.simulationTime === timestamp) {
@@ -372,6 +461,9 @@ export class MapRenderer implements MapRendererPort {
         }
     }
 
+    /**
+     * Changes the active map projection mode.
+     */
     setMode(mode: MapViewMode): void {
         if (this.isDestroyed || this.isFailed) return;
         if (this.camera.mode === mode) return;
@@ -382,6 +474,9 @@ export class MapRenderer implements MapRendererPort {
         }
     }
 
+    /**
+     * Sets day night enabled.
+     */
     setDayNightEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed) return;
         if (this.dayNightEnabled === enabled) return;
@@ -394,6 +489,9 @@ export class MapRenderer implements MapRendererPort {
         this.invalidate();
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.isDestroyed = true;
         this.cancelScheduledFrame();
@@ -418,6 +516,9 @@ export class MapRenderer implements MapRendererPort {
         this.destroyMultisampleSceneFramebuffer();
     }
 
+    /**
+     * Reports that the current operation failed.
+     */
     fail(_error?: unknown): void {
         if (this.isDestroyed || this.isFailed) return;
         this.isFailed = true;
@@ -426,13 +527,21 @@ export class MapRenderer implements MapRendererPort {
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
     }
 
+    /**
+     * Throws an error if the task is no longer active.
+     */
     private assertActive(): void {
         if (this.isDestroyed || this.isFailed) {
             throw new Error("The map renderer is no longer available.");
         }
     }
 
-    /** EVENT HANDLERS */
+    /**
+     * EVENT HANDLERS
+     */
+    /**
+     * Resizes the current view.
+     */
     private readonly resize = (): void => {
         if (this.isDestroyed || this.isFailed) return;
         const bounds = this.canvas.getBoundingClientRect();
@@ -451,6 +560,9 @@ export class MapRenderer implements MapRendererPort {
         this.resizeSceneFramebuffer(width, height);
     };
 
+    /**
+     * Creates screen quad buffer.
+     */
     private createScreenQuadBuffer(): WebGLBuffer {
         const buffer = this.gl.createBuffer();
         if (!buffer) throw new Error("Could not allocate the WebGL2 screen quad buffer.");
@@ -463,6 +575,9 @@ export class MapRenderer implements MapRendererPort {
         return buffer;
     }
 
+    /**
+     * Creates scene framebuffer.
+     */
     private createSceneFramebuffer(): {
         framebuffer: WebGLFramebuffer;
         texture: WebGLTexture;
@@ -491,6 +606,9 @@ export class MapRenderer implements MapRendererPort {
         return { framebuffer, texture };
     }
 
+    /**
+     * Creates multisample scene framebuffer.
+     */
     private createMultisampleSceneFramebuffer(): void {
         const supportedSamples = this.gl.getInternalformatParameter(
             this.gl.RENDERBUFFER,
@@ -515,6 +633,9 @@ export class MapRenderer implements MapRendererPort {
         this.multisampleColorBuffer = colorBuffer;
     }
 
+    /**
+     * Releases the multisample scene framebuffer.
+     */
     private destroyMultisampleSceneFramebuffer(): void {
         if (this.multisampleSceneFramebuffer) {
             this.gl.deleteFramebuffer(this.multisampleSceneFramebuffer);
@@ -527,6 +648,9 @@ export class MapRenderer implements MapRendererPort {
         this.sceneSampleCount = 0;
     }
 
+    /**
+     * Resizes the scene framebuffer to match the drawing buffer.
+     */
     private resizeSceneFramebuffer(width: number, height: number): void {
         if (this.sceneWidth === width && this.sceneHeight === height) return;
         this.gl.bindTexture(this.gl.TEXTURE_2D, this.sceneTexture);
@@ -564,6 +688,9 @@ export class MapRenderer implements MapRendererPort {
         this.baseSceneDirty = true;
     }
 
+    /**
+     * Resizes the multisample scene framebuffer to match the drawing buffer.
+     */
     private resizeMultisampleSceneFramebuffer(width: number, height: number): void {
         const framebuffer = this.multisampleSceneFramebuffer;
         const colorBuffer = this.multisampleColorBuffer;
@@ -618,20 +745,32 @@ export class MapRenderer implements MapRendererPort {
         this.multisampleSampleCounts = [];
     }
 
+    /**
+     * Marks the current frame as needing redraw.
+     */
     private invalidate(): void {
         this.baseSceneDirty = true;
         this.scheduleFrame();
     }
 
+    /**
+     * Marks satellite markers as needing redraw.
+     */
     private invalidateMarkers(): void {
         this.scheduleFrame();
     }
 
+    /**
+     * Schedules frame.
+     */
     private scheduleFrame(): void {
         if (this.isDestroyed || this.isFailed || !this.isViewActive || document.hidden) return;
         this.scheduleContinuousFrame();
     }
 
+    /**
+     * Schedules continuous frame.
+     */
     private scheduleContinuousFrame(): void {
         if (
             this.isDestroyed ||
@@ -644,12 +783,21 @@ export class MapRenderer implements MapRendererPort {
         this.animationFrame = requestAnimationFrame(this.renderFrame);
     }
 
+    /**
+     * Checks whether cel scheduled frame is possible.
+     */
     private cancelScheduledFrame(): void {
         if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
         this.animationFrame = 0;
     }
 
-    /** FRAME HANDLER */
+    /**
+     * FRAME HANDLER
+     */
+    /**
+     * Renders frame.
+     * @param time - Time used by this operation.
+     */
     private readonly renderFrame = (time: number): void => {
         this.animationFrame = 0;
         if (this.isDestroyed || this.isFailed || !this.isViewActive) return;
@@ -704,6 +852,9 @@ export class MapRenderer implements MapRendererPort {
         if (shouldContinueRendering) this.scheduleContinuousFrame();
     };
 
+    /**
+     * Updates simulation time for frame.
+     */
     private updateSimulationTimeForFrame(): void {
         const timestamp = this.getCurrentSimulationTime();
         if (!Number.isFinite(timestamp) || timestamp === this.simulationTime) return;
@@ -715,6 +866,9 @@ export class MapRenderer implements MapRendererPort {
         }
     }
 
+    /**
+     * Advances day night transition.
+     */
     private advanceDayNightTransition(time: number): boolean {
         const startTime = this.dayNightTransitionStartTime;
         if (startTime === null) return false;
@@ -734,6 +888,9 @@ export class MapRenderer implements MapRendererPort {
         return false;
     }
 
+    /**
+     * Updates follow target.
+     */
     private updateFollowTarget(): void {
         const catalogIndex = this.followedSatelliteCatalogIndex;
         const snapshot = this.satellitePositionSnapshot;
@@ -756,6 +913,9 @@ export class MapRenderer implements MapRendererPort {
         this.camera.updateFollowLocation(position.longitude, latitude, position.globePosition);
     }
 
+    /**
+     * Stops following from manual pan.
+     */
     private stopFollowingFromManualPan(): void {
         if (this.followedSatelliteCatalogIndex === null) return;
 
@@ -763,6 +923,9 @@ export class MapRenderer implements MapRendererPort {
         this.onFollowCancelled();
     }
 
+    /**
+     * Returns satellite center position.
+     */
     private getSatelliteCenterPosition(
         catalogIndex: number,
         snapshot: SatellitePositionSnapshot
@@ -827,6 +990,9 @@ export class MapRenderer implements MapRendererPort {
         return position;
     }
 
+    /**
+     * Draws the current layer.
+     */
     private draw(time: number): void {
         if (!this.surfaceLayer.isReady || !this.satelliteLayer.isReady) return;
         const view = this.camera.snapshot();
@@ -885,6 +1051,9 @@ export class MapRenderer implements MapRendererPort {
         );
     }
 
+    /**
+     * Draws cached base scene.
+     */
     private drawCachedBaseScene(): void {
         this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
         this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);

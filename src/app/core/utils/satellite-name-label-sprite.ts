@@ -1,10 +1,24 @@
+/**
+ * Provides the value value.
+ */
 export const SATELLITE_NAME_LABEL_FONT_SIZE_CSS_PIXELS = 11;
+/**
+ * Provides the value value.
+ */
 export const SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS = 4;
+/**
+ * Provides the value value.
+ */
 export const SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS = 10;
+/**
+ * Provides the value value.
+ */
 export const SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS =
     SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS - SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS;
 
-/** Caches a rasterized satellite name so animated views only move the label image. */
+/**
+ * Caches a rasterized satellite name so animated views only move the label image.
+ */
 export class SatelliteNameLabelSprite {
     readonly canvas: HTMLCanvasElement;
     private readonly context: CanvasRenderingContext2D;
@@ -14,6 +28,9 @@ export class SatelliteNameLabelSprite {
     private label = "";
     private pixelRatio = 0;
 
+    /**
+     * Creates a new satellite name label sprite instance.
+     */
     constructor(styleSource: HTMLElement) {
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d");
@@ -29,14 +46,23 @@ export class SatelliteNameLabelSprite {
         this.shadowColor = rootStyle.getPropertyValue("--surface-000").trim() || "#000000";
     }
 
+    /**
+     * Returns the width of the label sprite.
+     */
     get width(): number {
         return this.canvas.width;
     }
 
+    /**
+     * Returns the height of the label sprite.
+     */
     get height(): number {
         return this.canvas.height;
     }
 
+    /**
+     * Updates the current state.
+     */
     update(label: string, pixelRatio: number): boolean {
         if (this.label === label && this.pixelRatio === pixelRatio) return false;
 
@@ -67,6 +93,9 @@ export class SatelliteNameLabelSprite {
         return true;
     }
 
+    /**
+     * Draws the current layer.
+     */
     draw(context: CanvasRenderingContext2D, centerX: number, top: number): void {
         if (!this.label || this.pixelRatio <= 0) return;
         const cssWidth = this.canvas.width / this.pixelRatio;

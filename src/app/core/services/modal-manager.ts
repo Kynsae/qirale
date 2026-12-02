@@ -13,9 +13,21 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { filter, fromEvent } from "rxjs";
 
+/**
+ * Defines the modal inputs type.
+ */
 type ModalInputs = Record<string, unknown>;
+/**
+ * Defines the modal resolve type.
+ */
 type ModalResolve = (value: any) => void;
+/**
+ * Defines the close timer type.
+ */
 type CloseTimer = ReturnType<typeof setTimeout>;
+/**
+ * Defines the open timer type.
+ */
 type OpenTimer =
     | { kind: "animation-frame"; handle: number }
     | { kind: "timeout"; handle: ReturnType<typeof setTimeout> };
@@ -39,10 +51,15 @@ export abstract class ModalRef<Result = unknown> {
      */
     public abstract close(result?: Result): void;
 
-    /** Dismisses the modal. */
+    /**
+     * Dismisses the modal.
+     */
     public abstract dismiss(): void;
 }
 
+/**
+ * Describes the modal open options contract.
+ */
 export interface ModalOpenOptions {
     /**
      * Requires the modal component to call `ModalRef.close(value)` to close.
@@ -72,6 +89,9 @@ export interface ManagedModalInstance {
     injector: Injector;
 }
 
+/**
+ * Describes the stored modal instance contract.
+ */
 interface StoredModalInstance extends ManagedModalInstance {
     isOpen: WritableSignal<boolean>;
     isClosing: boolean;
@@ -115,7 +135,9 @@ class ManagedModalRef<Result = unknown> extends ModalRef<Result> {
         this.closeModal(this.id, result);
     }
 
-    /** Dismisses the modal. */
+    /**
+     * Dismisses the modal.
+     */
     public dismiss(): void {
         this.dismissModal(this.id);
     }
@@ -144,7 +166,9 @@ export class ModalManager {
 
     private nextId = 0;
 
-    /** Initializes the component. */
+    /**
+     * Initializes the component.
+     */
     public constructor() {
         fromEvent<KeyboardEvent>(this.document, "keydown")
             .pipe(
@@ -238,7 +262,9 @@ export class ModalManager {
         this.beginCloseById(topModal.id, result);
     }
 
-    /** Dismisses top. */
+    /**
+     * Dismisses top.
+     */
     public dismissTop(): void {
         const topModal = this.getTopModal();
 
@@ -368,7 +394,7 @@ export class ModalManager {
     /**
      * Removes a modal from the rendered stack and cancels any outstanding timers.
      * @param id - Identifier of the target item.
-     * @returns The operation result.
+     * @returns The removed modal, or `null` if it was not in the stack.
      */
     private removeModal(id: number): StoredModalInstance | null {
         const stack = this.modals();

@@ -14,9 +14,21 @@ import { filter, fromEvent } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { clamp } from "../utils/math";
 
+/**
+ * Defines the context menu inputs type.
+ */
 type ContextMenuInputs = Record<string, unknown>;
+/**
+ * Defines the context menu resolve type.
+ */
 type ContextMenuResolve = (value: unknown) => void;
+/**
+ * Defines the close timer type.
+ */
 type CloseTimer = ReturnType<typeof setTimeout>;
+/**
+ * Defines the open timer type.
+ */
 type OpenTimer =
     | { kind: "animation-frame"; handle: number }
     | { kind: "timeout"; handle: ReturnType<typeof setTimeout> };
@@ -24,47 +36,78 @@ type OpenTimer =
 const DEFAULT_CLOSE_DELAY_MS = 150;
 const DISMISSED_RESULT = Symbol("dismissed");
 
+/**
+ * Defines the context menu position type.
+ */
 export type ContextMenuPosition = {
     x: number;
     y: number;
 };
 
+/**
+ * Lists the available context menu vertical alignment values.
+ */
 export enum ContextMenuVerticalAlignment {
     TOP = "top",
     BOTTOM = "bottom"
 }
 
+/**
+ * Lists the available context menu horizontal alignment values.
+ */
 export enum ContextMenuHorizontalAlignment {
     LEFT = "left",
     CENTER = "center",
     RIGHT = "right"
 }
 
+/**
+ * Defines the context menu alignment type.
+ */
 export type ContextMenuAlignment = {
     vertical: ContextMenuVerticalAlignment;
     horizontal: ContextMenuHorizontalAlignment;
 };
 
+/**
+ * Defines the context menu size type.
+ */
 export type ContextMenuSize = {
     width: number;
     height: number;
 };
 
+/**
+ * Defines the context menu show options type.
+ */
 export type ContextMenuShowOptions<Inputs extends ContextMenuInputs = ContextMenuInputs> = {
     inputs?: Inputs;
     closeDelayMs?: number;
     verticalGapPx?: number;
 };
 
-/** Contract exposed to dynamically rendered context-menu components. */
+/**
+ * Contract exposed to dynamically rendered context-menu components.
+ */
 export abstract class ContextMenuRef<Result = unknown> {
     public abstract readonly id: number;
+    /**
+     * Closes the active menu.
+     */
     public abstract close(result?: Result): void;
+    /**
+     * Dismisses the active menu.
+     */
     public abstract dismiss(): void;
+    /**
+     * Sets size.
+     */
     public abstract setSize(size: ContextMenuSize): void;
 }
 
-/** State rendered by the context-menu host. */
+/**
+ * State rendered by the context-menu host.
+ */
 export interface ManagedContextMenuInstance {
     id: number;
     component: Type<unknown>;
@@ -73,6 +116,9 @@ export interface ManagedContextMenuInstance {
     injector: Injector;
 }
 
+/**
+ * Describes the stored context menu instance contract.
+ */
 interface StoredContextMenuInstance extends ManagedContextMenuInstance {
     isOpen: WritableSignal<boolean>;
     inputs: ContextMenuInputs;
@@ -90,6 +136,9 @@ interface StoredContextMenuInstance extends ManagedContextMenuInstance {
 }
 
 class ManagedContextMenuRef<Result = unknown> extends ContextMenuRef<Result> {
+    /**
+     * Creates a new managed context menu ref instance.
+     */
     public constructor(
         public readonly id: number,
         private readonly closeMenu: (id: number, result?: Result) => void,
@@ -99,14 +148,23 @@ class ManagedContextMenuRef<Result = unknown> extends ContextMenuRef<Result> {
         super();
     }
 
+    /**
+     * Closes the active menu.
+     */
     public close(result?: Result): void {
         this.closeMenu(this.id, result);
     }
 
+    /**
+     * Dismisses the active menu.
+     */
     public dismiss(): void {
         this.dismissMenu(this.id);
     }
 
+    /**
+     * Sets size.
+     */
     public setSize(size: ContextMenuSize): void {
         this.updateMenuSize(this.id, size);
     }
@@ -119,19 +177,26 @@ class ManagedContextMenuRef<Result = unknown> extends ContextMenuRef<Result> {
     providedIn: "root"
 })
 export class ContextMenuManager {
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
     private readonly injector = inject(Injector);
     private readonly viewport = this.doc.defaultView;
     private readonly DEFAULT_VERTICAL_GAP_PX = 8;
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     private readonly _state = signal<StoredContextMenuInstance | null>(null);
     public readonly state = this._state.asReadonly();
 
     private nextId = 0;
 
+    /**
+     * Creates a new context menu manager instance.
+     */
     constructor() {
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(
@@ -243,6 +308,9 @@ export class ContextMenuManager {
         }
     }
 
+    /**
+     * Begins closing the menu with the given identifier.
+     */
     private beginCloseById(id: number, result: unknown): void {
         const menu = this.findMenu(id);
         if (menu) {
@@ -250,6 +318,9 @@ export class ContextMenuManager {
         }
     }
 
+    /**
+     * Begins dismissing the menu with the given identifier.
+     */
     private beginDismissById(id: number): void {
         const menu = this.findMenu(id);
         if (menu) {
@@ -257,6 +328,9 @@ export class ContextMenuManager {
         }
     }
 
+    /**
+     * Updates menu size.
+     */
     private updateMenuSize(id: number, size: ContextMenuSize): void {
         const menu = this.findMenu(id);
         if (!menu || (menu.size.width === size.width && menu.size.height === size.height)) {
@@ -275,6 +349,9 @@ export class ContextMenuManager {
         );
     }
 
+    /**
+     * Calculates position.
+     */
     private calculatePosition(
         anchorX: number,
         anchorY: number,
@@ -306,6 +383,9 @@ export class ContextMenuManager {
         };
     }
 
+    /**
+     * Starts removing the active menu.
+     */
     private beginRemoval(menu: StoredContextMenuInstance, result: unknown): void {
         if (menu.isClosing) {
             return;
@@ -318,6 +398,9 @@ export class ContextMenuManager {
         menu.closeTimer = setTimeout(() => this.finalizeRemoval(menu.id), menu.closeDelayMs);
     }
 
+    /**
+     * Schedules the menu to open after the current transition.
+     */
     private scheduleOpen(menu: StoredContextMenuInstance): void {
         if (typeof requestAnimationFrame === "function") {
             const handle = requestAnimationFrame(() => {
@@ -341,11 +424,17 @@ export class ContextMenuManager {
         menu.openTimer = { kind: "timeout", handle };
     }
 
+    /**
+     * Finds menu.
+     */
     private findMenu(id: number): StoredContextMenuInstance | null {
         const menu = this._state();
         return menu?.id === id ? menu : null;
     }
 
+    /**
+     * Removes the menu after its close transition finishes.
+     */
     private finalizeRemoval(id: number): void {
         const menu = this.findMenu(id);
         if (!menu) {
@@ -362,6 +451,9 @@ export class ContextMenuManager {
         );
     }
 
+    /**
+     * Removes menu.
+     */
     private removeMenu(menu: StoredContextMenuInstance, result: unknown): void {
         this.clearOpenTimer(menu);
         this.clearCloseTimer(menu);
@@ -371,6 +463,9 @@ export class ContextMenuManager {
         menu.resolve(result === DISMISSED_RESULT ? null : result);
     }
 
+    /**
+     * Clears open timer.
+     */
     private clearOpenTimer(menu: StoredContextMenuInstance): void {
         if (!menu.openTimer) {
             return;
@@ -385,6 +480,9 @@ export class ContextMenuManager {
         menu.openTimer = null;
     }
 
+    /**
+     * Clears close timer.
+     */
     private clearCloseTimer(menu: StoredContextMenuInstance): void {
         if (!menu.closeTimer) {
             return;

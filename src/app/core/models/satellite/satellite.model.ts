@@ -2,6 +2,9 @@ import type { OrbitalRegime } from "./orbital-regimes.data";
 import type { SatelliteNetwork } from "./satellite-networks.data";
 import type { SatelliteType } from "./satellite-types.data";
 
+/**
+ * Describes the satellite contract.
+ */
 export interface Satellite {
     id: string;
     noradId: number | null;

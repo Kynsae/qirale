@@ -1,13 +1,24 @@
 import type { LineArtMesh } from "./types.js";
 
+/**
+ * Provides the value value.
+ */
 export const EDGE_INSTANCE_FLOATS = 14;
 
+/**
+ * Describes the edge geometry contract.
+ */
 export interface EdgeGeometry {
-    /** start(3), end(3), normalA(3), normalB(3), creaseAngle(1), boundary(1). */
+    /**
+     * start(3), end(3), normalA(3), normalB(3), creaseAngle(1), boundary(1).
+     */
     instances: Float32Array;
     edgeCount: number;
 }
 
+/**
+ * Describes the edge adjacency contract.
+ */
 interface EdgeAdjacency {
     startIndex: number;
     endIndex: number;
@@ -16,7 +27,9 @@ interface EdgeAdjacency {
     faceCount: number;
 }
 
-/** Build one immutable GPU-ready instance per unique geometric edge. */
+/**
+ * Build one immutable GPU-ready instance per unique geometric edge.
+ */
 export function buildEdgeGeometry(mesh: LineArtMesh): EdgeGeometry {
     validateMesh(mesh);
 
@@ -80,6 +93,11 @@ export function buildEdgeGeometry(mesh: LineArtMesh): EdgeGeometry {
         edgeCount: edges.size
     };
 
+    /**
+     * Adds edge.
+     * @param startIndex - Index of the item to process.
+     * @param endIndex - Index of the item to process.
+     */
     function addEdge(
         startIndex: number,
         endIndex: number,
@@ -107,11 +125,16 @@ export function buildEdgeGeometry(mesh: LineArtMesh): EdgeGeometry {
     }
 }
 
-/** Returns true when the measured edge crease reaches the requested threshold. */
+/**
+ * Returns true when the measured edge crease reaches the requested threshold.
+ */
 export function meetsCreaseThreshold(angleDegrees: number, thresholdDegrees: number): boolean {
     return angleDegrees >= thresholdDegrees;
 }
 
+/**
+ * Validates mesh.
+ */
 function validateMesh(mesh: LineArtMesh): void {
     if (!mesh || typeof mesh !== "object") throw new TypeError("A line-art mesh is required.");
     if (!(mesh.positions instanceof Float32Array) || mesh.positions.length === 0) {
@@ -128,6 +151,10 @@ function validateMesh(mesh: LineArtMesh): void {
     }
 }
 
+/**
+ * Writes point.
+ * @param index - Index of the item to process.
+ */
 function writePoint(
     positions: Float32Array,
     index: number,
@@ -140,6 +167,9 @@ function writePoint(
     output[offset + 2] = positions[positionOffset + 2]!;
 }
 
+/**
+ * Returns the angle between two face normals in degrees.
+ */
 function measureCreaseAngleDegrees(
     normalA: [number, number, number],
     normalB: [number, number, number]
@@ -148,6 +178,10 @@ function measureCreaseAngleDegrees(
     return (Math.acos(cosine) * 180) / Math.PI;
 }
 
+/**
+ * Calculates face normal.
+ * @param triangleIndex - Index of the item to process.
+ */
 function calculateFaceNormal(
     positions: Float32Array,
     indexA: number,
@@ -177,6 +211,9 @@ function calculateFaceNormal(
     return [x / length, y / length, z / length];
 }
 
+/**
+ * Returns the dot product of two vectors.
+ */
 function dot(a: [number, number, number], b: [number, number, number]): number {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }

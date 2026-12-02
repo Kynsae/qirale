@@ -112,6 +112,10 @@ export function serializeGpsCoordinates([latitude, longitude]: GPSCoordinates): 
     return `[${latitude.toFixed(5)}, ${longitude.toFixed(5)}]`;
 }
 
+/**
+ * Unwraps longitudes so adjacent coordinates remain continuous.
+ * @param value - Value to use for this operation.
+ */
 function unwrapCoordinates(value: string): string {
     if (value.startsWith("[") && value.endsWith("]")) return value.slice(1, -1).trim();
     if (value.startsWith("(") && value.endsWith(")")) return value.slice(1, -1).trim();
@@ -126,6 +130,10 @@ function unwrapCoordinates(value: string): string {
     return value;
 }
 
+/**
+ * Parses decimal coordinate.
+ * @param value - Value to use for this operation.
+ */
 function parseDecimalCoordinate(
     value: string,
     axis: "latitude" | "longitude",
@@ -157,6 +165,9 @@ function parseDecimalCoordinate(
     return Math.abs(numericValue) * directionSign;
 }
 
+/**
+ * Parses dms coordinate.
+ */
 function parseDmsCoordinate(
     degreesText: string,
     minutesText: string,

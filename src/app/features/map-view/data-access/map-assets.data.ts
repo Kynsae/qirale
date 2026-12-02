@@ -6,19 +6,31 @@ import { parseCountriesCsv } from "./parse-countries-csv";
 import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../../core/services/app-loader-manager";
 
+/**
+ * Defines the map worker response type.
+ */
 type MapWorkerResponse =
     { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
 
 // Nineteen map resources plus the renderer setup performed after they finish loading.
 const MAP_ASSET_LOAD_STEPS = 20;
 
+/**
+ * Defines the map assets data class.
+ */
 @Service()
 export class MapAssetsData {
     private readonly appLoaderManager = inject(AppLoaderManager);
 
+    /**
+     * Loads the requested resource.
+     */
     async load(): Promise<MapAssets> {
         const shapefileUrl = publicAssetUrl("map-view/data/ne_50m_admin_0_countries.shp");
         let completedLoads = 0;
+        /**
+         * Tracks an in-flight map asset request for cleanup.
+         */
         const track = <T>(promise: Promise<T>): Promise<T> =>
             promise.then((value) => {
                 completedLoads += 1;
@@ -101,6 +113,9 @@ export class MapAssetsData {
         }
     }
 
+    /**
+     * Builds land meshes in worker.
+     */
     private buildLandMeshesInWorker(shapefileUrl: string): Promise<LandMeshes> {
         if (typeof Worker === "undefined") {
             return Promise.reject(new Error("Web Workers are unavailable in this browser."));
@@ -114,6 +129,9 @@ export class MapAssetsData {
         );
 
         return new Promise((resolve, reject) => {
+            /**
+             * Cancels pending asset requests and releases generated object URLs.
+             */
             const cleanup = (): void => {
                 worker.terminate();
                 worker.onmessage = null;
@@ -143,14 +161,23 @@ export class MapAssetsData {
     }
 }
 
+/**
+ * Loads cities.
+ */
 async function loadCities(): Promise<ReturnType<typeof parseCitiesCsv>> {
     return parseCitiesCsv(await loadMapCsv("cities.csv", "cities"));
 }
 
+/**
+ * Loads country labels.
+ */
 async function loadCountryLabels(): Promise<ReturnType<typeof parseCountriesCsv>> {
     return parseCountriesCsv(await loadMapCsv("countries.csv", "countries"));
 }
 
+/**
+ * Loads map CSV.
+ */
 async function loadMapCsv(fileName: string, datasetName: string): Promise<string> {
     const url = publicAssetUrl(`map-view/data/${fileName}`);
     const response = await fetch(url, { cache: "no-cache" });
@@ -162,6 +189,9 @@ async function loadMapCsv(fileName: string, datasetName: string): Promise<string
     return response.text();
 }
 
+/**
+ * Loads shader source.
+ */
 async function loadShaderSource(fileName: string): Promise<string> {
     const url = publicAssetUrl(`map-view/shaders/${fileName}`);
     const response = await fetch(url, { cache: "no-cache" });

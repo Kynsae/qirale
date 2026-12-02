@@ -3,6 +3,9 @@ import { GlbModelViewer } from "../../shared/components/glb-model-viewer/glb-mod
 import { SATELLITE_MODEL_SOURCE } from "./satellite-model/satellite-model.asset";
 import { SatViewManager } from "./sat-view-manager";
 
+/**
+ * Provides the sat model view.
+ */
 @Component({
     imports: [GlbModelViewer],
     selector: "app-sat-model-view",
@@ -10,12 +13,17 @@ import { SatViewManager } from "./sat-view-manager";
     templateUrl: "./sat-model-view.html"
 })
 export class SatModelView {
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly satViewManager = inject(SatViewManager);
 
     protected readonly isOpen = this.satViewManager.isOpen.asReadonly();
     protected readonly modelSource = SATELLITE_MODEL_SOURCE;
 
+    /**
+     * Closes the active menu.
+     */
     protected close(): void {
         this.satViewManager.isOpen.set(false);
     }

@@ -5,9 +5,14 @@ import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
 import { MAP_BORDER_COLOR } from "./map-colors";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
 
+/**
+ * Describes the mesh buffer contract.
+ */
 interface MeshBuffer {
     buffer: WebGLBuffer | null;
     vertexCount: number;
@@ -16,6 +21,9 @@ interface MeshBuffer {
     normalized: boolean;
 }
 
+/**
+ * Describes the mesh collection contract.
+ */
 interface MeshCollection {
     globeSurface: MeshBuffer;
     globeFillCommands: FillDrawCommand[];
@@ -25,9 +33,13 @@ interface MeshCollection {
     countryBorderGeoLines: MeshBuffer;
 }
 
-/** Draws the cached land, borders, and atmosphere layers for the map scene. */
+/**
+ * Draws the cached land, borders, and atmosphere layers for the map scene.
+ */
 export class MapSurfaceLayer {
-    /** GPU RESOURCES */
+    /**
+     * GPU RESOURCES
+     */
     private landProgram?: WebGLProgram;
     private mercatorOceanProgram?: WebGLProgram;
     private mercatorSunlightProgram?: WebGLProgram;
@@ -36,7 +48,12 @@ export class MapSurfaceLayer {
     private atmosphereProgram?: WebGLProgram;
     private meshes?: MeshCollection;
 
-    /** DEPENDENCIES */
+    /**
+     * DEPENDENCIES
+     */
+    /**
+     * Creates a new map surface layer instance.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly canvas: HTMLCanvasElement,
@@ -44,6 +61,10 @@ export class MapSurfaceLayer {
         private readonly screenQuadBuffer: WebGLBuffer
     ) {}
 
+    /**
+     * Checks whether the rendering resources are ready.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get isReady(): boolean {
         return Boolean(
             this.landProgram &&
@@ -56,6 +77,9 @@ export class MapSurfaceLayer {
         );
     }
 
+    /**
+     * Loads the map assets required by this layer.
+     */
     loadAssets({ landMeshes, shaders }: MapAssets): void {
         this.landProgram = createShaderProgram(this.gl, shaders.landVertex, shaders.landFragment);
         this.mercatorOceanProgram = createShaderProgram(
@@ -93,6 +117,9 @@ export class MapSurfaceLayer {
         };
     }
 
+    /**
+     * Draws map surface.
+     */
     drawMapSurface(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
         const meshes = this.meshes;
         if (!meshes) return;
@@ -129,6 +156,9 @@ export class MapSurfaceLayer {
         }
     }
 
+    /**
+     * Draws atmosphere.
+     */
     drawAtmosphere(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
         if (view.mode !== "globe") return;
         const viewSunDirection = rotateGlobePoint(
@@ -139,6 +169,9 @@ export class MapSurfaceLayer {
         this.drawAtmosphereLayer(view, dayNightAmount, viewSunDirection);
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         if (this.landProgram) this.gl.deleteProgram(this.landProgram);
         if (this.mercatorOceanProgram) this.gl.deleteProgram(this.mercatorOceanProgram);
@@ -154,6 +187,9 @@ export class MapSurfaceLayer {
         }
     }
 
+    /**
+     * Draws globe land.
+     */
     private drawGlobeLand(
         view: MapCameraView,
         dayNightAmount: number,
@@ -192,6 +228,9 @@ export class MapSurfaceLayer {
         }
     }
 
+    /**
+     * Draws mercator land.
+     */
     private drawMercatorLand(
         view: MapCameraView,
         dayNightAmount: number,
@@ -229,6 +268,9 @@ export class MapSurfaceLayer {
         }
     }
 
+    /**
+     * Draws mercator ocean.
+     */
     private drawMercatorOcean(
         view: MapCameraView,
         dayNightAmount: number,
@@ -260,6 +302,9 @@ export class MapSurfaceLayer {
         this.gl.disable(this.gl.BLEND);
     }
 
+    /**
+     * Sets mercator sunlight uniforms.
+     */
     private setMercatorSunlightUniforms(
         program: WebGLProgram,
         dayNightAmount: number,
@@ -275,6 +320,9 @@ export class MapSurfaceLayer {
         );
     }
 
+    /**
+     * Draws globe borders.
+     */
     private drawGlobeBorders(
         view: MapCameraView,
         dayNightAmount: number,
@@ -305,6 +353,9 @@ export class MapSurfaceLayer {
         this.drawLines(program, meshes.countryBorderGeoLines, "a_spherePosition");
     }
 
+    /**
+     * Draws atmosphere layer.
+     */
     private drawAtmosphereLayer(
         view: MapCameraView,
         dayNightAmount: number,
@@ -344,6 +395,9 @@ export class MapSurfaceLayer {
         this.gl.disable(this.gl.BLEND);
     }
 
+    /**
+     * Draws mesh range.
+     */
     private drawMeshRange(
         program: WebGLProgram,
         mesh: MeshBuffer,
@@ -363,6 +417,9 @@ export class MapSurfaceLayer {
         this.gl.drawArrays(this.gl.TRIANGLES, firstVertex, vertexCount);
     }
 
+    /**
+     * Draws lines.
+     */
     private drawLines(program: WebGLProgram, mesh: MeshBuffer, attribute: string): void {
         if (!mesh.buffer || mesh.vertexCount === 0) return;
         this.bindings.bindMesh(
@@ -376,6 +433,9 @@ export class MapSurfaceLayer {
         this.gl.drawArrays(this.gl.LINES, 0, mesh.vertexCount);
     }
 
+    /**
+     * Creates mesh.
+     */
     private createMesh(
         data: Float32Array | Int16Array,
         componentCount = 2,

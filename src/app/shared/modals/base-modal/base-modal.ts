@@ -12,11 +12,15 @@ import { ModalRef } from "../../../core/services/modal-manager";
     styleUrl: "./base-modal.scss"
 })
 export class BaseModal {
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly modalRef = inject<ModalRef<void>>(ModalRef);
     protected readonly canDismiss = this.modalRef.canDismiss;
 
-    /** INPUTS */
+    /**
+     * INPUTS
+     */
     public readonly isOpen = input.required<boolean>();
     public readonly noPadding = input<boolean>(false);
     public readonly borderless = input<boolean>(false);

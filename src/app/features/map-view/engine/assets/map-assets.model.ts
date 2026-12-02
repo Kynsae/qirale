@@ -2,6 +2,9 @@ import type { LandMeshes } from "../geometry/map-geometry.model";
 import type { MapCity } from "../../models/map-city.model";
 import type { MapCountryLabel } from "../../models/map-country-label.model";
 
+/**
+ * Describes the map shader sources contract.
+ */
 export interface MapShaderSources {
     landVertex: string;
     landFragment: string;
@@ -21,6 +24,9 @@ export interface MapShaderSources {
     orbitFragment: string;
 }
 
+/**
+ * Describes the map assets contract.
+ */
 export interface MapAssets {
     landMeshes: LandMeshes;
     cities: readonly MapCity[];

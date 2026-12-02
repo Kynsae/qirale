@@ -112,6 +112,9 @@ void main() {
   outColor = vec4(vec3(0.52), coverage * 0.6);
 }`;
 
+/**
+ * Describes the orbit guide uniforms contract.
+ */
 interface OrbitGuideUniforms {
     center: WebGLUniformLocation;
     anchor: WebGLUniformLocation;
@@ -127,7 +130,9 @@ interface OrbitGuideUniforms {
     depthTexture: WebGLUniformLocation;
 }
 
-/** Satellite-specific fixed-size baseline circle with model-depth clipping. */
+/**
+ * Satellite-specific fixed-size baseline circle with model-depth clipping.
+ */
 export class OrbitGuideRenderer {
     private readonly program: WebGLProgram;
     private readonly vertexArray: WebGLVertexArrayObject;
@@ -136,6 +141,9 @@ export class OrbitGuideRenderer {
     private readonly endLocation: number;
     private readonly uniforms: OrbitGuideUniforms;
 
+    /**
+     * Creates a new orbit guide renderer instance.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         segments: readonly OrbitGuideSegment[],
@@ -186,6 +194,11 @@ export class OrbitGuideRenderer {
         }
     }
 
+    /**
+     * Renders the orbit guide view.
+     * @param width - Width used by this operation.
+     * @param height - Height used by this operation.
+     */
     render(
         camera: OrbitCamera,
         center: Float32Array,
@@ -226,6 +239,9 @@ export class OrbitGuideRenderer {
         gl.disable(gl.BLEND);
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.gl.deleteBuffer(this.buffer);
         this.gl.deleteVertexArray(this.vertexArray);
@@ -234,6 +250,9 @@ export class OrbitGuideRenderer {
 
     private segmentCount = 0;
 
+    /**
+     * Uploads segments.
+     */
     private uploadSegments(segments: readonly OrbitGuideSegment[]): void {
         const values = new Float32Array(segments.length * FLOATS_PER_SEGMENT);
         let offset = 0;
@@ -251,6 +270,9 @@ export class OrbitGuideRenderer {
         this.segmentCount = segments.length;
     }
 
+    /**
+     * Binds an instanced vertex attribute to the active vertex array.
+     */
     private bindInstanceAttribute(location: number, size: number, offset: number): void {
         this.gl.enableVertexAttribArray(location);
         this.gl.vertexAttribPointer(
@@ -264,12 +286,18 @@ export class OrbitGuideRenderer {
         this.gl.vertexAttribDivisor(location, 1);
     }
 
+    /**
+     * Returns a required shader attribute location or throws if it is missing.
+     */
     private requireAttribute(name: string): number {
         const location = this.gl.getAttribLocation(this.program, name);
         if (location < 0) throw new Error(`The orbit guide shader is missing ${name}.`);
         return location;
     }
 
+    /**
+     * Returns a required shader uniform location or throws if it is missing.
+     */
     private requireUniform(name: string): WebGLUniformLocation {
         const location = this.gl.getUniformLocation(this.program, name);
         if (!location) throw new Error(`The orbit guide shader is missing ${name}.`);

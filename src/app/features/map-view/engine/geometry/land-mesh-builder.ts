@@ -11,17 +11,28 @@ import {
 } from "./polygon-topology";
 import { mercatorY } from "./projection";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const MESH_SIMPLIFICATION_TOLERANCE = 0.0001;
 const GLOBE_TESSELLATION_DIVISIONS = 3;
 const GLOBE_TESSELLATION_THRESHOLD_RADIANS = (20 * Math.PI) / 180;
 
+/**
+ * Defines the geo projector type.
+ */
 type GeoProjector = (point: GeoPoint) => GeoPoint;
 
+/**
+ * Projects identity.
+ */
 function projectIdentity(point: GeoPoint): GeoPoint {
     return point;
 }
 
+/**
+ * Projects mercator coordinates.
+ */
 function projectMercatorCoordinates(point: GeoPoint): GeoPoint {
     return {
         longitude: (point.longitude * Math.PI) / 180,
@@ -29,6 +40,9 @@ function projectMercatorCoordinates(point: GeoPoint): GeoPoint {
     };
 }
 
+/**
+ * Projects south polar.
+ */
 function projectSouthPolar(point: GeoPoint): GeoPoint {
     const longitude = (point.longitude * Math.PI) / 180;
     const radius = Math.tan(((90 + point.latitude) * Math.PI) / 360);
@@ -38,6 +52,9 @@ function projectSouthPolar(point: GeoPoint): GeoPoint {
     };
 }
 
+/**
+ * Converts a point from the south polar projection to geographic coordinates.
+ */
 function unprojectSouthPolar(point: GeoPoint): GeoPoint {
     const radius = Math.hypot(point.longitude, point.latitude);
     if (radius < GEOMETRY_EPSILON) return { longitude: 0, latitude: -90 };
@@ -47,7 +64,9 @@ function unprojectSouthPolar(point: GeoPoint): GeoPoint {
     };
 }
 
-/** Build separate fill meshes for the Mercator map and globe mask. */
+/**
+ * Build separate fill meshes for the Mercator map and globe mask.
+ */
 export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
     const globeSurface: number[] = [];
     const globeFillCommands: FillDrawCommand[] = [];
@@ -163,6 +182,9 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
     };
 }
 
+/**
+ * Adds a fill command to the geometry output.
+ */
 function appendFillCommand(
     commands: FillDrawCommand[],
     firstVertex: number,
@@ -185,6 +207,9 @@ function appendFillCommand(
     commands.push({ firstVertex, vertexCount, water });
 }
 
+/**
+ * Adds globe triangles to the geometry output.
+ */
 function appendGlobeTriangles(
     triangles: number[],
     output: number[],
@@ -247,12 +272,18 @@ function appendGlobeTriangles(
     }
 }
 
+/**
+ * Adds a triangle to the geometry output.
+ */
 function appendTriangle(output: number[], a: GeoPoint, b: GeoPoint, c: GeoPoint): void {
     appendPoint(output, a);
     appendPoint(output, b);
     appendPoint(output, c);
 }
 
+/**
+ * Adds a country border to the geometry output.
+ */
 function appendCountryBorder(
     ring: GeoPoint[],
     mercatorLines: number[],
@@ -296,6 +327,9 @@ function appendCountryBorder(
     }
 }
 
+/**
+ * Adds a wrapped Mercator line to the geometry output.
+ */
 function appendWrappedMercatorLine(output: number[], start: GeoPoint, end: GeoPoint): void {
     let endLongitude = end.longitude;
     while (endLongitude - start.longitude > 180) endLongitude -= 360;
@@ -308,6 +342,9 @@ function appendWrappedMercatorLine(output: number[], start: GeoPoint, end: GeoPo
     );
 }
 
+/**
+ * Interpolates point.
+ */
 function interpolatePoint(a: GeoPoint, b: GeoPoint, fraction: number): GeoPoint {
     return {
         longitude: a.longitude + (b.longitude - a.longitude) * fraction,
@@ -315,6 +352,10 @@ function interpolatePoint(a: GeoPoint, b: GeoPoint, fraction: number): GeoPoint 
     };
 }
 
+/**
+ * Checks whether a polygon ring encloses the south pole.
+ * @returns `true` when the condition holds; otherwise, `false`.
+ */
 function isSouthPolarCap(ring: GeoPoint[]): boolean {
     if (ring.length < 4) return false;
     const latitudes = ring.map(({ latitude }) => latitude);
@@ -326,6 +367,9 @@ function isSouthPolarCap(ring: GeoPoint[]): boolean {
     );
 }
 
+/**
+ * Returns the number of subdivisions used to tessellate a globe ring.
+ */
 function globeTessellationDivisions(ring: GeoPoint[]): number {
     if (ring.length < 3) return 1;
 
@@ -350,6 +394,9 @@ function globeTessellationDivisions(ring: GeoPoint[]): number {
         : 1;
 }
 
+/**
+ * Adds Mercator triangles to the geometry output.
+ */
 function appendMercatorTriangles(
     triangles: number[],
     output: number[],
@@ -401,6 +448,9 @@ function appendMercatorTriangles(
     }
 }
 
+/**
+ * Unwraps triangle longitudes so the triangle crosses the map seam correctly.
+ */
 function unwrapTriangleLongitudes(triangle: GeoPoint[]): void {
     const original = triangle.map(({ longitude }) => longitude);
     let best = original;
@@ -421,6 +471,9 @@ function unwrapTriangleLongitudes(triangle: GeoPoint[]): void {
     triangle[2].longitude = best[2];
 }
 
+/**
+ * Clips a polygon against a longitude boundary.
+ */
 function clipAgainstLongitude(
     points: GeoPoint[],
     boundary: number,
@@ -442,6 +495,9 @@ function clipAgainstLongitude(
     );
 }
 
+/**
+ * Clips a polygon against a Mercator y boundary.
+ */
 function clipAgainstMercatorY(
     points: GeoPoint[],
     boundary: number,
@@ -463,6 +519,9 @@ function clipAgainstMercatorY(
     );
 }
 
+/**
+ * Clips a polygon to the requested boundary.
+ */
 function clipPolygon(
     points: GeoPoint[],
     isInside: (point: GeoPoint) => boolean,
@@ -485,6 +544,9 @@ function clipPolygon(
     return result;
 }
 
+/**
+ * Prepares ring for triangulation.
+ */
 function prepareRingForTriangulation(
     sourceRing: GeoPoint[],
     topologyProjection: GeoProjector = projectIdentity,
@@ -497,6 +559,9 @@ function prepareRingForTriangulation(
     );
 }
 
+/**
+ * Triangulates a prepared polygon ring into fill triangles.
+ */
 function triangulatePreparedRing(
     ring: GeoPoint[],
     projection: GeoProjector = projectIdentity
@@ -563,7 +628,9 @@ function triangulatePreparedRing(
     return triangles;
 }
 
-/** Keep map detail at subpixel scale while bounding triangulation cost for 10m data. */
+/**
+ * Keep map detail at subpixel scale while bounding triangulation cost for 10m data.
+ */
 function simplifyRing(
     source: GeoPoint[],
     projection: GeoProjector = projectMercatorCoordinates
@@ -630,6 +697,9 @@ function simplifyRing(
     return simplified.length >= 3 ? simplified : [...source];
 }
 
+/**
+ * Finds least curved vertex.
+ */
 function findLeastCurvedVertex(vertices: number[], ring: GeoPoint[]): number {
     let bestIndex = -1;
     let bestCross = Number.POSITIVE_INFINITY;
@@ -646,11 +716,16 @@ function findLeastCurvedVertex(vertices: number[], ring: GeoPoint[]): number {
     return bestIndex;
 }
 
+/**
+ * Adds a point to the output buffer.
+ */
 function appendPoint(output: number[], point: GeoPoint): void {
     output.push(point.longitude, point.latitude);
 }
 
-/** Pack unit-sphere positions into normalized signed 16-bit vertex attributes. */
+/**
+ * Pack unit-sphere positions into normalized signed 16-bit vertex attributes.
+ */
 function packSpherePositions(geographicCoordinates: number[]): Int16Array {
     const packed = new Int16Array((geographicCoordinates.length / 2) * 3);
     let outputIndex = 0;

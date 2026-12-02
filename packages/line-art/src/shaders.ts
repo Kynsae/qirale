@@ -1,3 +1,6 @@
+/**
+ * Provides the value value.
+ */
 export const LINE_ART_VERTEX_SHADER = `#version 300 es
 precision highp float;
 const float ANTIALIAS_PADDING = 1.5;
@@ -62,6 +65,9 @@ void main() {
   v_segmentLength = segmentLength;
 }`;
 
+/**
+ * Provides the value value.
+ */
 export const LINE_ART_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 flat in float v_visible;

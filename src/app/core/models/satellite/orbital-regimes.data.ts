@@ -1,5 +1,9 @@
-/** CONSTANTS */
-/** Canonical list of orbital regime codes used by the application. */
+/**
+ * CONSTANTS
+ */
+/**
+ * Canonical list of orbital regime codes used by the application.
+ */
 export const ORBITAL_REGIMES = {
     LEO: "LEO",
     LMO: "LMO",
@@ -17,4 +21,7 @@ export const ORBITAL_REGIMES = {
     ESO: "ESO"
 } as const satisfies Record<string, string>;
 
+/**
+ * Defines the orbital regime type.
+ */
 export type OrbitalRegime = (typeof ORBITAL_REGIMES)[keyof typeof ORBITAL_REGIMES];

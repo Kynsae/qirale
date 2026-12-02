@@ -9,7 +9,9 @@ import {
 
 const TWO_PI = 2 * Math.PI;
 
-/** Pack exact SGP4 samples into snapshot rows, optionally starting at a chunk offset. */
+/**
+ * Pack exact SGP4 samples into snapshot rows, optionally starting at a chunk offset.
+ */
 export function packSatellitePositions(
     ecfPositions: Float64Array,
     errors: Int8Array,
@@ -83,7 +85,9 @@ export function packSatellitePositions(
     return packed;
 }
 
-/** Build a short two-sample bridge so an exact rebase keeps moving during the full refresh. */
+/**
+ * Build a short two-sample bridge so an exact rebase keeps moving during the full refresh.
+ */
 export function packSatellitePositionBridge(
     ecfPositions: Float64Array,
     errors: Int8Array,
@@ -211,6 +215,9 @@ export function packSatellitePositionBridge(
     return packed;
 }
 
+/**
+ * Returns Earth surface radius at the supplied latitude.
+ */
 function earthSurfaceRadius(x: number, y: number, z: number): number {
     const polarRadiusRatio = 6356.7523142 / 6378.137;
     return 1 / Math.sqrt(x ** 2 + y ** 2 + z ** 2 / polarRadiusRatio ** 2);

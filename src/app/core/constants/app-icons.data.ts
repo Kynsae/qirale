@@ -5,6 +5,9 @@
 
 import type { SVGPath } from "../models/icon/svg-path.model";
 
+/**
+ * Provides the value value.
+ */
 export const APP_ICONS = {
     arrow_left: [
         {
@@ -232,4 +235,7 @@ export const APP_ICONS = {
     ]
 } satisfies Record<string, SVGPath[]>;
 
+/**
+ * Defines the app icon name type.
+ */
 export type AppIconName = keyof typeof APP_ICONS;

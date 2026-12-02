@@ -5,6 +5,9 @@ import { ContextMenuRef } from "../../../core/services/context-menu-manager";
 import { SVGViewer } from "../../components/icon/svg-viewer";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 
+/**
+ * Defines the map layers menu class.
+ */
 @Component({
     selector: "app-map-layers-menu",
     imports: [BaseContextMenu, SVGViewer],
@@ -19,6 +22,9 @@ export class MapLayersMenu {
     public readonly y = input.required<number>();
     public readonly sections = input.required<ContextMenuSection[]>();
 
+    /**
+     * Handles menu click events.
+     */
     protected onMenuClick(action: ContextMenuAction): void {
         if (action.type === "toggle") {
             action.toggle();

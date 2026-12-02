@@ -18,12 +18,18 @@ import { DatePickerMenu } from "../../shared/context-menu/date-picker-menu/date-
 import { MapLayersMenu } from "../../shared/context-menu/map-layers-menu/map-layers-menu";
 import { TimePickerMenu } from "../../shared/context-menu/time-picker-menu/time-picker-menu";
 
+/**
+ * Defines the map control view type.
+ */
 type MapControlView = "polar" | "globe" | "map";
 
 const ZOOM_STEP = 1.25;
 const USER_LOCATION_ZOOM = 5;
 const REAL_TIME_TOLERANCE_MS = 100;
 
+/**
+ * Defines the map controls class.
+ */
 @Component({
     imports: [SVGViewer],
     selector: "app-map-controls",
@@ -31,7 +37,9 @@ const REAL_TIME_TOLERANCE_MS = 100;
     templateUrl: "./map-controls.html"
 })
 export class MapControls {
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
     private readonly userLocationManager = inject(UserLocationManager);
@@ -41,7 +49,9 @@ export class MapControls {
     private readonly contextMenuManager = inject(ContextMenuManager);
     private readonly tooltipManager = inject(TooltipManager);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     protected readonly currentView = computed<MapControlView>(() => this.mapApi.activeView());
     protected readonly resetTimeDisabled = computed(() => {
         if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1)
@@ -53,12 +63,18 @@ export class MapControls {
     });
     private readonly testOrbitVisibility = signal(false);
 
+    /**
+     * Creates a new map controls instance.
+     */
     constructor() {
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((event) => this.onGlobalKeydown(event));
     }
 
+    /**
+     * Handles location click events.
+     */
     protected async onLocationClick(): Promise<void> {
         const location = await this.userLocationManager.getPosition();
         if (location) {
@@ -72,15 +88,24 @@ export class MapControls {
         }
     }
 
+    /**
+     * Handles time control mouse enter events.
+     */
     protected onTimeControlMouseEnter(event: MouseEvent, text: string): void {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
         this.tooltipManager.show(text, rect, TooltipAlignment.TOP);
     }
 
+    /**
+     * Handles time control mouse leave events.
+     */
     protected onTimeControlMouseLeave(): void {
         this.tooltipManager.hide();
     }
 
+    /**
+     * Handles zoom in events.
+     */
     protected onZoomIn(): void {
         if (this.mapApi.activeView() === "polar") {
             this.polarPlotCamera.zoomBy(ZOOM_STEP);
@@ -89,6 +114,9 @@ export class MapControls {
         this.mapApi.camera.zoomBy(ZOOM_STEP);
     }
 
+    /**
+     * Handles zoom out events.
+     */
     protected onZoomOut(): void {
         if (this.mapApi.activeView() === "polar") {
             this.polarPlotCamera.zoomBy(1 / ZOOM_STEP);
@@ -97,11 +125,17 @@ export class MapControls {
         this.mapApi.camera.zoomBy(1 / ZOOM_STEP);
     }
 
+    /**
+     * Changes the active map view.
+     */
     protected changeView(name: MapControlView): void {
         this.contextMenuManager.close();
         this.mapApi.setActiveView(name);
     }
 
+    /**
+     * Toggles visibility of the selected map layer.
+     */
     protected toggleLayer(layer: MapLayer, enabled: boolean): void {
         this.mapApi.setLayerEnabled(layer, !enabled);
     }
@@ -166,6 +200,9 @@ export class MapControls {
         }
     ];
 
+    /**
+     * Handles global keydown events.
+     */
     private onGlobalKeydown(event: KeyboardEvent): void {
         if (
             (this.mapApi.activeView() !== "polar" && !this.mapApi.ready()) ||
@@ -191,6 +228,9 @@ export class MapControls {
         }
     }
 
+    /**
+     * Handles time control shortcut.
+     */
     private handleTimeControlShortcut(event: KeyboardEvent): boolean {
         if (!event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
 
@@ -221,6 +261,9 @@ export class MapControls {
         return false;
     }
 
+    /**
+     * Runs the selected map control action.
+     */
     private activateAction(action: ContextMenuAction): void {
         if (action.type === "toggle") {
             action.toggle();
@@ -230,6 +273,9 @@ export class MapControls {
         action.action();
     }
 
+    /**
+     * Checks whether a keyboard event matches a configured shortcut.
+     */
     private matchesShortcut(event: KeyboardEvent, shortcut: string[]): boolean {
         const keys = shortcut.map((key) => key.trim().toLowerCase()).filter(Boolean);
         const modifierKeys = new Set([
@@ -246,6 +292,9 @@ export class MapControls {
 
         if (mainKeys.length !== 1) return false;
 
+        /**
+         * Checks whether the keyboard event has the requested modifier key.
+         */
         const hasModifier = (...names: string[]): boolean =>
             names.some((name) => keys.includes(name));
         const hasCtrl = hasModifier("ctrl", "control");
@@ -262,6 +311,9 @@ export class MapControls {
         );
     }
 
+    /**
+     * Checks whether focus is inside an editable text field.
+     */
     private isEditingText(target: EventTarget | null): boolean {
         if (!(target instanceof Element)) return false;
 
@@ -277,6 +329,9 @@ export class MapControls {
         return state?.component === MapLayersMenu && state.isOpen();
     });
 
+    /**
+     * Toggles the map layers menu.
+     */
     protected toggleMapLayers(element: HTMLElement): void {
         const rect = element.getBoundingClientRect();
         void this.contextMenuManager.show(
@@ -295,6 +350,9 @@ export class MapControls {
         );
     }
 
+    /**
+     * Opens date picker.
+     */
     protected openDatePicker(element: HTMLElement, event: MouseEvent): void {
         const parent = element.getBoundingClientRect();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -309,6 +367,9 @@ export class MapControls {
         );
     }
 
+    /**
+     * Opens time picker.
+     */
     protected openTimePicker(element: HTMLElement, event: MouseEvent): void {
         const parent = element.getBoundingClientRect();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -324,10 +385,16 @@ export class MapControls {
         );
     }
 
+    /**
+     * Formats clock date.
+     */
     protected formatClockDate(timestamp: number): string {
         return new Date(timestamp).toISOString().slice(0, 10);
     }
 
+    /**
+     * Formats clock time.
+     */
     protected formatClockTime(timestamp: number): string {
         return new Date(timestamp).toISOString().slice(11, 19);
     }

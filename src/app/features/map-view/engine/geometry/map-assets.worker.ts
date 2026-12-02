@@ -2,15 +2,26 @@ import { parsePolygonShapefile } from "../data/shapefile-parser";
 import type { LandMeshes } from "./map-geometry.model";
 import { buildLandMeshes } from "./land-mesh-builder";
 
+/**
+ * Defines the map worker response type.
+ */
 type MapWorkerResponse =
     { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
 
+/**
+ * Describes the map worker scope contract.
+ */
 interface MapWorkerScope {
     onmessage: ((event: MessageEvent<string>) => void) | null;
+    /**
+     * Sends a message from the worker to its caller.
+     */
     postMessage(message: MapWorkerResponse, transfer: Transferable[]): void;
 }
 
-/** WORKER SCOPE */
+/**
+ * WORKER SCOPE
+ */
 const workerScope = self as unknown as MapWorkerScope;
 
 workerScope.onmessage = async ({ data: shapefileUrl }): Promise<void> => {

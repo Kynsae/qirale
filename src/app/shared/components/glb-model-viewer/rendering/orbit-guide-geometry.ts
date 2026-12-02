@@ -1,12 +1,17 @@
 const CIRCLE_SEGMENTS = 96;
 const MARKER_COUNT = 8;
 
+/**
+ * Describes the orbit guide segment contract.
+ */
 export interface OrbitGuideSegment {
     start: [number, number, number];
     end: [number, number, number];
 }
 
-/** Builds an outlined, unmarked circle on the model's baseline. */
+/**
+ * Builds an outlined, unmarked circle on the model's baseline.
+ */
 export function createOrbitCircleSegments(
     centerX: number,
     baselineY: number,
@@ -24,12 +29,17 @@ export function createOrbitCircleSegments(
     }
     return segments;
 
+    /**
+     * Returns the point on the orbit guide circle at the supplied angle and radius.
+     */
     function point(angle: number): [number, number, number] {
         return [centerX + Math.cos(angle) * radius, baselineY, centerZ + Math.sin(angle) * radius];
     }
 }
 
-/** Builds a ground-plane orbit circle with 45-degree azimuth ticks. */
+/**
+ * Builds a ground-plane orbit circle with 45-degree azimuth ticks.
+ */
 export function createOrbitGuideSegments(
     centerX: number,
     baselineY: number,
@@ -50,6 +60,9 @@ export function createOrbitGuideSegments(
     }
     return segments;
 
+    /**
+     * Returns the point on the orbit guide circle at the supplied angle and radius.
+     */
     function point(angle: number, distance: number): [number, number, number] {
         return [
             centerX + Math.cos(angle) * distance,

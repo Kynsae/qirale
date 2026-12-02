@@ -1,4 +1,6 @@
-/** Catalog indexes are packed in ascending order by the propagation worker. */
+/**
+ * Catalog indexes are packed in ascending order by the propagation worker.
+ */
 export function findSatellitePositionIndex(
     catalogIndices: Uint32Array,
     catalogIndex: number

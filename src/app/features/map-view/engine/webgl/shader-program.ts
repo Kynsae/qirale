@@ -1,4 +1,6 @@
-/** Compile and link a WebGL program from its two shader sources. */
+/**
+ * Compile and link a WebGL program from its two shader sources.
+ */
 export function createShaderProgram(
     gl: WebGL2RenderingContext,
     vertexSource: string,
@@ -21,6 +23,10 @@ export function createShaderProgram(
     return program;
 }
 
+/**
+ * Compiles a WebGL shader and reports compilation errors.
+ * @param source - Source data to process.
+ */
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
     const shader = gl.createShader(type);
     if (!shader) throw new Error("Could not create a WebGL2 shader.");

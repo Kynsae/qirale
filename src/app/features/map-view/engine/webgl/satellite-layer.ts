@@ -24,7 +24,9 @@ import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
 import { SATELLITE_APPEARANCE, getSatelliteParticleAppearance } from "../satellite-appearance";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
 const SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS = 15;
 const SATELLITE_HOVER_RING_GAP_CSS_PIXELS = SATELLITE_APPEARANCE.hoverRing.gapCssPixels;
@@ -45,6 +47,9 @@ const ORBIT_QUAD_CORNERS: ReadonlyArray<readonly [number, number]> = [
     [1, 1]
 ];
 
+/**
+ * Describes the orbit mesh contract.
+ */
 interface OrbitMesh {
     buffer: WebGLBuffer;
     vertexArray: WebGLVertexArrayObject;
@@ -61,6 +66,9 @@ interface OrbitMesh {
     mode: MapCameraView["mode"];
 }
 
+/**
+ * Describes the hover options contract.
+ */
 interface HoverOptions {
     clientX?: number | null;
     clientY?: number | null;
@@ -69,9 +77,13 @@ interface HoverOptions {
     hitRadiusCssPixels?: number;
 }
 
-/** Owns satellite and selected-orbit GPU resources, drawing, and picking. */
+/**
+ * Owns satellite and selected-orbit GPU resources, drawing, and picking.
+ */
 export class SatelliteLayer {
-    /** GPU RESOURCES */
+    /**
+     * GPU RESOURCES
+     */
     private satelliteProgram?: WebGLProgram;
     private orbitProgram?: WebGLProgram;
     private readonly satelliteVertexArray: WebGLVertexArrayObject;
@@ -84,7 +96,9 @@ export class SatelliteLayer {
     private readonly satelliteSamplesTextureWidth: number;
     private readonly maxTextureSize: number;
 
-    /** SATELLITE STATE */
+    /**
+     * SATELLITE STATE
+     */
     private selectedOrbit?: OrbitMesh;
     private readonly interpolatedOrbitPositionScratch: InterpolatedSatellitePosition = {
         globeX: 0,
@@ -123,14 +137,23 @@ export class SatelliteLayer {
     private satellitePositionBatchId = -1;
     private simulationTime = Date.now();
 
-    /** HOVER STATE */
+    /**
+     * HOVER STATE
+     */
     private hoveredSatelliteIndex = -1;
     private lastHoverCheckTime = 0;
     private hoverCheckPending = false;
     private pointerClientX: number | null = null;
     private pointerClientY: number | null = null;
 
-    /** DEPENDENCIES */
+    /**
+     * DEPENDENCIES
+     */
+    /**
+     * Creates a new satellite layer instance.
+     * @param onInvalidate - Callback invoked by this operation.
+     * @param onSatelliteClick - Callback invoked by this operation.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly canvas: HTMLCanvasElement,
@@ -156,22 +179,41 @@ export class SatelliteLayer {
         this.satelliteTimingBuffer = resources.timingBuffer;
     }
 
+    /**
+     * Checks whether the rendering resources are ready.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get isReady(): boolean {
         return Boolean(this.satelliteProgram && this.orbitProgram);
     }
 
+    /**
+     * Checks whether satellites is available.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get hasSatellites(): boolean {
         return this.satelliteCount > 0;
     }
 
+    /**
+     * Checks whether selected orbit is available.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get hasSelectedOrbit(): boolean {
         return this.selectedOrbit !== undefined;
     }
 
+    /**
+     * Checks whether active animations is available.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get hasActiveAnimations(): boolean {
         return this.appearanceAnimationActive;
     }
 
+    /**
+     * Sets simulation time.
+     */
     setSimulationTime(timestamp: number, mode: MapCameraView["mode"]): void {
         const orbit = this.selectedOrbit;
         if (this.simulationTime === timestamp && (!orbit || orbit.mode === mode)) return;
@@ -182,6 +224,9 @@ export class SatelliteLayer {
         this.updateOrbitPath(orbit, pathPositions, mode);
     }
 
+    /**
+     * Updates orbit path.
+     */
     private updateOrbitPath(
         orbit: OrbitMesh,
         pathPositions: Float32Array,
@@ -203,6 +248,10 @@ export class SatelliteLayer {
         orbit.mode = mode;
     }
 
+    /**
+     * Returns orbit position.
+     * @param catalogIndex - Index of the item to process.
+     */
     getOrbitPosition(catalogIndex: number): ReturnType<typeof interpolateSatelliteOrbitPosition> {
         const orbit = this.selectedOrbit;
         if (!orbit || orbit.catalogIndex !== catalogIndex) return null;
@@ -221,6 +270,9 @@ export class SatelliteLayer {
         return this.cachedOrbitPosition;
     }
 
+    /**
+     * Loads the map assets required by this layer.
+     */
     loadAssets(shaders: MapShaderSources): void {
         this.satelliteProgram = createShaderProgram(
             this.gl,
@@ -234,6 +286,9 @@ export class SatelliteLayer {
         );
     }
 
+    /**
+     * Replaces the satellite position data used by the layer.
+     */
     setPositions(snapshot: SatellitePositionSnapshot | null): void {
         if (!snapshot || snapshot.positions.length === 0) {
             this.satelliteCount = 0;
@@ -395,6 +450,10 @@ export class SatelliteLayer {
         this.onInvalidate();
     }
 
+    /**
+     * Sets position stream event.
+     * @param event - Event that triggered this operation.
+     */
     setPositionStreamEvent(event: SatellitePositionStreamEvent): void {
         if (event.type === "activeMask") {
             this.applyActiveSatelliteMask(event.activeSatelliteMask, event.revision);
@@ -421,6 +480,9 @@ export class SatelliteLayer {
         this.applyPositionChunk(event);
     }
 
+    /**
+     * Applies position chunk.
+     */
     private applyPositionChunk(chunk: SatellitePositionChunk): void {
         const satelliteCount = chunk.positions.length / SATELLITE_POSITION_STRIDE;
         if (
@@ -486,6 +548,9 @@ export class SatelliteLayer {
         this.onInvalidate();
     }
 
+    /**
+     * Returns satellite position progress.
+     */
     private getSatellitePositionProgress(satelliteIndex: number): number {
         const timingOffset = satelliteIndex * 2;
         const sampleTimeOffset = this.satelliteSampleTimings[timingOffset] ?? 0;
@@ -498,6 +563,10 @@ export class SatelliteLayer {
         );
     }
 
+    /**
+     * Sets selected satellite catalog index.
+     * @param catalogIndex - Index of the item to process.
+     */
     setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.selectedSatelliteCatalogIndex === catalogIndex) return;
         this.selectedSatelliteCatalogIndex = catalogIndex;
@@ -508,6 +577,9 @@ export class SatelliteLayer {
         this.updateSatelliteAppearanceTargets();
     }
 
+    /**
+     * Applies active satellite mask.
+     */
     private applyActiveSatelliteMask(mask: Uint8Array, revision: number): void {
         if (mask.length !== this.satelliteCount || revision < this.satelliteStateRevision) return;
         const activeDrawOrderChanged = mask.some(
@@ -519,6 +591,9 @@ export class SatelliteLayer {
         this.updateSatelliteAppearanceTargets();
     }
 
+    /**
+     * Updates satellite draw order.
+     */
     private updateSatelliteDrawOrder(activeSatelliteMask: Uint8Array): void {
         const drawOrder = new Uint32Array(this.satelliteCount);
         const drawOrderPositions = new Uint32Array(this.satelliteCount);
@@ -548,6 +623,9 @@ export class SatelliteLayer {
         this.gl.bindVertexArray(null);
     }
 
+    /**
+     * Updates satellite appearance targets.
+     */
     private updateSatelliteAppearanceTargets(): void {
         let satelliteStateChanged = false;
         let opacityChanged = false;
@@ -592,6 +670,9 @@ export class SatelliteLayer {
         this.onInvalidate();
     }
 
+    /**
+     * Sets selected orbit.
+     */
     setSelectedOrbit(orbit: SatelliteOrbit | null, mode: MapCameraView["mode"]): void {
         const isSameSatellite =
             orbit !== null && this.selectedOrbit?.catalogIndex === orbit.catalogIndex;
@@ -704,6 +785,9 @@ export class SatelliteLayer {
         this.onInvalidate();
     }
 
+    /**
+     * Sets pointer position.
+     */
     setPointerPosition(clientX: number, clientY: number): void {
         this.pointerClientX = clientX;
         this.pointerClientY = clientY;
@@ -711,6 +795,9 @@ export class SatelliteLayer {
         this.onInvalidate();
     }
 
+    /**
+     * Returns selected screen position.
+     */
     getSelectedScreenPosition(view: MapCameraView): { x: number; y: number } | null {
         if (this.selectedSatelliteCatalogIndex === null) return null;
         const satelliteIndex = findSatellitePositionIndex(
@@ -795,6 +882,9 @@ export class SatelliteLayer {
         return screenPosition;
     }
 
+    /**
+     * Returns selected coverage position.
+     */
     getSelectedCoveragePosition(): SatelliteCoveragePosition | null {
         if (this.selectedSatelliteCatalogIndex === null) return null;
         const satelliteIndex = findSatellitePositionIndex(
@@ -825,6 +915,9 @@ export class SatelliteLayer {
         };
     }
 
+    /**
+     * Clears pointer position.
+     */
     clearPointerPosition(): void {
         this.pointerClientX = null;
         this.pointerClientY = null;
@@ -833,11 +926,19 @@ export class SatelliteLayer {
         if (shouldRedraw) this.onInvalidate();
     }
 
+    /**
+     * Prepares frame.
+     * @param time - Time used by this operation.
+     */
     prepareFrame(view: MapCameraView, time: number): void {
         this.updateHoveredSatellite(view);
         this.advanceAppearance(time);
     }
 
+    /**
+     * Draws orbit.
+     * @param time - Time used by this operation.
+     */
     drawOrbit(view: MapCameraView, time: number): void {
         const orbit = this.selectedOrbit;
         const program = this.orbitProgram;
@@ -911,6 +1012,9 @@ export class SatelliteLayer {
         this.gl.bindVertexArray(null);
     }
 
+    /**
+     * Draws markers.
+     */
     drawMarkers(view: MapCameraView): void {
         const orbitDrivenIndex = this.getOrbitDrivenSatelliteIndex();
         if (orbitDrivenIndex < 0) {
@@ -930,6 +1034,9 @@ export class SatelliteLayer {
         );
     }
 
+    /**
+     * Draws selected marker.
+     */
     drawSelectedMarker(view: MapCameraView): void {
         const catalogIndex = this.selectedSatelliteCatalogIndex;
         if (catalogIndex === null) return;
@@ -952,6 +1059,9 @@ export class SatelliteLayer {
         this.drawSatellitePoints(view, satelliteIndex, 1);
     }
 
+    /**
+     * Returns orbit driven satellite index.
+     */
     private getOrbitDrivenSatelliteIndex(): number {
         const catalogIndex = this.selectedSatelliteCatalogIndex;
         if (catalogIndex === null || !this.getOrbitPosition(catalogIndex)) return -1;
@@ -963,6 +1073,9 @@ export class SatelliteLayer {
         return satelliteIndex;
     }
 
+    /**
+     * Draws satellite points.
+     */
     private drawSatellitePoints(
         view: MapCameraView,
         first: number,
@@ -1059,6 +1172,9 @@ export class SatelliteLayer {
         this.gl.bindTexture(this.gl.TEXTURE_2D, null);
     }
 
+    /**
+     * Handles click.
+     */
     handleClick(view: MapCameraView, clientX: number, clientY: number): number | null {
         if (this.satelliteCount === 0) {
             this.onSatelliteClick(null);
@@ -1080,6 +1196,9 @@ export class SatelliteLayer {
         return catalogIndex ?? null;
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         if (this.satelliteProgram) this.gl.deleteProgram(this.satelliteProgram);
         if (this.orbitProgram) this.gl.deleteProgram(this.orbitProgram);
@@ -1095,6 +1214,9 @@ export class SatelliteLayer {
         }
     }
 
+    /**
+     * Updates hovered satellite.
+     */
     private updateHoveredSatellite(view: MapCameraView, options: HoverOptions = {}): number {
         const {
             clientX = this.pointerClientX,
@@ -1233,6 +1355,9 @@ export class SatelliteLayer {
         return nearestIndex;
     }
 
+    /**
+     * Advances appearance.
+     */
     private advanceAppearance(time: number): void {
         const elapsed = Math.max(0, time - this.lastSatelliteAppearanceFrameTime);
         this.lastSatelliteAppearanceFrameTime = time;
@@ -1288,6 +1413,9 @@ export class SatelliteLayer {
         }
     }
 
+    /**
+     * Queues appearance animation.
+     */
     private queueAppearanceAnimation(index: number): void {
         if (index < 0 || index >= this.satelliteCount) return;
         if (this.appearanceAnimationMask.length !== this.satelliteCount) {
@@ -1299,26 +1427,41 @@ export class SatelliteLayer {
         this.appearanceAnimationActive = true;
     }
 
+    /**
+     * Resets appearance animations.
+     */
     private resetAppearanceAnimations(satelliteCount: number): void {
         this.appearanceAnimationIndices = [];
         this.appearanceAnimationMask = new Uint8Array(satelliteCount);
         this.appearanceAnimationActive = false;
     }
 
+    /**
+     * Returns opacity.
+     */
     private getOpacity(isSelected: boolean, isEmphasized: boolean): number {
         return getSatelliteParticleAppearance(isSelected, isEmphasized).opacity;
     }
 
+    /**
+     * Returns point size.
+     */
     private getPointSize(isSelected: boolean, isEmphasized: boolean): number {
         return getSatelliteParticleAppearance(isSelected, isEmphasized).pointSizeCssPixels;
     }
 
+    /**
+     * Resets hover.
+     */
     private resetHover(): void {
         this.hoveredSatelliteIndex = -1;
         this.lastHoverCheckTime = 0;
         this.hoverCheckPending = false;
     }
 
+    /**
+     * Uploads satellite timings.
+     */
     private uploadSatelliteTimings(
         timings: Float32Array<ArrayBufferLike>,
         satelliteCount: number,
@@ -1335,6 +1478,9 @@ export class SatelliteLayer {
         }
     }
 
+    /**
+     * Uploads satellite position texture chunk.
+     */
     private uploadSatellitePositionTextureChunk(
         positions: Float32Array<ArrayBufferLike>,
         start: number,
@@ -1395,6 +1541,9 @@ export class SatelliteLayer {
         this.gl.bindTexture(this.gl.TEXTURE_2D, null);
     }
 
+    /**
+     * Uploads satellite position texture.
+     */
     private uploadSatellitePositionTexture(
         positions: Float32Array<ArrayBufferLike>,
         satelliteCount: number
@@ -1455,6 +1604,9 @@ export class SatelliteLayer {
         this.activeSatelliteSamplesTextureIndex = textureIndex;
     }
 
+    /**
+     * Creates satellite resources.
+     */
     private createSatelliteResources(): {
         vertexArray: WebGLVertexArrayObject;
         drawOrderBuffer: WebGLBuffer;
@@ -1536,6 +1688,9 @@ export class SatelliteLayer {
         };
     }
 
+    /**
+     * Configures satellite attribute.
+     */
     private configureSatelliteAttribute(
         location: number,
         size: number,
@@ -1546,12 +1701,18 @@ export class SatelliteLayer {
         this.gl.vertexAttribPointer(location, size, this.gl.FLOAT, false, stride, offset);
     }
 
+    /**
+     * Checks whether vas bounds is possible.
+     */
     private canvasBounds(): DOMRect {
         // The canvas is only used by this layer for converting client points to buffer pixels.
         return this.canvas.getBoundingClientRect();
     }
 }
 
+/**
+ * Creates orbit segment vertices.
+ */
 function createOrbitSegmentVertices(positions: Float32Array, reuse?: Float32Array): Float32Array {
     const pointCount = positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     const segmentCount = pointCount - 1;
@@ -1560,6 +1721,9 @@ function createOrbitSegmentVertices(positions: Float32Array, reuse?: Float32Arra
     return writeOrbitSegmentVertices(positions, vertices);
 }
 
+/**
+ * Writes orbit segment vertices.
+ */
 function writeOrbitSegmentVertices(positions: Float32Array, vertices: Float32Array): Float32Array {
     const pointCount = positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     const segmentCount = pointCount - 1;
@@ -1583,7 +1747,9 @@ function writeOrbitSegmentVertices(positions: Float32Array, vertices: Float32Arr
     return vertices;
 }
 
-/** Builds a render path beginning at the live satellite position for the active projection. */
+/**
+ * Builds a render path beginning at the live satellite position for the active projection.
+ */
 function createOrbitPathPositions(
     orbit: SatelliteOrbit,
     simulationTime: number,
@@ -1700,7 +1866,9 @@ function createOrbitPathPositions(
     return positions;
 }
 
-/** Select world copies that put the unwrapped ground track inside the visible map. */
+/**
+ * Select world copies that put the unwrapped ground track inside the visible map.
+ */
 function getOrbitWrapOffsets(view: MapCameraView, positions: Float32Array): number[] {
     const pointCount = positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     if (pointCount === 0) return [];
@@ -1728,6 +1896,9 @@ function getOrbitWrapOffsets(view: MapCameraView, positions: Float32Array): numb
     return offsets;
 }
 
+/**
+ * Interpolates orbit component.
+ */
 function interpolateOrbitComponent(
     positions: Float32Array<ArrayBufferLike>,
     startOffset: number,
@@ -1739,6 +1910,10 @@ function interpolateOrbitComponent(
     return start + (positions[endOffset + component] - start) * progress;
 }
 
+/**
+ * Applies smoothstep interpolation to a normalized value.
+ * @param value - Value to use for this operation.
+ */
 function smoothstep(value: number): number {
     const clampedValue = clamp(value, 0, 1);
     return clampedValue * clampedValue * (3 - 2 * clampedValue);

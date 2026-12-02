@@ -1,5 +1,8 @@
 import { Injectable, signal } from "@angular/core";
 
+/**
+ * Defines the app status type.
+ */
 export type AppStatus = {
     type: "error" | "success";
     label: string | null;

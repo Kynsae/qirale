@@ -1,9 +1,14 @@
+/**
+ * Describes the viewport center offset contract.
+ */
 export interface ViewportCenterOffset {
     readonly x: number;
     readonly y: number;
 }
 
-/** Returns rounded canvas-pixel offsets that align a full-screen canvas to its viewport center. */
+/**
+ * Returns rounded canvas-pixel offsets that align a full-screen canvas to its viewport center.
+ */
 export function getViewportCenterOffset(
     canvasBounds: DOMRect,
     viewportBounds: DOMRect | null | undefined,

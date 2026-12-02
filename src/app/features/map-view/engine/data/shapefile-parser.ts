@@ -8,11 +8,15 @@ import {
     unwrapRing
 } from "../geometry/polygon-topology";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const SHAPEFILE_HEADER_BYTES = 100;
 const POLYGON_SHAPE_TYPE = 5;
 
-/** Read the polygon records from an ESRI Polygon shapefile (shape type 5). */
+/**
+ * Read the polygon records from an ESRI Polygon shapefile (shape type 5).
+ */
 export function parsePolygonShapefile(buffer: ArrayBuffer): LandPolygon[] {
     if (buffer.byteLength < SHAPEFILE_HEADER_BYTES) {
         throw new Error("The land data file is too short to be a shapefile.");
@@ -66,6 +70,9 @@ export function parsePolygonShapefile(buffer: ArrayBuffer): LandPolygon[] {
     return polygons;
 }
 
+/**
+ * Parses polygon record.
+ */
 function parsePolygonRecord(view: DataView, start: number, end: number): LandPolygon[] {
     const minimumLength = 44;
     if (start + minimumLength > end) {

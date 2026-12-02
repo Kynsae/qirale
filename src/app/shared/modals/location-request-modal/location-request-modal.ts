@@ -7,8 +7,14 @@ import { TextInput } from "../../components/text-input/text-input";
 import { AppStatusManager } from "../../../core/services/app-status-manager";
 import type { GPSCoordinates } from "../../../core/models/geo/gps-coordinates.model";
 
+/**
+ * Defines the modal views type.
+ */
 type ModalViews = "main" | "coordinate";
 
+/**
+ * Defines the location request modal class.
+ */
 @Component({
     imports: [BaseModal, Button, SVGViewer, TextInput],
     selector: "app-location-request-modal",
@@ -16,19 +22,27 @@ type ModalViews = "main" | "coordinate";
     templateUrl: "./location-request-modal.html"
 })
 export class LocationRequestModal {
-    /** CONSTANTS */
+    /**
+     * CONSTANTS
+     */
     private readonly TIMEOUT_MS: number = 800;
 
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly modalRef = inject<ModalRef<GPSCoordinates>>(ModalRef);
     private readonly appStatusManager = inject(AppStatusManager);
 
-    /** INPUTS */
+    /**
+     * INPUTS
+     */
     public readonly isOpen = input.required<boolean>();
     public readonly onAskLocation = input.required<() => Promise<GPSCoordinates>>();
     public readonly onSetLocation = input.required<(value: string) => Promise<GPSCoordinates>>();
 
-    /** VARIABLES */
+    /**
+     * VARIABLES
+     */
     protected readonly isAskingLocation = signal<boolean>(false);
     protected readonly isSettingLocation = signal<boolean>(false);
     protected readonly manualCoordinates = signal("");
@@ -41,10 +55,16 @@ export class LocationRequestModal {
         this.modalRef.dismiss();
     }
 
+    /**
+     * Switches to the requested view.
+     */
     protected switchView(view: ModalViews): void {
         this.currentView.set(view);
     }
 
+    /**
+     * Requests the user location from the browser.
+     */
     protected async askLocation(): Promise<void> {
         if (this.isAskingLocation()) return;
         this.isAskingLocation.set(true);
@@ -64,6 +84,9 @@ export class LocationRequestModal {
         this.isAskingLocation.set(false);
     }
 
+    /**
+     * Saves the manually entered location.
+     */
     protected async confirmManualLocation(): Promise<void> {
         if (this.isSettingLocation()) return;
         this.isSettingLocation.set(true);

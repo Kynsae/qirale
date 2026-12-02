@@ -10,6 +10,9 @@ import {
 } from "@angular/core";
 import { ContextMenuRef } from "../../../core/services/context-menu-manager";
 
+/**
+ * Defines the base context menu class.
+ */
 @Component({
     selector: "app-base-context-menu",
     templateUrl: "./base-context-menu.html",
@@ -25,6 +28,9 @@ export class BaseContextMenu {
     public readonly x = input.required<number>();
     public readonly y = input.required<number>();
 
+    /**
+     * Creates a new base context menu instance.
+     */
     constructor() {
         afterRenderEffect({
             earlyRead: () => {
@@ -52,19 +58,31 @@ export class BaseContextMenu {
         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
     }
 
+    /**
+     * Handles resize events.
+     */
     @HostListener("window:resize")
     protected onResize(): void {
         this.menuRef.dismiss();
     }
 
+    /**
+     * Dismisses the active menu.
+     */
     protected dismiss(): void {
         this.menuRef.dismiss();
     }
 
+    /**
+     * Prevents the browser context menu from opening on the canvas.
+     */
     protected preventContextMenu(event: MouseEvent): void {
         event.preventDefault();
     }
 
+    /**
+     * Observes menu size changes to keep the context menu positioned correctly.
+     */
     private observeMenuSize(menu: HTMLElement): void {
         if (this.resizeObserver || typeof ResizeObserver === "undefined") {
             return;

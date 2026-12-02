@@ -1,5 +1,8 @@
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 
+/**
+ * Provides the value value.
+ */
 export const MODEL_VERTEX_SHADER = `#version 300 es
 precision highp float;
 in vec3 a_position;
@@ -43,6 +46,9 @@ void main() {
   );
 }`;
 
+/**
+ * Provides the value value.
+ */
 export const MODEL_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 in vec2 v_texCoord;

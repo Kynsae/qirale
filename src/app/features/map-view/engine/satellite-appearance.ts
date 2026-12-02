@@ -1,3 +1,6 @@
+/**
+ * Provides the value value.
+ */
 export const SATELLITE_APPEARANCE = Object.freeze({
     pointSizeCssPixels: Object.freeze({ selected: 10, default: 2.5 }),
     opacity: Object.freeze({ selected: 1.0, emphasized: 0.5, deemphasized: 0.08 }),
@@ -5,6 +8,9 @@ export const SATELLITE_APPEARANCE = Object.freeze({
     hoverRing: Object.freeze({ gapCssPixels: 4, widthCssPixels: 2 })
 });
 
+/**
+ * Describes the satellite particle appearance contract.
+ */
 export interface SatelliteParticleAppearance {
     readonly pointSizeCssPixels: number;
     readonly opacity: number;
@@ -27,7 +33,9 @@ const DEEMPHASIZED_APPEARANCE: SatelliteParticleAppearance = Object.freeze({
     grayLevel: SATELLITE_APPEARANCE.grayLevel.deemphasized
 });
 
-/** Shared point appearance values for the map and observer-centered plot. */
+/**
+ * Shared point appearance values for the map and observer-centered plot.
+ */
 export function getSatelliteParticleAppearance(
     selected: boolean,
     emphasized: boolean

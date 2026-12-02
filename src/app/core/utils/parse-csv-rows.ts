@@ -1,4 +1,6 @@
-/** Parse CSV records, including escaped quotes and line breaks inside quoted fields. */
+/**
+ * Parse CSV records, including escaped quotes and line breaks inside quoted fields.
+ */
 export function parseCsvRows(csv: string): string[][] {
     const rows: string[][] = [];
     let row: string[] = [];
@@ -6,12 +8,18 @@ export function parseCsvRows(csv: string): string[][] {
     let insideQuotes = false;
     let afterQuote = false;
 
+    /**
+     * Adds the current CSV field to the parsed row.
+     */
     const finishField = (): void => {
         row.push(field);
         field = "";
         afterQuote = false;
     };
 
+    /**
+     * Adds the completed CSV row to the result.
+     */
     const finishRow = (): void => {
         finishField();
         rows.push(row);

@@ -64,28 +64,43 @@ const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
 const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
 const HORIZON_HYSTERESIS_TANGENT = Math.tan((0.1 * Math.PI) / 180);
 
+/**
+ * Describes the marker appearance state contract.
+ */
 interface MarkerAppearanceState {
     opacity: number;
     grayLevel: number;
 }
 
+/**
+ * Describes the marker draw group contract.
+ */
 interface MarkerDrawGroup {
     readonly markers: PlotMarker[];
     readonly appearance: ReturnType<typeof getSatelliteParticleAppearance>;
 }
 
+/**
+ * Describes the grid styles contract.
+ */
 interface GridStyles {
     readonly gridColor: string;
     readonly labelColor: string;
     readonly strongLabelColor: string;
 }
 
+/**
+ * Describes the projected orbit point contract.
+ */
 interface ProjectedOrbitPoint {
     x: number;
     y: number;
     timestamp: number;
 }
 
+/**
+ * Describes the plot marker contract.
+ */
 interface PlotMarker {
     readonly catalogIndex: number;
     active: boolean;
@@ -100,6 +115,9 @@ interface PlotMarker {
     y: number;
 }
 
+/**
+ * Describes the hovered marker contract.
+ */
 interface HoveredMarker extends PlotMarker {
     readonly azimuthDegrees: number;
     readonly elevationDegrees: number;
@@ -107,11 +125,17 @@ interface HoveredMarker extends PlotMarker {
     readonly tooltipY: number;
 }
 
+/**
+ * Describes the orbit cache contract.
+ */
 interface OrbitCache {
     readonly orbit: SatelliteOrbit;
     readonly positions: readonly ({ x: number; y: number; z: number } | null)[];
 }
 
+/**
+ * Provides the polar plot view.
+ */
 @Component({
     selector: "app-polar-plot-view",
     host: {
@@ -122,7 +146,7 @@ interface OrbitCache {
     templateUrl: "./polar-plot-view.html"
 })
 export class PolarPlotView implements AfterViewInit, OnDestroy {
-    readonly viewActive = input(true);
+    public readonly viewActive = input(true);
 
     private readonly host = inject(ElementRef<HTMLElement>);
     private readonly satellitePositions = inject(SatellitePositionStore);
@@ -141,7 +165,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private hitTargets: PlotMarker[] = [];
     private readonly markers: PlotMarker[] = [];
     private readonly markerDrawGroups = new Map<number, MarkerDrawGroup>();
-    /** Catalog-indexed cache keeps marker objects stable across rendered frames. */
+    /**
+     * Catalog-indexed cache keeps marker objects stable across rendered frames.
+     */
     private readonly markerCache: (PlotMarker | undefined)[] = [];
     private readonly interpolatedPositionScratch = { x: 0, y: 0, z: 0 };
     private readonly interpolatedOrbitPositionScratch = {
@@ -178,6 +204,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private pointerClientY: number | null = null;
     private gridStyles: GridStyles | null = null;
 
+    /**
+     * Creates a new polar plot view instance.
+     */
     constructor() {
         this.satellitePositions.positionStream
             .pipe(takeUntilDestroyed())
@@ -202,6 +231,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         });
     }
 
+    /**
+     * Initializes behavior that depends on the component view.
+     */
     ngAfterViewInit(): void {
         this.initialized = true;
         const canvas = this.canvas().nativeElement;
@@ -218,16 +250,25 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     }
 
+    /**
+     * Releases resources when the component is destroyed.
+     */
     ngOnDestroy(): void {
         this.resizeObserver?.disconnect();
         if (!this.resizeObserver) window.removeEventListener("resize", this.resizeCanvas);
         if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
     }
 
+    /**
+     * Requests location.
+     */
     protected async requestLocation(): Promise<void> {
         await this.userLocationManager.getPosition();
     }
 
+    /**
+     * Handles pointer move events.
+     */
     protected onPointerMove(event: PointerEvent): void {
         this.pointerClientX = event.clientX;
         this.pointerClientY = event.clientY;
@@ -235,6 +276,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     }
 
+    /**
+     * Handles pointer leave events.
+     */
     protected onPointerLeave(): void {
         this.pointerClientX = null;
         this.pointerClientY = null;
@@ -243,6 +287,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     }
 
+    /**
+     * Handles click events.
+     */
     protected onClick(event: MouseEvent): void {
         const marker = this.findMarkerAt(event);
         if (marker) {
@@ -257,16 +304,25 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Handles wheel events.
+     */
     protected onWheel(event: WheelEvent): void {
         if (event.deltaY === 0) return;
         event.preventDefault();
         this.polarCamera.zoomBy(Math.exp(-event.deltaY * 0.001));
     }
 
+    /**
+     * Formats angle.
+     */
     protected formatAngle(value: number): string {
         return `${value.toFixed(1)}°`;
     }
 
+    /**
+     * Resizes the polar plot canvas to match its displayed dimensions.
+     */
     private readonly resizeCanvas = (): void => {
         if (!this.initialized) return;
 
@@ -293,6 +349,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     };
 
+    /**
+     * Requests draw.
+     */
     private requestDraw(): void {
         if (!this.initialized || !this.viewActive() || this.animationFrame !== 0) return;
         this.animationFrame = requestAnimationFrame(() => {
@@ -304,6 +363,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     protected centerX = signal(0);
     protected centerY = signal(0);
 
+    /**
+     * Draws the current layer.
+     */
     private draw(): void {
         const context = this.drawingContext;
         if (!context) return;
@@ -375,6 +437,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Draws location required labels.
+     */
     private drawLocationRequiredLabels(
         context: CanvasRenderingContext2D,
         centerX: number,
@@ -413,6 +478,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.restore();
     }
 
+    /**
+     * Draws grid.
+     */
     private drawGrid(
         context: CanvasRenderingContext2D,
         centerX: number,
@@ -608,6 +676,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.restore();
     }
 
+    /**
+     * Returns grid styles.
+     */
     private getGridStyles(): GridStyles {
         if (this.gridStyles) return this.gridStyles;
         const styles = getComputedStyle(this.canvas().nativeElement);
@@ -620,6 +691,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return this.gridStyles;
     }
 
+    /**
+     * Builds markers.
+     */
     private buildMarkers(
         snapshot: SatellitePositionSnapshot,
         satellites: readonly Satellite[],
@@ -785,6 +859,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return markers;
     }
 
+    /**
+     * Draws markers.
+     */
     private drawMarkers(
         context: CanvasRenderingContext2D,
         markers: readonly PlotMarker[],
@@ -926,6 +1003,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return appearanceAnimating;
     }
 
+    /**
+     * Draws marker batch.
+     */
     private drawMarkerBatch(
         context: CanvasRenderingContext2D,
         markers: readonly PlotMarker[],
@@ -969,6 +1049,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return selectedGroup ? selectedMarker : hoveredMarker;
     }
 
+    /**
+     * Draws marker group.
+     */
     private drawMarkerGroup(
         context: CanvasRenderingContext2D,
         markers: readonly PlotMarker[],
@@ -994,6 +1077,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Draws selected satellite label.
+     */
     private drawSelectedSatelliteLabel(
         context: CanvasRenderingContext2D,
         marker: PlotMarker
@@ -1008,6 +1094,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         sprite.draw(context, marker.x, marker.y + SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS);
     }
 
+    /**
+     * Draws hover ring.
+     */
     private drawHoverRing(
         context: CanvasRenderingContext2D,
         marker: PlotMarker,
@@ -1025,6 +1114,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.restore();
     }
 
+    /**
+     * Draws selected orbit.
+     */
     private drawSelectedOrbit(
         context: CanvasRenderingContext2D,
         observerProjector: TopocentricProjector,
@@ -1057,6 +1149,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const easedRevealProgress = revealProgress * revealProgress * (3 - 2 * revealProgress);
         const sampleCount = orbitCache.positions.length;
         const simulationTime = this.simulationClockManager.getCurrentTime();
+        /**
+         * Projects a satellite position into the visible polar plot area.
+         */
         const projectVisiblePosition = (
             globeX: number,
             globeY: number,
@@ -1201,6 +1296,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             context.clip("evenodd");
         }
         const revealEndIndex = Math.max(0, (activePassLength - 1) * easedRevealProgress);
+        /**
+         * Draws a satellite orbit path on the polar plot.
+         */
         const drawPath = (startIndex: number, endIndex: number, opacity: number) => {
             context.beginPath();
             let segmentOpen = false;
@@ -1238,6 +1336,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return revealProgress < 1;
     }
 
+    /**
+     * Returns orbit path point.
+     */
     private getOrbitPathPoint(index: number): ProjectedOrbitPoint {
         let point = this.orbitPathPointPool[index];
         if (!point) {
@@ -1247,6 +1348,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return point;
     }
 
+    /**
+     * Returns observer projector.
+     */
     private getObserverProjector(observer: GPSCoordinates): TopocentricProjector {
         if (
             !this.observerProjector ||
@@ -1260,6 +1364,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return this.observerProjector;
     }
 
+    /**
+     * Returns orbit cache.
+     */
     private getOrbitCache(orbit: SatelliteOrbit): OrbitCache | null {
         if (this.orbitCache?.orbit === orbit) return this.orbitCache;
         const sampleCount = Math.floor(orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE);
@@ -1285,6 +1392,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return this.orbitCache;
     }
 
+    /**
+     * Finds marker at.
+     */
     private findMarkerAt(event: MouseEvent | PointerEvent): PlotMarker | null {
         const bounds = this.canvas().nativeElement.getBoundingClientRect();
         const x = event.clientX - bounds.left;
@@ -1292,6 +1402,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return this.findMarkerAtPoint(x, y);
     }
 
+    /**
+     * Finds marker at point.
+     */
     private findMarkerAtPoint(x: number, y: number, emphasizedOnly = false): PlotMarker | null {
         let closest: PlotMarker | null = null;
         let closestDistanceSquared = HIT_RADIUS * HIT_RADIUS;
@@ -1317,6 +1430,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return closest;
     }
 
+    /**
+     * Updates hovered marker.
+     */
     private updateHoveredMarker(checkWhenUnhovered = false): void {
         if (this.pointerClientX === null || this.pointerClientY === null) {
             this.hoveredMarker.set(null);
@@ -1361,11 +1477,17 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         });
     }
 
+    /**
+     * Sets visible satellite count.
+     */
     private setVisibleSatelliteCount(count: number): void {
         if (this.visibleSatelliteCount() !== count) this.visibleSatelliteCount.set(count);
     }
 }
 
+/**
+ * Returns elevation label right edge.
+ */
 function getElevationLabelRightEdge(
     circleRadius: number,
     circleLineWidth: number,
@@ -1375,6 +1497,9 @@ function getElevationLabelRightEdge(
     return Math.sqrt(Math.max(0, availableRadius ** 2 - verticalOffset ** 2));
 }
 
+/**
+ * Returns elevation label left edge.
+ */
 function getElevationLabelLeftEdge(
     circleRadius: number,
     circleLineWidth: number,
@@ -1384,6 +1509,9 @@ function getElevationLabelLeftEdge(
     return Math.sqrt(Math.max(0, availableRadius ** 2 - verticalOffset ** 2));
 }
 
+/**
+ * Returns outside circle label radius.
+ */
 function getOutsideCircleLabelRadius(
     circleRadius: number,
     directionX: number,
@@ -1395,6 +1523,9 @@ function getOutsideCircleLabelRadius(
 ): number {
     const halfWidth = boxWidth / 2;
     const halfHeight = boxHeight / 2;
+    /**
+     * Returns the distance from a point to the polar plot bounds.
+     */
     const distanceToBox = (radius: number): number =>
         Math.hypot(
             Math.max(0, Math.abs(directionX * radius) - halfWidth),
@@ -1424,10 +1555,16 @@ function getOutsideCircleLabelRadius(
     return outerRadius;
 }
 
+/**
+ * Returns circle clearance.
+ */
 function getCircleClearance(lineWidth: number, circleLineWidth: number): number {
     return GRID_CIRCLE_GAP + (lineWidth + circleLineWidth) / 2;
 }
 
+/**
+ * Draws line with circle gaps.
+ */
 function drawLineWithCircleGaps(
     context: CanvasRenderingContext2D,
     centerX: number,
@@ -1476,6 +1613,11 @@ function drawLineWithCircleGaps(
     context.stroke();
 }
 
+/**
+ * Returns ray exit distance.
+ * @param width - Width used by this operation.
+ * @param height - Height used by this operation.
+ */
 function getRayExitDistance(
     centerX: number,
     centerY: number,
@@ -1485,6 +1627,9 @@ function getRayExitDistance(
     height: number
 ): number {
     const intersections: number[] = [];
+    /**
+     * Checks whether a point falls within the polar plot bounds.
+     */
     const isWithin = (value: number, limit: number): boolean => value >= 0 && value <= limit;
 
     if (directionX !== 0) {
@@ -1507,6 +1652,9 @@ function getRayExitDistance(
     return centerIsVisible ? Math.min(...intersections) : Math.max(...intersections);
 }
 
+/**
+ * Returns the compass label for the supplied bearing.
+ */
 function compassLabel(azimuth: number): string {
     switch (azimuth) {
         case 0:

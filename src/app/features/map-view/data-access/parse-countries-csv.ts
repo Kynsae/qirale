@@ -3,7 +3,9 @@ import type { MapCountryLabel } from "../models/map-country-label.model";
 
 const REQUIRED_COLUMNS = ["RANK", "NAME_EN", "LATITUDE", "LONGITUDE"] as const;
 
-/** Parse the compact country CSV into validated Natural Earth label points. */
+/**
+ * Parse the compact country CSV into validated Natural Earth label points.
+ */
 export function parseCountriesCsv(csvData: string): MapCountryLabel[] {
     const rows = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
     const [headerRow, ...dataRows] = rows;
@@ -21,6 +23,9 @@ export function parseCountriesCsv(csvData: string): MapCountryLabel[] {
         if (row.every((value) => value.trim() === "")) continue;
 
         const csvRowNumber = index + 2;
+        /**
+         * Returns the CSV field at the requested column index.
+         */
         const get = (column: (typeof REQUIRED_COLUMNS)[number]): string => {
             const columnIndex = columnIndexes.get(column);
             if (columnIndex === undefined || columnIndex >= row.length) {
@@ -28,6 +33,9 @@ export function parseCountriesCsv(csvData: string): MapCountryLabel[] {
             }
             return row[columnIndex]!.trim();
         };
+        /**
+         * Parses a finite number from the requested CSV field.
+         */
         const number = (column: "LATITUDE" | "LONGITUDE"): number => {
             const value = get(column);
             const parsed = Number(value);

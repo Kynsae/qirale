@@ -1,6 +1,9 @@
 import { Component, input, output } from "@angular/core";
 import type { Satellite } from "../../../../core/models/satellite/satellite.model";
 
+/**
+ * Defines the satellite item class.
+ */
 @Component({
     imports: [],
     selector: "app-satellite-item",
@@ -8,9 +11,13 @@ import type { Satellite } from "../../../../core/models/satellite/satellite.mode
     templateUrl: "./satellite-item.html"
 })
 export class SatelliteItem {
-    /** INPUTS */
-    readonly satellite = input.required<Satellite>();
+    /**
+     * INPUTS
+     */
+    public readonly satellite = input.required<Satellite>();
 
-    /** OUTPUTS */
-    readonly selected = output<Satellite>();
+    /**
+     * OUTPUTS
+     */
+    public readonly selected = output<Satellite>();
 }

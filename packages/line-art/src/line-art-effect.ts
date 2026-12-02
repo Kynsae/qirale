@@ -12,12 +12,18 @@ import type {
 
 const BYTES_PER_FLOAT = Float32Array.BYTES_PER_ELEMENT;
 
+/**
+ * Describes the gpu edge mesh contract.
+ */
 interface GpuEdgeMesh {
     vertexArray: WebGLVertexArrayObject;
     buffer: WebGLBuffer;
     instanceCount: number;
 }
 
+/**
+ * Describes the program locations contract.
+ */
 interface ProgramLocations {
     start: number;
     end: number;
@@ -37,7 +43,9 @@ interface ProgramLocations {
     color: WebGLUniformLocation;
 }
 
-/** A framework-independent WebGL2 mesh contour and crease effect. */
+/**
+ * A framework-independent WebGL2 mesh contour and crease effect.
+ */
 export class LineArtEffect {
     private readonly gpuMeshes: GpuEdgeMesh[] = [];
     private readonly program: WebGLProgram;
@@ -45,6 +53,10 @@ export class LineArtEffect {
     private options: LineArtOptions;
     private disposed = false;
 
+    /**
+     * Creates a new line art effect instance.
+     * @param options - Options that configure this operation.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         meshes: readonly LineArtMesh[],
@@ -78,13 +90,17 @@ export class LineArtEffect {
         }
     }
 
-    /** Updates only the supplied settings, preserving all other current values. */
+    /**
+     * Updates only the supplied settings, preserving all other current values.
+     */
     setOptions(options: LineArtOptionsUpdate): void {
         this.assertActive();
         this.options = normalizeOptions(this.options, options);
     }
 
-    /** Draws strokes into the currently bound color target using the host's scene depth. */
+    /**
+     * Draws strokes into the currently bound color target using the host's scene depth.
+     */
     render(frame: LineArtFrame, options?: LineArtRenderOptions): void {
         this.assertActive();
         if (options !== undefined && (!options || typeof options !== "object")) {
@@ -137,13 +153,18 @@ export class LineArtEffect {
         }
     }
 
-    /** Releases resources owned by this effect. The context and depth texture remain caller-owned. */
+    /**
+     * Releases resources owned by this effect. The context and depth texture remain caller-owned.
+     */
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
         this.releaseResources();
     }
 
+    /**
+     * Creates gpu mesh.
+     */
     private createGpuMesh(geometry: EdgeGeometry): GpuEdgeMesh {
         const gl = this.gl;
         const vertexArray = gl.createVertexArray();
@@ -174,6 +195,9 @@ export class LineArtEffect {
         }
     }
 
+    /**
+     * Binds an instanced vertex attribute to the active vertex array.
+     */
     private bindInstanceAttribute(location: number, size: number, offset: number): void {
         const gl = this.gl;
         gl.enableVertexAttribArray(location);
@@ -188,6 +212,9 @@ export class LineArtEffect {
         gl.vertexAttribDivisor(location, 1);
     }
 
+    /**
+     * Releases resources.
+     */
     private releaseResources(): void {
         for (const mesh of this.gpuMeshes) {
             this.gl.deleteBuffer(mesh.buffer);
@@ -197,12 +224,18 @@ export class LineArtEffect {
         if (this.program) this.gl.deleteProgram(this.program);
     }
 
+    /**
+     * Throws an error if the task is no longer active.
+     */
     private assertActive(): void {
         if (this.disposed) throw new Error("This line-art effect has been disposed.");
         if (this.gl.isContextLost()) throw new Error("The WebGL2 context is lost.");
     }
 }
 
+/**
+ * Validates frame.
+ */
 function validateFrame(frame: LineArtFrame): void {
     if (!frame || typeof frame !== "object") throw new TypeError("A render frame is required.");
     if (!(frame.clipFromModel instanceof Float32Array) || frame.clipFromModel.length !== 16) {
@@ -231,6 +264,9 @@ function validateFrame(frame: LineArtFrame): void {
     if (!frame.depthTexture) throw new TypeError("A scene depth texture is required.");
 }
 
+/**
+ * Returns program locations.
+ */
 function getProgramLocations(gl: WebGL2RenderingContext, program: WebGLProgram): ProgramLocations {
     return {
         start: requireAttribute(gl, program, "a_start"),
@@ -252,12 +288,18 @@ function getProgramLocations(gl: WebGL2RenderingContext, program: WebGLProgram):
     };
 }
 
+/**
+ * Returns a required shader attribute location or throws if it is missing.
+ */
 function requireAttribute(gl: WebGL2RenderingContext, program: WebGLProgram, name: string): number {
     const location = gl.getAttribLocation(program, name);
     if (location < 0) throw new Error(`The line-art shader is missing attribute ${name}.`);
     return location;
 }
 
+/**
+ * Returns a required shader uniform location or throws if it is missing.
+ */
 function requireUniform(
     gl: WebGL2RenderingContext,
     program: WebGLProgram,
@@ -268,6 +310,9 @@ function requireUniform(
     return location;
 }
 
+/**
+ * Creates program.
+ */
 function createProgram(
     gl: WebGL2RenderingContext,
     vertexSource: string,
@@ -298,6 +343,10 @@ function createProgram(
     }
 }
 
+/**
+ * Compiles a WebGL shader and reports compilation errors.
+ * @param source - Source data to process.
+ */
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
     const shader = gl.createShader(type);
     if (!shader) throw new Error("Could not allocate a line-art shader.");

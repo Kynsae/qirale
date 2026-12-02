@@ -10,6 +10,9 @@ import { MapApi } from "../map-view/state/map-api";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 
+/**
+ * Defines the dashboard class.
+ */
 @Component({
     imports: [MapView, PolarPlotView, SearchPanel, SatPanel, MapControls, MenuBar],
     selector: "app-dashboard",
@@ -17,15 +20,22 @@ import { SimulationClockManager } from "../../core/services/simulation-clock-man
     templateUrl: "./dashboard.html"
 })
 export class Dashboard {
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly satPositionStore = inject(SatellitePositionStore);
     private readonly satelliteCatalog = inject(SatelliteCatalogStore);
     private readonly simulationClockManager = inject(SimulationClockManager);
     protected readonly mapApi = inject(MapApi);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     protected readonly selectedSatellite = this.satPositionStore.selectedSatellite;
 
+    /**
+     * Creates a new dashboard instance.
+     */
     constructor() {
         effect(() => this.satPositionStore.setCatalog(this.satelliteCatalog.satellites()));
         effect(() =>

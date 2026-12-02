@@ -1,15 +1,22 @@
 import { Component, input, model } from "@angular/core";
 
+/**
+ * Defines the checkbox class.
+ */
 @Component({
     selector: "app-checkbox",
     styleUrl: "./checkbox.scss",
     templateUrl: "./checkbox.html"
 })
 export class Checkbox {
-    /** MODELS */
+    /**
+     * MODELS
+     */
     public readonly checked = model.required<boolean>();
 
-    /** INPUTS */
+    /**
+     * INPUTS
+     */
     public readonly partial = input(false);
 
     /**

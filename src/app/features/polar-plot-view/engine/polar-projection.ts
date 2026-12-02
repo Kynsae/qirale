@@ -6,11 +6,17 @@ const EARTH_POLAR_RADIUS_KM = 6356.7523142;
 const EARTH_ECCENTRICITY_SQUARED = 1 - (EARTH_POLAR_RADIUS_KM / EARTH_EQUATORIAL_RADIUS_KM) ** 2;
 const DEGREES_PER_RADIAN = 180 / Math.PI;
 
+/**
+ * Describes the polar coordinates contract.
+ */
 export interface PolarCoordinates {
     readonly azimuthDegrees: number;
     readonly elevationDegrees: number;
 }
 
+/**
+ * Describes the topocentric coordinates contract.
+ */
 export interface TopocentricCoordinates {
     east: number;
     north: number;
@@ -18,6 +24,9 @@ export interface TopocentricCoordinates {
     horizontalRange: number;
 }
 
+/**
+ * Defines the topocentric projector type.
+ */
 export type TopocentricProjector = (
     globeX: number,
     globeY: number,
@@ -25,12 +34,17 @@ export type TopocentricProjector = (
     result: TopocentricCoordinates
 ) => boolean;
 
+/**
+ * Describes the plot point contract.
+ */
 export interface PlotPoint {
     readonly x: number;
     readonly y: number;
 }
 
-/** Convert the map renderer's (Y, Z, X) Earth-fixed coordinates to local azimuth/elevation. */
+/**
+ * Convert the map renderer's (Y, Z, X) Earth-fixed coordinates to local azimuth/elevation.
+ */
 export function earthFixedGlobeToPolar(
     globeX: number,
     globeY: number,
@@ -43,7 +57,9 @@ export function earthFixedGlobeToPolar(
         : null;
 }
 
-/** Precomputes the observer's local tangent frame for projecting many satellite positions. */
+/**
+ * Precomputes the observer's local tangent frame for projecting many satellite positions.
+ */
 export function createTopocentricProjector(observer: GPSCoordinates): TopocentricProjector {
     const latitude = (observer[0] * Math.PI) / 180;
     const longitude = (observer[1] * Math.PI) / 180;
@@ -86,10 +102,16 @@ export function createTopocentricProjector(observer: GPSCoordinates): Topocentri
     };
 }
 
+/**
+ * Creates topocentric coordinates.
+ */
 export function createTopocentricCoordinates(): TopocentricCoordinates {
     return { east: 0, north: 0, up: 0, horizontalRange: 0 };
 }
 
+/**
+ * Converts topocentric coordinates to polar plot coordinates.
+ */
 export function topocentricToPolar(coordinates: TopocentricCoordinates): PolarCoordinates {
     return {
         azimuthDegrees:
@@ -99,7 +121,9 @@ export function topocentricToPolar(coordinates: TopocentricCoordinates): PolarCo
     };
 }
 
-/** Project a topocentric vector without converting azimuth to degrees and back to radians. */
+/**
+ * Project a topocentric vector without converting azimuth to degrees and back to radians.
+ */
 export function topocentricToPlotPoint(
     coordinates: TopocentricCoordinates,
     centerX: number,
@@ -122,7 +146,9 @@ export function topocentricToPlotPoint(
     return point;
 }
 
-/** Project zenith distance linearly so the horizon stays on the outer circle. */
+/**
+ * Project zenith distance linearly so the horizon stays on the outer circle.
+ */
 export function polarToPlotPoint(
     azimuthDegrees: number,
     elevationDegrees: number,
@@ -138,7 +164,9 @@ export function polarToPlotPoint(
     };
 }
 
-/** Convert an already normalized inertial orbit sample to Earth-fixed coordinates. */
+/**
+ * Convert an already normalized inertial orbit sample to Earth-fixed coordinates.
+ */
 export function eciToEarthFixedGlobe(
     eciX: number,
     eciY: number,

@@ -124,13 +124,18 @@ void main() {
   outColor = vec4(u_color.rgb, opacity);
 }`;
 
+/**
+ * Describes the satellite coverage position contract.
+ */
 export interface SatelliteCoveragePosition {
     globePosition: { x: number; y: number; z: number };
     longitudeRadians: number;
     latitudeRadians: number;
 }
 
-/** Draws only Earth surface pixels inside the selected satellite's line-of-sight footprint. */
+/**
+ * Draws only Earth surface pixels inside the selected satellite's line-of-sight footprint.
+ */
 export class SatelliteCoverageLayer {
     private readonly globeProgram: WebGLProgram;
     private readonly mercatorProgram: WebGLProgram;
@@ -139,10 +144,17 @@ export class SatelliteCoverageLayer {
     private targetOpacity = 0;
     private transitionStartTime: number | null = null;
 
+    /**
+     * Checks whether the coverage layer is visible.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get isVisible(): boolean {
         return this.opacity > 0;
     }
 
+    /**
+     * Creates a new satellite coverage layer instance.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings,
@@ -160,6 +172,10 @@ export class SatelliteCoverageLayer {
         );
     }
 
+    /**
+     * Shows or hides the layer according to the supplied state.
+     * @param time - Time used by this operation.
+     */
     setEnabled(enabled: boolean, time: number): void {
         const targetOpacity = enabled ? 1 : 0;
         if (this.targetOpacity === targetOpacity) return;
@@ -170,6 +186,10 @@ export class SatelliteCoverageLayer {
         this.transitionStartTime = time;
     }
 
+    /**
+     * Advances transition.
+     * @param time - Time used by this operation.
+     */
     advanceTransition(time: number): boolean {
         if (this.transitionStartTime === null) return false;
 
@@ -191,6 +211,9 @@ export class SatelliteCoverageLayer {
         return true;
     }
 
+    /**
+     * Draws the current layer.
+     */
     draw(view: MapCameraView, position: SatelliteCoveragePosition | null): void {
         if (!position || !this.isVisible) return;
 
@@ -215,6 +238,9 @@ export class SatelliteCoverageLayer {
         this.gl.disable(this.gl.BLEND);
     }
 
+    /**
+     * Returns opacity at.
+     */
     private getOpacityAt(time: number): number {
         if (this.transitionStartTime === null) return this.opacity;
 
@@ -229,11 +255,17 @@ export class SatelliteCoverageLayer {
         );
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.gl.deleteProgram(this.globeProgram);
         this.gl.deleteProgram(this.mercatorProgram);
     }
 
+    /**
+     * Draws globe.
+     */
     private drawGlobe(
         view: MapCameraView,
         position: SatelliteCoveragePosition,
@@ -273,6 +305,9 @@ export class SatelliteCoverageLayer {
         this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
     }
 
+    /**
+     * Draws mercator.
+     */
     private drawMercator(
         view: MapCameraView,
         position: SatelliteCoveragePosition,
