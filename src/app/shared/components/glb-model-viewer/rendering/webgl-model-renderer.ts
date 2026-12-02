@@ -115,7 +115,7 @@ export class WebGLModelRenderer {
 
         const context = canvas.getContext("webgl2", {
             alpha: false,
-            // The offscreen target is single-sampled; shader coverage antialiases strokes.
+            // The renderer resolves its multisampled scene before drawing the antialiased strokes.
             antialias: false,
             depth: true,
             stencil: false

@@ -1,5 +1,6 @@
 export const LINE_ART_VERTEX_SHADER = `#version 300 es
 precision highp float;
+const float ANTIALIAS_PADDING = 1.5;
 in vec3 a_start;
 in vec3 a_end;
 in vec3 a_normalA;
@@ -42,20 +43,22 @@ void main() {
   v_visible = contour ? 1.0 : creaseVisible;
 
   float halfWidth = u_lineWidth * u_pixelRatio * 0.5;
+  float strokeExtent = halfWidth + ANTIALIAS_PADDING;
   float along = (gl_VertexID == 1 || gl_VertexID == 3) ? 1.0 : 0.0;
   float side = gl_VertexID < 2 ? -1.0 : 1.0;
   vec4 clipPosition = mix(startClip, endClip, along);
-  float capLength = halfWidth;
+  float capLength = strokeExtent;
   vec2 capExtension = tangentPixels * (along == 0.0 ? -capLength : capLength);
-  vec2 strokeOffset = (capExtension + perpendicularPixels * side * halfWidth) * 2.0 / u_viewport;
+  vec2 strokeOffset =
+    (capExtension + perpendicularPixels * side * strokeExtent) * 2.0 / u_viewport;
   clipPosition.xy = (mix(startNdc, endNdc, along) + strokeOffset) * clipPosition.w;
   gl_Position = clipPosition;
 
   v_visibleOpacity = u_visibleOpacity;
   v_occludedOpacity = u_occludedOpacity;
   v_halfWidth = halfWidth;
-  v_alongPixels = along * segmentLength + (along == 0.0 ? -capLength : capLength);
-  v_sidePixels = side * halfWidth;
+  v_alongPixels = along * segmentLength + (along == 0.0 ? -strokeExtent : strokeExtent);
+  v_sidePixels = side * strokeExtent;
   v_segmentLength = segmentLength;
 }`;
 
@@ -84,7 +87,7 @@ void main() {
 
   float endDistance = max(-v_alongPixels, v_alongPixels - (v_segmentLength + v_halfWidth));
   float distanceToStroke = max(abs(v_sidePixels) - v_halfWidth, endDistance);
-  float antialias = max(fwidth(distanceToStroke) * 2.0, 1.0);
+  float antialias = max(fwidth(distanceToStroke), 1.0);
   float coverage = 1.0 - smoothstep(-antialias, antialias, distanceToStroke);
   outColor = vec4(u_lineColor, coverage * v_visible * opacity);
 }`;

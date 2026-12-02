@@ -25,6 +25,11 @@ export class ModelDepthTarget {
     private readonly framebuffer: WebGLFramebuffer;
     private readonly colorTexture: WebGLTexture;
     private readonly depthTextureValue: WebGLTexture;
+    private multisampleFramebuffer?: WebGLFramebuffer;
+    private multisampleColorBuffer?: WebGLRenderbuffer;
+    private multisampleDepthBuffer?: WebGLRenderbuffer;
+    private multisampleSampleCounts: number[] = [];
+    private sampleCount = 0;
     private presentationProgram?: WebGLProgram;
     private presentationVertexArray?: WebGLVertexArrayObject;
     private presentationTextureLocation?: WebGLUniformLocation;
@@ -89,6 +94,7 @@ export class ModelDepthTarget {
                 );
             }
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            this.createMultisampleTarget(width, height);
         } catch (error) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             this.destroy();
@@ -131,11 +137,15 @@ export class ModelDepthTarget {
             null
         );
         gl.bindTexture(gl.TEXTURE_2D, null);
+        this.resizeMultisampleTarget(width, height);
     }
 
     begin(width: number, height: number): void {
         this.resize(width, height);
-        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.framebuffer);
+        this.gl.bindFramebuffer(
+            this.gl.FRAMEBUFFER,
+            this.sampleCount > 0 ? this.multisampleFramebuffer! : this.framebuffer
+        );
         this.gl.viewport(0, 0, width, height);
         this.gl.clearColor(0, 0, 0, 1);
         this.gl.clearDepth(1);
@@ -144,6 +154,22 @@ export class ModelDepthTarget {
 
     present(): void {
         const gl = this.gl;
+        if (this.sampleCount > 0 && this.multisampleFramebuffer) {
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.multisampleFramebuffer);
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.framebuffer);
+            gl.blitFramebuffer(
+                0,
+                0,
+                this.width,
+                this.height,
+                0,
+                0,
+                this.width,
+                this.height,
+                gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT,
+                gl.NEAREST
+            );
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, this.width, this.height);
         gl.disable(gl.DEPTH_TEST);
@@ -161,8 +187,137 @@ export class ModelDepthTarget {
         this.gl.deleteTexture(this.colorTexture);
         this.gl.deleteTexture(this.depthTextureValue);
         this.gl.deleteFramebuffer(this.framebuffer);
+        this.destroyMultisampleTarget();
         if (this.presentationProgram) this.gl.deleteProgram(this.presentationProgram);
         if (this.presentationVertexArray) this.gl.deleteVertexArray(this.presentationVertexArray);
+    }
+
+    private createMultisampleTarget(width: number, height: number): void {
+        const colorSampleCounts = this.gl.getInternalformatParameter(
+            this.gl.RENDERBUFFER,
+            this.gl.RGBA8,
+            this.gl.SAMPLES
+        ) as Int32Array;
+        const depthSampleCounts = this.gl.getInternalformatParameter(
+            this.gl.RENDERBUFFER,
+            this.gl.DEPTH_COMPONENT24,
+            this.gl.SAMPLES
+        ) as Int32Array;
+        const supportedDepthSamples = new Set(Array.from(depthSampleCounts ?? []));
+        this.multisampleSampleCounts = Array.from(colorSampleCounts ?? [])
+            .filter(
+                (sampleCount) =>
+                    sampleCount >= 2 && sampleCount <= 4 && supportedDepthSamples.has(sampleCount)
+            )
+            .sort((first, second) => second - first);
+        if (this.multisampleSampleCounts.length === 0) return;
+
+        const framebuffer = this.gl.createFramebuffer();
+        const colorBuffer = this.gl.createRenderbuffer();
+        const depthBuffer = this.gl.createRenderbuffer();
+        if (!framebuffer || !colorBuffer || !depthBuffer) {
+            if (framebuffer) this.gl.deleteFramebuffer(framebuffer);
+            if (colorBuffer) this.gl.deleteRenderbuffer(colorBuffer);
+            if (depthBuffer) this.gl.deleteRenderbuffer(depthBuffer);
+            this.multisampleSampleCounts = [];
+            return;
+        }
+
+        this.multisampleFramebuffer = framebuffer;
+        this.multisampleColorBuffer = colorBuffer;
+        this.multisampleDepthBuffer = depthBuffer;
+        this.resizeMultisampleTarget(width, height);
+    }
+
+    private resizeMultisampleTarget(width: number, height: number): void {
+        const framebuffer = this.multisampleFramebuffer;
+        const colorBuffer = this.multisampleColorBuffer;
+        const depthBuffer = this.multisampleDepthBuffer;
+        if (!framebuffer || !colorBuffer || !depthBuffer) return;
+
+        this.sampleCount = 0;
+        for (const sampleCount of this.multisampleSampleCounts) {
+            this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, colorBuffer);
+            this.gl.renderbufferStorageMultisample(
+                this.gl.RENDERBUFFER,
+                sampleCount,
+                this.gl.RGBA8,
+                width,
+                height
+            );
+            this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, depthBuffer);
+            this.gl.renderbufferStorageMultisample(
+                this.gl.RENDERBUFFER,
+                sampleCount,
+                this.gl.DEPTH_COMPONENT24,
+                width,
+                height
+            );
+
+            const allocatedWidth = this.gl.getRenderbufferParameter(
+                this.gl.RENDERBUFFER,
+                this.gl.RENDERBUFFER_WIDTH
+            ) as number;
+            const allocatedHeight = this.gl.getRenderbufferParameter(
+                this.gl.RENDERBUFFER,
+                this.gl.RENDERBUFFER_HEIGHT
+            ) as number;
+            const allocatedSampleCount = this.gl.getRenderbufferParameter(
+                this.gl.RENDERBUFFER,
+                this.gl.RENDERBUFFER_SAMPLES
+            ) as number;
+            if (
+                allocatedWidth !== width ||
+                allocatedHeight !== height ||
+                allocatedSampleCount !== sampleCount
+            ) {
+                continue;
+            }
+
+            this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, framebuffer);
+            this.gl.framebufferRenderbuffer(
+                this.gl.FRAMEBUFFER,
+                this.gl.COLOR_ATTACHMENT0,
+                this.gl.RENDERBUFFER,
+                colorBuffer
+            );
+            this.gl.framebufferRenderbuffer(
+                this.gl.FRAMEBUFFER,
+                this.gl.DEPTH_ATTACHMENT,
+                this.gl.RENDERBUFFER,
+                depthBuffer
+            );
+            this.gl.drawBuffers([this.gl.COLOR_ATTACHMENT0]);
+            if (
+                this.gl.checkFramebufferStatus(this.gl.FRAMEBUFFER) === this.gl.FRAMEBUFFER_COMPLETE
+            ) {
+                this.sampleCount = sampleCount;
+                this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+                this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, null);
+                return;
+            }
+        }
+
+        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, null);
+        this.destroyMultisampleTarget();
+    }
+
+    private destroyMultisampleTarget(): void {
+        if (this.multisampleFramebuffer) {
+            this.gl.deleteFramebuffer(this.multisampleFramebuffer);
+            this.multisampleFramebuffer = undefined;
+        }
+        if (this.multisampleColorBuffer) {
+            this.gl.deleteRenderbuffer(this.multisampleColorBuffer);
+            this.multisampleColorBuffer = undefined;
+        }
+        if (this.multisampleDepthBuffer) {
+            this.gl.deleteRenderbuffer(this.multisampleDepthBuffer);
+            this.multisampleDepthBuffer = undefined;
+        }
+        this.multisampleSampleCounts = [];
+        this.sampleCount = 0;
     }
 
     private createTexture(): WebGLTexture | undefined {

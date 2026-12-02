@@ -42,7 +42,7 @@ const meshes: LineArtMesh[] = [
 
 const effect = new LineArtEffect(gl, meshes, {
     creaseThresholdDegrees: 90,
-    lineWidth: 1.5
+    lineWidth: 1.0
 });
 
 effect.setOptions({ creaseThresholdDegrees: 110 });

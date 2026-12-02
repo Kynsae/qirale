@@ -4,10 +4,10 @@ export const MIN_CREASE_THRESHOLD_DEGREES = 0;
 export const MAX_CREASE_THRESHOLD_DEGREES = 180;
 
 export const DEFAULT_LINE_ART_OPTIONS: Readonly<LineArtOptions> = Object.freeze({
-    creaseThresholdDegrees: 90,
-    color: Object.freeze([0.52, 0.52, 0.52]) as readonly [number, number, number],
-    lineWidth: 1.5,
-    visibleOpacity: 1,
+    creaseThresholdDegrees: 180,
+    color: Object.freeze([0.5, 0.5, 0.5]) as readonly [number, number, number],
+    lineWidth: 0.9,
+    visibleOpacity: 0.9,
     occludedOpacity: 0.3
 });
 
