@@ -127,7 +127,8 @@ export class MapRenderer implements MapRendererPort {
         mapLabelsCanvas: HTMLCanvasElement,
         private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
-        onSatelliteClick: (catalogIndex: number | null) => void,
+        private readonly onSatelliteClick: (catalogIndex: number | null) => void,
+        private readonly onSatelliteDoubleClick: (catalogIndex: number) => void,
         private readonly onFollowCancelled: () => void,
         private readonly getCurrentSimulationTime: () => number,
         private readonly isSimulationPlaying: () => boolean
@@ -190,6 +191,7 @@ export class MapRenderer implements MapRendererPort {
             () => this.satelliteLayer.clearPointerPosition(),
             (clientX, clientY) =>
                 this.satelliteLayer.handleClick(this.camera.snapshot(), clientX, clientY),
+            (catalogIndex) => this.onSatelliteDoubleClick(catalogIndex),
             () => this.stopFollowingFromManualPan()
         );
         this.canvas.addEventListener("webglcontextlost", this.onContextLost);

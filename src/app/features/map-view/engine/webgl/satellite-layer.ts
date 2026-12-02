@@ -1018,10 +1018,10 @@ export class SatelliteLayer {
         this.gl.bindTexture(this.gl.TEXTURE_2D, null);
     }
 
-    handleClick(view: MapCameraView, clientX: number, clientY: number): void {
+    handleClick(view: MapCameraView, clientX: number, clientY: number): number | null {
         if (this.satelliteCount === 0) {
             this.onSatelliteClick(null);
-            return;
+            return null;
         }
 
         const hasSelection = this.selectedSatelliteCatalogIndex !== null;
@@ -1034,19 +1034,20 @@ export class SatelliteLayer {
         });
         if (markerIndex < 0) {
             this.onSatelliteClick(null);
-            return;
+            return null;
         }
 
         const catalogIndex = this.satelliteCatalogIndices[markerIndex];
         if (hasSelection) {
             if (catalogIndex !== this.selectedSatelliteCatalogIndex) {
                 this.onSatelliteClick(null);
-                return;
+                return catalogIndex ?? null;
             }
             // Keep selection clicks aligned with the marker currently emphasized on hover.
-            if (markerIndex !== this.hoveredSatelliteIndex) return;
+            if (markerIndex !== this.hoveredSatelliteIndex) return catalogIndex ?? null;
         }
         this.onSatelliteClick(catalogIndex ?? null);
+        return catalogIndex ?? null;
     }
 
     destroy(): void {

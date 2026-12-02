@@ -42,7 +42,7 @@
     </div>
 
     <div class="time-control">
-        <div class="box">
+        <div #timeControl class="box">
             <div
                 (click)="simulationClockManager.togglePlayback()"
                 (mouseenter)="
@@ -92,7 +92,7 @@
             <div class="v-separator"></div>
 
             <p
-                (click)="openDatePicker($event)"
+                (click)="openDatePicker(timeControl, $event)"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Simulation time')"
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="box__el"
@@ -103,7 +103,7 @@
             <div class="v-separator"></div>
 
             <p
-                (click)="openTimePicker($event)"
+                (click)="openTimePicker(timeControl, $event)"
                 (mouseenter)="onTimeControlMouseEnter($event, 'Simulation time')"
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="box__el"

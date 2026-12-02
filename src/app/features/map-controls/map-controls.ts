@@ -278,15 +278,11 @@ export class MapControls {
     });
 
     protected toggleMapLayers(element: HTMLElement): void {
-        if (this.mapLayersMenuOpen()) {
-            this.contextMenuManager.close();
-            return;
-        }
-
         const rect = element.getBoundingClientRect();
         void this.contextMenuManager.show(
             MapLayersMenu,
-            rect,
+            rect.right,
+            rect.bottom,
             {
                 vertical: ContextMenuVerticalAlignment.BOTTOM,
                 horizontal: ContextMenuHorizontalAlignment.RIGHT
@@ -299,20 +295,33 @@ export class MapControls {
         );
     }
 
-    protected openDatePicker(event: MouseEvent): void {
+    protected openDatePicker(element: HTMLElement, event: MouseEvent): void {
+        const parent = element.getBoundingClientRect();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        void this.contextMenuManager.show(DatePickerMenu, rect, {
-            vertical: ContextMenuVerticalAlignment.TOP,
-            horizontal: ContextMenuHorizontalAlignment.CENTER
-        });
+        void this.contextMenuManager.show(
+            DatePickerMenu,
+            rect.left + rect.width / 2,
+            parent.top,
+            {
+                vertical: ContextMenuVerticalAlignment.TOP,
+                horizontal: ContextMenuHorizontalAlignment.CENTER
+            }
+        );
     }
 
-    protected openTimePicker(event: MouseEvent): void {
+    protected openTimePicker(element: HTMLElement, event: MouseEvent): void {
+        const parent = element.getBoundingClientRect();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        void this.contextMenuManager.show(TimePickerMenu, rect, {
-            vertical: ContextMenuVerticalAlignment.TOP,
-            horizontal: ContextMenuHorizontalAlignment.CENTER
-        });
+
+        void this.contextMenuManager.show(
+            TimePickerMenu,
+            rect.left + rect.width / 2,
+            parent.top,
+            {
+                vertical: ContextMenuVerticalAlignment.TOP,
+                horizontal: ContextMenuHorizontalAlignment.CENTER
+            }
+        );
     }
 
     protected formatClockDate(timestamp: number): string {

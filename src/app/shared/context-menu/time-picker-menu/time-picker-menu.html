@@ -1,3 +1,59 @@
 <app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
-    
+    <div class="container">
+        <div class="time-info">
+            <p>{{ formattedTime() }}</p>
+            <p class="time-info__timezone">UTC - 24H</p>
+        </div>
+
+        <div class="field">
+            <p class="field__label">HOUR</p>
+
+            <input 
+                [value]="hourInput()"
+                (focus)="focusTimePart('hours', $event)"
+                (keydown.enter)="submitTimePart($event)"
+                (change)="updateTimePart('hours', $event)"
+                (blur)="finishEditing('hours', $event)"
+                maxlength="2"
+                inputmode="numeric"
+                aria-label="Hour in UTC"
+                class="field__input" 
+                type="text"
+            >
+        </div>
+
+        <div class="field">
+            <p class="field__label">MINUTES</p>
+
+            <input 
+                [value]="minuteInput()"
+                (focus)="focusTimePart('minutes', $event)"
+                (keydown.enter)="submitTimePart($event)"
+                (change)="updateTimePart('minutes', $event)"
+                (blur)="finishEditing('minutes', $event)"
+                maxlength="2"
+                inputmode="numeric"
+                aria-label="Minutes in UTC"
+                class="field__input" 
+                type="text"
+            >
+        </div>
+
+        <div class="field">
+            <p class="field__label">SECONDS</p>
+
+            <input 
+                [value]="secondInput()"
+                (focus)="focusTimePart('seconds', $event)"
+                (keydown.enter)="submitTimePart($event)"
+                (change)="updateTimePart('seconds', $event)"
+                (blur)="finishEditing('seconds', $event)"
+                maxlength="2"
+                inputmode="numeric"
+                aria-label="Seconds in UTC"
+                class="field__input" 
+                type="text"
+            >
+        </div>
+    </div>
 </app-base-context-menu>

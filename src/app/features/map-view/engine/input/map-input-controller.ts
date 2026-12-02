@@ -3,6 +3,8 @@ const INERTIA_DECAY_TIME_MS = 300;
 const MIN_INERTIA_SPEED = 0.015;
 const MAX_INERTIA_SPEED = 2.5;
 const CLICK_DRAG_THRESHOLD_CSS_PIXELS = 4;
+const DOUBLE_CLICK_INTERVAL_MS = 500;
+const DOUBLE_CLICK_DISTANCE_CSS_PIXELS = 8;
 
 /** Owns pointer, wheel, and inertial input for the map canvas. */
 export class MapInputController {
@@ -20,6 +22,12 @@ export class MapInputController {
     private inertiaVelocityY = 0;
     private inertiaLastTime = 0;
     private inertiaFrame = 0;
+    private lastClickedSatellite: {
+        catalogIndex: number;
+        clientX: number;
+        clientY: number;
+        time: number;
+    } | null = null;
     private isDestroyed = false;
 
     /** EVENT HANDLERS */
@@ -73,7 +81,34 @@ export class MapInputController {
         const wasClick = wasActivePointer && event.type === "pointerup" && !this.pointerMoved;
         this.dragPointerId = null;
 
-        if (wasClick) this.onClick(event.clientX, event.clientY);
+        if (wasClick) {
+            const catalogIndex = this.onClick(event.clientX, event.clientY);
+            const previousClick = this.lastClickedSatellite;
+            const isDoubleClick =
+                catalogIndex !== null &&
+                previousClick?.catalogIndex === catalogIndex &&
+                event.timeStamp - previousClick.time <= DOUBLE_CLICK_INTERVAL_MS &&
+                Math.hypot(
+                    event.clientX - previousClick.clientX,
+                    event.clientY - previousClick.clientY
+                ) <= DOUBLE_CLICK_DISTANCE_CSS_PIXELS;
+
+            if (isDoubleClick) {
+                this.lastClickedSatellite = null;
+                this.onDoubleClick(catalogIndex);
+            } else if (catalogIndex !== null) {
+                this.lastClickedSatellite = {
+                    catalogIndex,
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                    time: event.timeStamp
+                };
+            } else {
+                this.lastClickedSatellite = null;
+            }
+        } else {
+            this.lastClickedSatellite = null;
+        }
 
         // Ignore releases after the pointer has been idle for more than 200ms.
         if (event.timeStamp - this.lastPointerTime > 200) return;
@@ -100,7 +135,8 @@ export class MapInputController {
         private readonly onZoom: (factor: number, clientX?: number, clientY?: number) => void,
         private readonly onPointerHover: (clientX: number, clientY: number) => void,
         private readonly onPointerHoverEnd: () => void,
-        private readonly onClick: (clientX: number, clientY: number) => void,
+        private readonly onClick: (clientX: number, clientY: number) => number | null,
+        private readonly onDoubleClick: (catalogIndex: number) => void,
         private readonly onManualPanStart: () => void
     ) {
         this.canvas.addEventListener("pointerdown", this.onPointerDown);

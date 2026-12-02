@@ -77,7 +77,7 @@ interface StoredContextMenuInstance extends ManagedContextMenuInstance {
     isOpen: WritableSignal<boolean>;
     inputs: ContextMenuInputs;
     position: WritableSignal<ContextMenuPosition>;
-    anchorRect: DOMRect;
+    anchorPosition: ContextMenuPosition;
     alignment: ContextMenuAlignment;
     size: ContextMenuSize;
     verticalGapPx: number;
@@ -158,7 +158,8 @@ export class ContextMenuManager {
      * Shows a component as a managed context menu and resolves when it closes.
      * Dismissal resolves to `null`; an explicit close result is passed through.
      * @param component - Component type to render.
-     * @param rect - The full anchor rectangle.
+     * @param x - The horizontal anchor position.
+     * @param y - The vertical anchor position.
      * @param alignment - The side of the anchor where the menu is placed.
      * @param options - Component inputs, lifecycle options, and optional vertical gap.
      * @returns A promise that resolves with the close result or `null` when dismissed.
@@ -169,7 +170,8 @@ export class ContextMenuManager {
         Inputs extends ContextMenuInputs = ContextMenuInputs
     >(
         component: Type<ComponentType>,
-        rect: DOMRect,
+        x: number,
+        y: number,
         alignment: ContextMenuAlignment,
         options: ContextMenuShowOptions<Inputs> = {}
     ): Promise<Result | null> {
@@ -193,13 +195,14 @@ export class ContextMenuManager {
                 inputs: options.inputs ?? {},
                 position: signal(
                     this.calculatePosition(
-                        rect,
+                        x,
+                        y,
                         alignment,
                         { width: 0, height: 0 },
                         options.verticalGapPx ?? this.DEFAULT_VERTICAL_GAP_PX
                     )
                 ),
-                anchorRect: rect,
+                anchorPosition: { x, y },
                 alignment,
                 size: { width: 0, height: 0 },
                 verticalGapPx: options.verticalGapPx ?? this.DEFAULT_VERTICAL_GAP_PX,
@@ -262,33 +265,40 @@ export class ContextMenuManager {
 
         menu.size = size;
         menu.position.set(
-            this.calculatePosition(menu.anchorRect, menu.alignment, size, menu.verticalGapPx)
+            this.calculatePosition(
+                menu.anchorPosition.x,
+                menu.anchorPosition.y,
+                menu.alignment,
+                size,
+                menu.verticalGapPx
+            )
         );
     }
 
     private calculatePosition(
-        rect: DOMRect,
+        anchorX: number,
+        anchorY: number,
         alignment: ContextMenuAlignment,
         size: ContextMenuSize,
         verticalGapPx: number
     ): ContextMenuPosition {
         const margin = 13;
-        let x = rect.left;
+        let x = anchorX;
         switch (alignment.horizontal) {
             case ContextMenuHorizontalAlignment.LEFT:
-                x = rect.left;
+                x = anchorX;
                 break;
             case ContextMenuHorizontalAlignment.CENTER:
-                x = rect.left + (rect.width - size.width) / 2;
+                x = anchorX - size.width / 2;
                 break;
             case ContextMenuHorizontalAlignment.RIGHT:
-                x = rect.right - size.width;
+                x = anchorX - size.width;
                 break;
         }
         const y =
             alignment.vertical === ContextMenuVerticalAlignment.TOP
-                ? rect.top - size.height - verticalGapPx
-                : rect.bottom + verticalGapPx;
+                ? anchorY - size.height - verticalGapPx
+                : anchorY + verticalGapPx;
 
         return {
             x: clamp(x, margin, (this.viewport?.innerWidth ?? 0) - size.width - margin),

@@ -63,6 +63,14 @@ export class SimulationClockManager {
         this.currentTimeState.set(this.anchorSimulationTime);
     }
 
+    setTime(hours: number, minutes: number, seconds: number): void {
+        const date = new Date(this.readCurrentTime());
+        date.setUTCHours(hours, minutes, seconds, 0);
+        this.anchorSimulationTime = date.getTime();
+        this.anchorMonotonicTime = monotonicNow();
+        this.currentTimeState.set(this.anchorSimulationTime);
+    }
+
     private readonly updateClock = (): void => {
         if (!this.playingState()) return;
         this.currentTimeState.set(this.readCurrentTime());
