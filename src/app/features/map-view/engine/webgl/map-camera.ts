@@ -5,8 +5,8 @@ import { latitudeFromMercatorY, mercatorY, wrapLongitude } from "../geometry/pro
  * CONSTANTS
  */
 const MERCATOR_LIMIT = Math.PI;
-const MIN_GLOBE_ZOOM = 0.05;
-const MIN_MAP_ZOOM = 1;
+const MIN_GLOBE_ZOOM = 0.02;
+const MIN_MAP_ZOOM = 1.0;
 const MAX_GLOBE_ZOOM = 10;
 const MAX_MAP_ZOOM = 10;
 const ZOOM_SMOOTHING_TIME_MS = 140;
