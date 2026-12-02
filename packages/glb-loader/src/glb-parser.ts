@@ -5,8 +5,14 @@ const GLB_VERSION = 2;
 const JSON_CHUNK_TYPE = 0x4e4f534a;
 const BINARY_CHUNK_TYPE = 0x004e4942;
 
-/** Parses the GLB 2 container and exposes its embedded binary buffer views. */
+/**
+ * Parses the GLB 2 container and exposes its embedded binary buffer views.
+ */
 export class GlbParser {
+    /**
+     * Parses the supplied input data.
+     * @param buffer - Binary data to process.
+     */
     parse(buffer: ArrayBuffer): ParsedGlb {
         if (!buffer || typeof buffer !== "object" || !Number.isSafeInteger(buffer.byteLength)) {
             throw new TypeError("The GLB data must be an ArrayBuffer.");
@@ -70,6 +76,10 @@ export class GlbParser {
         return { document, binary: binary.subarray(0, bufferInfo.byteLength) };
     }
 
+    /**
+     * Returns buffer view data.
+     * @param bufferViewIndex - Index of the item to process.
+     */
     getBufferViewData(glb: ParsedGlb, bufferViewIndex: number): Uint8Array {
         if (!Number.isInteger(bufferViewIndex) || bufferViewIndex < 0) {
             throw new Error(`The GLB contains an invalid binary buffer view (${bufferViewIndex}).`);
@@ -96,6 +106,9 @@ export class GlbParser {
         return glb.binary.subarray(start, start + length);
     }
 
+    /**
+     * Reads and validates the JSON and binary chunks in a GLB buffer.
+     */
     private readChunks(
         buffer: ArrayBuffer,
         view: DataView

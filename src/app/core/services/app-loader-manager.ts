@@ -1,23 +1,34 @@
 import { Service, computed, signal } from "@angular/core";
 
+/**
+ * Provides the value value.
+ */
 export const APP_LOAD_TASK_IDS = {
     satelliteCatalog: "satellite-catalog",
     mapAssets: "map-assets"
 } as const;
 
+/**
+ * Describes the app load task config contract.
+ */
 export interface AppLoadTaskConfig {
     readonly id: string;
     readonly label: string;
     readonly weight: number;
 }
 
+/**
+ * Describes the app load task contract.
+ */
 export interface AppLoadTask extends AppLoadTaskConfig {
     readonly progress: number;
     readonly status: "pending" | "complete" | "failed";
     readonly error?: unknown;
 }
 
-/** Tracks weighted progress for the work needed to initialize the app. */
+/**
+ * Tracks weighted progress for the work needed to initialize the app.
+ */
 @Service()
 export class AppLoaderManager {
     private readonly taskState = signal<readonly AppLoadTask[]>([]);
@@ -40,7 +51,9 @@ export class AppLoaderManager {
         return tasks.length > 0 && tasks.every((task) => task.status === "complete");
     });
 
-    /** Defines the expected startup work before child components begin loading it. */
+    /**
+     * Defines the expected startup work before child components begin loading it.
+     */
     configure(tasks: readonly AppLoadTaskConfig[]): void {
         const ids = new Set<string>();
         for (const task of tasks) {
@@ -61,7 +74,9 @@ export class AppLoaderManager {
         );
     }
 
-    /** Reports normalized progress from 0 to 1 for a configured task. */
+    /**
+     * Reports normalized progress from 0 to 1 for a configured task.
+     */
     reportProgress(id: string, progress: number): void {
         const normalizedProgress = clampProgress(progress);
         this.updateTask(id, (task) => ({
@@ -71,14 +86,23 @@ export class AppLoaderManager {
         }));
     }
 
+    /**
+     * Marks a loading task as complete.
+     */
     completeTask(id: string): void {
         this.updateTask(id, (task) => ({ ...task, progress: 1, status: "complete" }));
     }
 
+    /**
+     * Marks a loading task as failed.
+     */
     failTask(id: string, error: unknown): void {
         this.updateTask(id, (task) => ({ ...task, status: "failed", error }));
     }
 
+    /**
+     * Updates task.
+     */
     private updateTask(id: string, update: (task: AppLoadTask) => AppLoadTask): void {
         this.taskState.update((tasks) =>
             tasks.map((task) => (task.id === id && task.status === "pending" ? update(task) : task))
@@ -86,6 +110,9 @@ export class AppLoaderManager {
     }
 }
 
+/**
+ * Clamps task progress to the supported range.
+ */
 function clampProgress(progress: number): number {
     if (!Number.isFinite(progress)) return 0;
     return Math.min(1, Math.max(0, progress));

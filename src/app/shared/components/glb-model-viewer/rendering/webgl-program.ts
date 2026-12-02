@@ -1,4 +1,6 @@
-/** Compiles and links a WebGL2 shader program, including cleanup on failure. */
+/**
+ * Compiles and links a WebGL2 shader program, including cleanup on failure.
+ */
 export function createProgram(
     gl: WebGL2RenderingContext,
     vertexSource: string,
@@ -29,6 +31,10 @@ export function createProgram(
     }
 }
 
+/**
+ * Compiles a WebGL shader and reports compilation errors.
+ * @param source - Source data to process.
+ */
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
     const shader = gl.createShader(type);
     if (!shader) throw new Error("Could not allocate a shader.");

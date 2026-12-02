@@ -6,18 +6,27 @@ import { Component, computed, input } from "@angular/core";
 import type { SVGPath } from "../../../core/models/icon/svg-path.model";
 import { APP_ICONS, type AppIconName } from "../../../core/constants/app-icons.data";
 
+/**
+ * Defines the svg viewer class.
+ */
 @Component({
     selector: "app-svg-viewer",
     templateUrl: "./svg-viewer.html",
     styleUrl: "./svg-viewer.scss"
 })
 export class SVGViewer {
-    /** INPUTS */
+    /**
+     * INPUTS
+     */
     public readonly icon = input.required<AppIconName>();
-    /** Use true to inherit the host fill (currentColor by default) or pass a color to force it. */
+    /**
+     * Use true to inherit the host fill (currentColor by default) or pass a color to force it.
+     */
     public readonly fill = input<boolean | string>(false);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     protected readonly paths = computed<SVGPath[]>(() => APP_ICONS[this.icon()]);
     protected readonly fillColor = computed(() => {
         const fill = this.fill();

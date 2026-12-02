@@ -12,6 +12,9 @@ import {
 } from "@angular/core";
 import { NgTemplateOutlet } from "@angular/common";
 
+/**
+ * Defines the virtual range type.
+ */
 type VirtualRange<T> = {
     bottomOffset: number;
     items: readonly T[];
@@ -19,7 +22,9 @@ type VirtualRange<T> = {
     topOffset: number;
 };
 
-/** Renders a fixed-height window of items using a caller-provided row template. */
+/**
+ * Renders a fixed-height window of items using a caller-provided row template.
+ */
 @Component({
     imports: [NgTemplateOutlet],
     selector: "app-virtual-scroll",
@@ -27,34 +32,50 @@ type VirtualRange<T> = {
     templateUrl: "./virtual-scroll.html"
 })
 export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
-    /** INPUTS */
-    readonly items = input.required<readonly T[]>();
-    readonly trackBy = input<(item: T) => unknown>((item) => item);
-    readonly scrollContainer = input<HTMLElement | undefined>(undefined);
+    /**
+     * INPUTS
+     */
+    public readonly items = input.required<readonly T[]>();
+    public readonly trackBy = input<(item: T) => unknown>((item) => item);
+    public readonly scrollContainer = input<HTMLElement | undefined>(undefined);
 
     // Number of extra rows to render before and after the visible range.
-    readonly overscan = input(2);
+    public readonly overscan = input(2);
 
-    /** VIEW QUERIES */
+    /**
+     * VIEW QUERIES
+     */
     private readonly itemTemplate = contentChild.required<TemplateRef<unknown>>(TemplateRef);
     private readonly viewport = viewChild.required<ElementRef<HTMLDivElement>>("viewport");
     private readonly content = viewChild.required<ElementRef<HTMLDivElement>>("content");
     private readonly firstRow = viewChild<ElementRef<HTMLElement>>("virtualRow");
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     private readonly firstVisibleRow = signal(0);
     private readonly viewportHeight = signal(0);
     private readonly measuredItemSize = signal(0);
 
-    /** OBSERVERS AND CLEANUP */
+    /**
+     * OBSERVERS AND CLEANUP
+     */
     private resizeObserver?: ResizeObserver;
     private disclosureObserver?: MutationObserver;
     private scrollElement?: HTMLElement;
 
+    /**
+     * Handles scroll.
+     */
     private readonly handleScroll = (): void => this.updateScrollMetrics();
+    /**
+     * Handles layout transition.
+     */
     private readonly handleLayoutTransition = (): void => this.updateScrollMetrics();
 
-    /** COMPUTED SIGNALS */
+    /**
+     * COMPUTED SIGNALS
+     */
     protected readonly virtualRange = computed<VirtualRange<T>>(() => {
         const items = this.items();
         const itemSize = this.measuredItemSize();
@@ -82,6 +103,9 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
         };
     });
 
+    /**
+     * Initializes behavior that depends on the component view.
+     */
     public ngAfterViewInit(): void {
         const viewport = this.viewport().nativeElement;
         const content = this.content().nativeElement;
@@ -100,6 +124,9 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
             }
         }
 
+        /**
+         * Updates row dimensions and the current visible range.
+         */
         const updateLayoutMetrics = (): void => {
             const row = this.firstRow()?.nativeElement;
             if (row) {
@@ -124,6 +151,9 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Releases resources when the component is destroyed.
+     */
     public ngOnDestroy(): void {
         this.scrollElement?.removeEventListener("scroll", this.handleScroll);
         this.scrollElement?.removeEventListener("transitionend", this.handleLayoutTransition);
@@ -131,6 +161,9 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
         this.resizeObserver?.disconnect();
     }
 
+    /**
+     * Updates scroll metrics.
+     */
     private updateScrollMetrics(): void {
         const scrollElement = this.scrollElement;
         if (!scrollElement) return;
@@ -161,6 +194,9 @@ export class VirtualScroll<T> implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Tracks item.
+     */
     protected trackItem(item: T): unknown {
         return this.trackBy()(item);
     }

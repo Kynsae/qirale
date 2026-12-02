@@ -1,14 +1,28 @@
 import type { GeoPoint } from "./map-geometry.model";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
+/**
+ * Provides the value value.
+ */
 export const GEOMETRY_EPSILON = 1e-10;
 
+/**
+ * Defines the geo projector type.
+ */
 type GeoProjector = (point: GeoPoint) => GeoPoint;
 
+/**
+ * Projects identity.
+ */
 function projectIdentity(point: GeoPoint): GeoPoint {
     return point;
 }
 
+/**
+ * Normalizes winding.
+ */
 export function normalizeWinding(
     ring: GeoPoint[],
     counterClockwise: boolean,
@@ -18,6 +32,10 @@ export function normalizeWinding(
     return isCounterClockwise === counterClockwise ? [...ring] : [...ring].reverse();
 }
 
+/**
+ * Removes collinear points.
+ * @param source - Source data to process.
+ */
 export function removeCollinearPoints(
     source: GeoPoint[],
     projection: GeoProjector = projectIdentity
@@ -42,6 +60,10 @@ export function removeCollinearPoints(
     return points;
 }
 
+/**
+ * Unwraps ring longitudes to keep adjacent points continuous.
+ * @param source - Source data to process.
+ */
 export function unwrapRing(source: GeoPoint[]): GeoPoint[] {
     const points = source.filter(
         (point, index) => !samePoint(point, source[(index + 1) % source.length])
@@ -59,6 +81,9 @@ export function unwrapRing(source: GeoPoint[]): GeoPoint[] {
     return unwrapped;
 }
 
+/**
+ * Shifts a ring so its longitudes align with the surrounding geometry.
+ */
 export function alignLongitudes(ring: GeoPoint[], reference: GeoPoint[]): GeoPoint[] {
     if (ring.length === 0 || reference.length === 0) return [...ring];
     const ringCenter = ring.reduce((sum, point) => sum + point.longitude, 0) / ring.length;
@@ -68,6 +93,9 @@ export function alignLongitudes(ring: GeoPoint[], reference: GeoPoint[]): GeoPoi
     return ring.map((point) => ({ longitude: point.longitude + offset, latitude: point.latitude }));
 }
 
+/**
+ * Calculates the signed area of a polygon ring.
+ */
 export function signedArea(ring: GeoPoint[]): number {
     let area = 0;
     for (let i = 0; i < ring.length; i += 1) {
@@ -78,6 +106,9 @@ export function signedArea(ring: GeoPoint[]): number {
     return area / 2;
 }
 
+/**
+ * Checks whether a point lies inside a polygon ring.
+ */
 export function pointInRing(point: GeoPoint, ring: GeoPoint[]): boolean {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
@@ -94,6 +125,9 @@ export function pointInRing(point: GeoPoint, ring: GeoPoint[]): boolean {
     return inside;
 }
 
+/**
+ * Checks whether a point lies inside a triangle.
+ */
 export function pointInTriangle(point: GeoPoint, a: GeoPoint, b: GeoPoint, c: GeoPoint): boolean {
     const ab = cross(a, b, point);
     const bc = cross(b, c, point);
@@ -101,6 +135,9 @@ export function pointInTriangle(point: GeoPoint, a: GeoPoint, b: GeoPoint, c: Ge
     return ab >= -GEOMETRY_EPSILON && bc >= -GEOMETRY_EPSILON && ca >= -GEOMETRY_EPSILON;
 }
 
+/**
+ * Returns the cross product of two vectors.
+ */
 export function cross(a: GeoPoint, b: GeoPoint, c: GeoPoint): number {
     return (
         (b.longitude - a.longitude) * (c.latitude - a.latitude) -
@@ -108,6 +145,9 @@ export function cross(a: GeoPoint, b: GeoPoint, c: GeoPoint): number {
     );
 }
 
+/**
+ * Checks whether two points have the same coordinates.
+ */
 export function samePoint(a: GeoPoint, b: GeoPoint): boolean {
     return (
         Math.abs(a.longitude - b.longitude) < GEOMETRY_EPSILON &&

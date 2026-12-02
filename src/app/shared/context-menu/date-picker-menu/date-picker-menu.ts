@@ -2,6 +2,9 @@ import { Component, computed, inject, input, signal } from "@angular/core";
 import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 
+/**
+ * Defines the date picker menu class.
+ */
 @Component({
     selector: "app-date-picker-menu",
     imports: [BaseContextMenu],
@@ -38,6 +41,9 @@ export class DatePickerMenu {
         this.focusedDatePart() === "day" ? (this.focusedValue() ?? this.day()) : this.day()
     );
 
+    /**
+     * Focuses date part.
+     */
     protected focusDatePart(part: DatePart, event: FocusEvent): void {
         this.focusedDatePart.set(part);
         this.focusedValue.set(this.valueFor(part));
@@ -52,11 +58,17 @@ export class DatePickerMenu {
         }
     }
 
+    /**
+     * Starts tracking mouse focus for the active interaction.
+     */
     protected beginMouseFocus(): void {
         this.mouseIsDown = true;
         this.selectAfterMouseUp = false;
     }
 
+    /**
+     * Stops tracking mouse focus for the active interaction.
+     */
     protected finishMouseFocus(event: MouseEvent): void {
         this.mouseIsDown = false;
 
@@ -67,6 +79,9 @@ export class DatePickerMenu {
         this.selectAfterMouseUp = false;
     }
 
+    /**
+     * Updates date part.
+     */
     protected updateDatePart(part: DatePart, event: Event): void {
         const input = event.target;
         if (!(input instanceof HTMLInputElement)) return;
@@ -101,6 +116,9 @@ export class DatePickerMenu {
         this.simulationClockManager.setDate(year, month, day);
     }
 
+    /**
+     * Applies the selected date part and updates the menu state.
+     */
     protected submitDatePart(event: Event): void {
         event.preventDefault();
 
@@ -108,6 +126,9 @@ export class DatePickerMenu {
         if (input instanceof HTMLInputElement) input.blur();
     }
 
+    /**
+     * Finishes editing and applies the current value.
+     */
     protected finishEditing(part: DatePart, event: Event): void {
         const input = event.target;
         if (input instanceof HTMLInputElement) input.value = this.valueFor(part);
@@ -118,33 +139,56 @@ export class DatePickerMenu {
         }
     }
 
+    /**
+     * Returns the value associated with the requested key.
+     */
     private valueFor(part: DatePart): string {
         if (part === "year") return this.year();
         if (part === "month") return this.month();
         return this.day();
     }
 
+    /**
+     * Pads a number to the requested width.
+     */
     private pad(value: number): string {
         return String(value).padStart(2, "0");
     }
 
+    /**
+     * Formats a year with four digits.
+     */
     private padYear(value: number): string {
         return String(value).padStart(4, "0");
     }
 }
 
+/**
+ * Defines the date part type.
+ */
 type DatePart = "year" | "month" | "day";
 
+/**
+ * Returns the number of days in the requested month.
+ */
 function daysInMonth(year: number, month: number): number {
     const date = new Date(0);
     date.setUTCFullYear(year, month + 1, 0);
     return date.getUTCDate();
 }
 
+/**
+ * Clamps a value between its minimum and maximum bounds.
+ * @param value - Value to use for this operation.
+ */
 function clamp(value: number, minimum: number, maximum: number): number {
     return Math.max(minimum, Math.min(value, maximum));
 }
 
+/**
+ * Shifts a UTC timestamp by the requested number of years.
+ * @param date - Date used by this operation.
+ */
 function shiftUtcYear(date: Date, years: number): Date {
     const shiftedDate = new Date(date);
     const month = shiftedDate.getUTCMonth();
@@ -159,6 +203,9 @@ function shiftUtcYear(date: Date, years: number): Date {
     return shiftedDate;
 }
 
+/**
+ * Returns allowed year range.
+ */
 function getAllowedYearRange(
     month: number,
     day: number,
@@ -176,6 +223,9 @@ function getAllowedYearRange(
         : { minimum: minimumDate.getUTCFullYear(), maximum: maximumDate.getUTCFullYear() };
 }
 
+/**
+ * Returns allowed month range.
+ */
 function getAllowedMonthRange(
     year: number,
     day: number,
@@ -197,6 +247,9 @@ function getAllowedMonthRange(
     return minimum <= maximum ? { minimum, maximum } : { minimum: 0, maximum: 11 };
 }
 
+/**
+ * Returns allowed day range.
+ */
 function getAllowedDayRange(
     year: number,
     month: number,
@@ -218,6 +271,10 @@ function getAllowedDayRange(
         : { minimum: 1, maximum: daysInMonth(year, month) };
 }
 
+/**
+ * Checks whether the date precedes the requested month and day.
+ * @returns `true` when the condition holds; otherwise, `false`.
+ */
 function isBeforeMonthAndDay(month: number, day: number, boundary: Date): boolean {
     return (
         month < boundary.getUTCMonth() ||
@@ -225,6 +282,10 @@ function isBeforeMonthAndDay(month: number, day: number, boundary: Date): boolea
     );
 }
 
+/**
+ * Checks whether the date follows the requested month and day.
+ * @returns `true` when the condition holds; otherwise, `false`.
+ */
 function isAfterMonthAndDay(month: number, day: number, boundary: Date): boolean {
     return (
         month > boundary.getUTCMonth() ||

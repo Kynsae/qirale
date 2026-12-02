@@ -1,27 +1,72 @@
 import type { DracoMeshDecoder, MeshAttribute, MeshGeometry } from "./types.js";
 
+/**
+ * Describes the draco status contract.
+ */
 interface DracoStatus {
+    /**
+     * Returns whether the Draco decoding operation succeeded.
+     */
     ok(): boolean;
+    /**
+     * Returns the Draco decoding error message.
+     */
     error_msg(): string;
 }
 
+/**
+ * Describes the draco attribute contract.
+ */
 interface DracoAttribute {
+    /**
+     * Returns the number of components in the Draco attribute.
+     */
     num_components(): number;
 }
 
+/**
+ * Describes the draco buffer contract.
+ */
 interface DracoBuffer {
+    /**
+     * Initializes the Draco input buffer from encoded data.
+     */
     Init(data: Int8Array, length: number): void;
 }
 
+/**
+ * Describes the draco mesh contract.
+ */
 interface DracoMesh {
+    /**
+     * Returns the number of points in the decoded mesh.
+     */
     num_points(): number;
+    /**
+     * Returns the number of faces in the decoded mesh.
+     */
     num_faces(): number;
 }
 
+/**
+ * Describes the draco decoder API contract.
+ */
 interface DracoDecoderApi {
+    /**
+     * Returns the encoded Draco geometry type.
+     */
     GetEncodedGeometryType(buffer: DracoBuffer): number;
+    /**
+     * Decodes a Draco buffer into a triangle mesh.
+     */
     DecodeBufferToMesh(buffer: DracoBuffer, mesh: DracoMesh): DracoStatus;
+    /**
+     * Returns the mesh attribute with the requested unique identifier.
+     */
     GetAttributeByUniqueId(mesh: DracoMesh, uniqueId: number): DracoAttribute | null;
+    /**
+     * Copies an attribute array for every mesh point into the supplied memory.
+     */
     GetAttributeDataArrayForAllPoints(
         mesh: DracoMesh,
         attribute: DracoAttribute,
@@ -29,40 +74,76 @@ interface DracoDecoderApi {
         byteLength: number,
         pointer: number
     ): boolean;
+    /**
+     * Copies triangle indices into the supplied memory.
+     */
     GetTrianglesUInt32Array(mesh: DracoMesh, byteLength: number, pointer: number): boolean;
 }
 
+/**
+ * Describes the draco module contract.
+ */
 interface DracoModule {
     Decoder: new () => DracoDecoderApi;
     DecoderBuffer: new () => DracoBuffer;
     Mesh: new () => DracoMesh;
     TRIANGULAR_MESH: number;
     DT_FLOAT32: number;
+    /**
+     * Releases resources held by this object.
+     * @param value - Value to use for this operation.
+     */
     destroy(value: object): void;
+    /**
+     * Allocates a block of memory in the Draco module heap.
+     */
     _malloc(byteLength: number): number;
+    /**
+     * Releases a block of memory in the Draco module heap.
+     */
     _free(pointer: number): void;
     HEAPF32: Float32Array<ArrayBuffer>;
     HEAPU32: Uint32Array<ArrayBuffer>;
 }
 
+/**
+ * Describes the draco module options contract.
+ */
 interface DracoModuleOptions {
+    /**
+     * Resolves a Draco decoder asset name to its URL.
+     */
     locateFile(fileName: string): string;
 }
 
+/**
+ * Defines the draco module factory type.
+ */
 type DracoModuleFactory = (options: DracoModuleOptions) => Promise<DracoModule>;
+/**
+ * Defines the draco global type.
+ */
 type DracoGlobal = typeof globalThis & { DracoDecoderModule?: DracoModuleFactory };
 
 const decoderModulePromises = new Map<string, Promise<DracoModule>>();
 const decoderScriptPromises = new Map<string, Promise<void>>();
 
-/** Decodes KHR_draco_mesh_compression triangle meshes using the package's local WASM runtime. */
+/**
+ * Decodes KHR_draco_mesh_compression triangle meshes using the package's local WASM runtime.
+ */
 export class DracoDecoder implements DracoMeshDecoder {
     private readonly baseUrl: URL;
 
+    /**
+     * Creates a new draco decoder instance.
+     */
     constructor(decoderBaseUrl: string | URL) {
         this.baseUrl = normalizeBaseUrl(decoderBaseUrl);
     }
 
+    /**
+     * Decodes the supplied compressed geometry.
+     */
     async decode(
         compressedData: Uint8Array,
         attributeIds: Record<string, number>
@@ -119,6 +200,10 @@ export class DracoDecoder implements DracoMeshDecoder {
     }
 }
 
+/**
+ * Normalizes base URL.
+ * @param value - Value to use for this operation.
+ */
 function normalizeBaseUrl(value: string | URL): URL {
     const baseUrl =
         value instanceof URL
@@ -130,6 +215,9 @@ function normalizeBaseUrl(value: string | URL): URL {
     return baseUrl;
 }
 
+/**
+ * Reads attribute.
+ */
 function readAttribute(
     module: DracoModule,
     decoder: DracoDecoderApi,
@@ -172,6 +260,9 @@ function readAttribute(
     }
 }
 
+/**
+ * Reads indices.
+ */
 function readIndices(
     module: DracoModule,
     decoder: DracoDecoderApi,
@@ -196,6 +287,9 @@ function readIndices(
     }
 }
 
+/**
+ * Returns decoder module.
+ */
 function getDecoderModule(baseUrl: URL): Promise<DracoModule> {
     const key = baseUrl.href;
     const cached = decoderModulePromises.get(key);
@@ -215,6 +309,9 @@ function getDecoderModule(baseUrl: URL): Promise<DracoModule> {
     return modulePromise;
 }
 
+/**
+ * Loads decoder script.
+ */
 function loadDecoderScript(scriptUrl: URL): Promise<void> {
     if (typeof document === "undefined") {
         return Promise.reject(new Error("The local Draco decoder requires a browser environment."));

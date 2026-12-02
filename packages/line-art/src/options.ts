@@ -1,8 +1,17 @@
 import type { LineArtOptions, LineArtOptionsUpdate } from "./types.js";
 
+/**
+ * Minimum crease threshold degrees value.
+ */
 export const MIN_CREASE_THRESHOLD_DEGREES = 0;
+/**
+ * Maximum crease threshold degrees value.
+ */
 export const MAX_CREASE_THRESHOLD_DEGREES = 180;
 
+/**
+ * Default line art options value.
+ */
 export const DEFAULT_LINE_ART_OPTIONS: Readonly<LineArtOptions> = Object.freeze({
     creaseThresholdDegrees: 180,
     color: Object.freeze([0.5, 0.5, 0.5]) as readonly [number, number, number],
@@ -11,6 +20,9 @@ export const DEFAULT_LINE_ART_OPTIONS: Readonly<LineArtOptions> = Object.freeze(
     occludedOpacity: 0.3
 });
 
+/**
+ * Normalizes options.
+ */
 export function normalizeOptions(
     current: Readonly<LineArtOptions>,
     update: LineArtOptionsUpdate
@@ -54,6 +66,10 @@ export function normalizeOptions(
     return options;
 }
 
+/**
+ * Validates opacity.
+ * @param value - Value to use for this operation.
+ */
 function validateOpacity(name: string, value: number): void {
     if (!Number.isFinite(value) || value < 0 || value > 1) {
         throw new RangeError(`${name} must be between 0 and 1.`);

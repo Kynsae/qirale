@@ -17,11 +17,17 @@ import type {
     MeshTexture
 } from "./types.js";
 
-/** Loads GLB 2.0 files containing Draco-compressed triangle primitives. */
+/**
+ * Loads GLB 2.0 files containing Draco-compressed triangle primitives.
+ */
 export class GlbLoader {
     private readonly parser = new GlbParser();
     private readonly decoder: DracoMeshDecoder;
 
+    /**
+     * Creates a new GLB loader instance.
+     * @param options - Options that configure this operation.
+     */
     constructor(options: GlbLoaderOptions = {}) {
         if (!options || typeof options !== "object") {
             throw new TypeError("GLB loader options must be an object.");
@@ -43,7 +49,9 @@ export class GlbLoader {
         }
     }
 
-    /** Fetches a GLB URL and decodes its mesh primitives. Relative URLs use the host's base URL. */
+    /**
+     * Fetches a GLB URL and decodes its mesh primitives. Relative URLs use the host's base URL.
+     */
     async load(source: string | URL, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
         this.throwIfAborted(options.signal);
         if (typeof fetch !== "function") throw new Error("The browser Fetch API is required.");
@@ -59,11 +67,16 @@ export class GlbLoader {
         return this.parseBuffer(await response.arrayBuffer(), options, resourceBase);
     }
 
-    /** Parses and decodes an existing GLB buffer without performing a network request. */
+    /**
+     * Parses and decodes an existing GLB buffer without performing a network request.
+     */
     async parse(buffer: ArrayBuffer, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
         return this.parseBuffer(buffer, options);
     }
 
+    /**
+     * Parses a GLB buffer and decodes its mesh primitives.
+     */
     private async parseBuffer(
         buffer: ArrayBuffer,
         options: GlbLoadOptions,
@@ -110,6 +123,9 @@ export class GlbLoader {
         return geometries;
     }
 
+    /**
+     * Loads a glTF material color and its optional texture.
+     */
     private async loadMaterial(
         glb: ParsedGlb,
         materialIndex: number,
@@ -156,6 +172,9 @@ export class GlbLoader {
         return { baseColorFactor, baseColorTexture };
     }
 
+    /**
+     * Loads embedded or external image data for a material texture.
+     */
     private async loadImage(
         glb: ParsedGlb,
         image: NonNullable<ParsedGlb["document"]["images"]>[number],
@@ -206,6 +225,9 @@ export class GlbLoader {
         return { data, mimeType, texCoord };
     }
 
+    /**
+     * Decodes a Draco-compressed glTF mesh primitive.
+     */
     private async loadPrimitive(
         glb: ParsedGlb,
         primitive: GltfPrimitive,
@@ -248,6 +270,9 @@ export class GlbLoader {
         return ensureRenderableGeometry(decoded, index);
     }
 
+    /**
+     * Checks decoded mesh attributes and indices against their glTF accessors.
+     */
     private validateAccessors(
         glb: ParsedGlb,
         primitive: GltfPrimitive,
@@ -311,11 +336,18 @@ export class GlbLoader {
         }
     }
 
+    /**
+     * Throws an abort error when the load signal has been canceled.
+     */
     private throwIfAborted(signal?: AbortSignal): void {
         if (signal?.aborted) throw new DOMException("Model loading was canceled.", "AbortError");
     }
 }
 
+/**
+ * Returns the material base color, defaulting to white when none is provided.
+ * @param primitiveIndex - Index of the item to process.
+ */
 function readBaseColorFactor(
     factor: number[] | undefined,
     primitiveIndex: number
@@ -331,10 +363,17 @@ function readBaseColorFactor(
     return [factor[0]!, factor[1]!, factor[2]!, factor[3]!];
 }
 
+/**
+ * Returns the URL of the bundled Draco decoder assets.
+ */
 function defaultDecoderBaseUrl(): URL {
     return new URL("../assets/draco/", import.meta.url);
 }
 
+/**
+ * Validates decoded geometry and generates vertex normals when they are missing.
+ * @param index - Index of the item to process.
+ */
 function ensureRenderableGeometry(decoded: MeshGeometry, index: number): MeshGeometry {
     const positions = decoded.attributes["POSITION"];
     if (!positions || positions.itemSize !== 3 || positions.values.length === 0) {
@@ -369,6 +408,9 @@ function ensureRenderableGeometry(decoded: MeshGeometry, index: number): MeshGeo
     };
 }
 
+/**
+ * Calculates vertex normals from mesh positions and triangle indices.
+ */
 function createVertexNormals(positions: MeshAttribute, indices: Uint32Array): MeshAttribute {
     const normals = new Float32Array(positions.values.length);
     for (let i = 0; i < indices.length; i += 3) {
@@ -417,6 +459,9 @@ function createVertexNormals(positions: MeshAttribute, indices: Uint32Array): Me
     return { itemSize: 3, values: normals };
 }
 
+/**
+ * Adds the supplied vector components to the target vector.
+ */
 function addVector(target: Float32Array, offset: number, x: number, y: number, z: number): void {
     target[offset] = target[offset]! + x;
     target[offset + 1] = target[offset + 1]! + y;

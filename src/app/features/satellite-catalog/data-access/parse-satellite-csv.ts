@@ -8,7 +8,9 @@ import { SATELLITE_TYPES, type SatelliteType } from "../../../core/models/satell
 import { objectTypeLabel } from "../../../core/utils/mapping";
 import { parseCsvRows } from "../../../core/utils/parse-csv-rows";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const SATELLITE_COLUMNS = [
     "COSPAR_ID",
     "NORAD_ID",
@@ -34,6 +36,9 @@ const SATELLITE_COLUMNS = [
 ] as const;
 const SATELLITE_TYPE_NAMES = new Set<string>(Object.values(SATELLITE_TYPES));
 
+/**
+ * Parses satellite CSV.
+ */
 export function parseSatelliteCsv(csvData: string): Satellite[] {
     const rows = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
     const headerRow = rows[0];
@@ -57,6 +62,9 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
         const row = rows[rowIndex]!;
         if (!row.some((value) => value.trim() !== "")) continue;
         csvRowNumber += 1;
+        /**
+         * Returns the CSV field at the requested column index.
+         */
         const get = (column: (typeof SATELLITE_COLUMNS)[number]): string => {
             const columnIndex = indexByColumn[column];
             if (columnIndex >= row.length) {
@@ -64,6 +72,9 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             }
             return row[columnIndex].trim();
         };
+        /**
+         * Parses a finite number from the requested CSV field.
+         */
         const number = (column: (typeof SATELLITE_COLUMNS)[number]): number | null => {
             const value = get(column);
             if (!value) return null;
@@ -114,6 +125,10 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
     return satellites;
 }
 
+/**
+ * Returns the normalized satellite network value.
+ * @param value - Value to use for this operation.
+ */
 function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
     if (!/^[0-7]$/.test(value)) {
         throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
@@ -125,6 +140,10 @@ function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
     throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
 }
 
+/**
+ * Returns the normalized satellite type value.
+ * @param value - Value to use for this operation.
+ */
 function satelliteTypeValue(value: string, csvRowNumber: number): SatelliteType {
     if (!/^[0-4]$/.test(value)) {
         throw new Error(
@@ -137,6 +156,9 @@ function satelliteTypeValue(value: string, csvRowNumber: number): SatelliteType 
     throw new Error(`Invalid object type code in satellite CSV row ${csvRowNumber}: "${value}".`);
 }
 
+/**
+ * Expands a shortened COSPAR identifier to its full form.
+ */
 function expandCosparId(id: string, launchDate: string): string {
     if (/^\d{4}-\d{3}[A-Z]{1,3}$/.test(id) || !/^\d{3}[A-Z]{1,3}$/.test(id)) {
         return id;

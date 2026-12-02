@@ -1,5 +1,8 @@
 import { OrbitCamera } from "./orbit-camera";
 
+/**
+ * Describes the pointer position contract.
+ */
 interface PointerPosition {
     x: number;
     y: number;
@@ -16,7 +19,9 @@ const VELOCITY_EPSILON = 0.015;
 const AUTO_ROTATION_SPEED = 0.06;
 const DYNAMIC_FRAME_INTERVAL_MS = 1000 / 30;
 
-/** Converts pointer, wheel, and keyboard input into eased camera motion. */
+/**
+ * Converts pointer, wheel, and keyboard input into eased camera motion.
+ */
 export class OrbitControls {
     private readonly pointers = new Map<number, PointerPosition>();
     private previousPinchDistance = 0;
@@ -31,6 +36,9 @@ export class OrbitControls {
     private focusTransitionActive = false;
     private isDestroyed = false;
 
+    /**
+     * Handles visibility change events.
+     */
     private readonly onVisibilityChange = (): void => {
         if (document.hidden) {
             if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
@@ -40,6 +48,10 @@ export class OrbitControls {
         this.scheduleAnimation();
     };
 
+    /**
+     * Handles pointer down events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onPointerDown = (event: PointerEvent): void => {
         this.canvas.setPointerCapture(event.pointerId);
         this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -56,6 +68,10 @@ export class OrbitControls {
         event.preventDefault();
     };
 
+    /**
+     * Handles pointer move events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onPointerMove = (event: PointerEvent): void => {
         const previous = this.pointers.get(event.pointerId);
         if (!previous) return;
@@ -119,6 +135,10 @@ export class OrbitControls {
         event.preventDefault();
     };
 
+    /**
+     * Handles pointer end events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onPointerEnd = (event: PointerEvent): void => {
         this.pointers.delete(event.pointerId);
         this.previousPinchDistance = this.pinchDistance();
@@ -131,6 +151,10 @@ export class OrbitControls {
         this.scheduleAnimation();
     };
 
+    /**
+     * Handles wheel events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onWheel = (event: WheelEvent): void => {
         const scale =
             event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -149,6 +173,10 @@ export class OrbitControls {
         event.preventDefault();
     };
 
+    /**
+     * Handles key down events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onKeyDown = (event: KeyboardEvent): void => {
         const step = 0.12;
         switch (event.key) {
@@ -178,6 +206,10 @@ export class OrbitControls {
         event.preventDefault();
     };
 
+    /**
+     * Handles double click events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onDoubleClick = (event: MouseEvent): void => {
         event.preventDefault();
         this.yawVelocity = 0;
@@ -188,6 +220,10 @@ export class OrbitControls {
         this.scheduleAnimation();
     };
 
+    /**
+     * Updates camera motion and renders the next frame when needed.
+     * @param time - Time used by this operation.
+     */
     private readonly animate = (time: number): void => {
         this.animationFrame = undefined;
         if (this.isDestroyed) return;
@@ -246,6 +282,11 @@ export class OrbitControls {
         }
     };
 
+    /**
+     * Creates a new orbit controls instance.
+     * @param onChange - Callback invoked by this operation.
+     * @param onDoubleClickModel - Callback invoked by this operation.
+     */
     constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly camera: OrbitCamera,
@@ -264,6 +305,9 @@ export class OrbitControls {
         this.scheduleAnimation();
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.isDestroyed = true;
         if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
@@ -279,6 +323,9 @@ export class OrbitControls {
         this.pointers.clear();
     }
 
+    /**
+     * Checks whether inertia is available.
+     */
     private get hasInertia(): boolean {
         return (
             Math.abs(this.yawVelocity) > VELOCITY_EPSILON ||
@@ -287,21 +334,33 @@ export class OrbitControls {
         );
     }
 
+    /**
+     * Schedules animation.
+     */
     private scheduleAnimation(): void {
         if (this.isDestroyed || document.hidden) return;
         this.forceNextFrame = true;
         this.scheduleContinuousAnimation();
     }
 
+    /**
+     * Schedules continuous animation.
+     */
     private scheduleContinuousAnimation(): void {
         if (this.animationFrame !== undefined || this.isDestroyed || document.hidden) return;
         this.animationFrame = requestAnimationFrame(this.animate);
     }
 
+    /**
+     * Returns the elapsed time since the supplied timestamp.
+     */
     private elapsedSince(previous: number, current: number): number {
         return Math.max(1 / 240, Math.min((current - previous) / 1000, 0.25));
     }
 
+    /**
+     * Smooths pointer velocity toward its latest measured value.
+     */
     private blendVelocity(
         current: number,
         instant: number,
@@ -312,6 +371,9 @@ export class OrbitControls {
         return clamp(current + (instant - current) * blend, -limit, limit);
     }
 
+    /**
+     * Returns the distance between the two touch points.
+     */
     private pinchDistance(): number {
         const [first, second] = [...this.pointers.values()];
         if (!first || !second) return 0;
@@ -319,6 +381,10 @@ export class OrbitControls {
     }
 }
 
+/**
+ * Clamps a value between its minimum and maximum bounds.
+ * @param value - Value to use for this operation.
+ */
 function clamp(value: number, minimum: number, maximum: number): number {
     return Math.max(minimum, Math.min(maximum, value));
 }

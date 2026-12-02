@@ -91,13 +91,18 @@ void main() {
   outColor = u_color;
 }`;
 
+/**
+ * Describes the grid positions contract.
+ */
 interface GridPositions {
     globe: Float32Array;
     mercator: Float32Array;
     lineData: Float32Array;
 }
 
-/** Draws a latitude/longitude graticule in globe and Mercator views. */
+/**
+ * Draws a latitude/longitude graticule in globe and Mercator views.
+ */
 export class MapGridLayer {
     private readonly globeProgram: WebGLProgram;
     private readonly mercatorProgram: WebGLProgram;
@@ -107,6 +112,9 @@ export class MapGridLayer {
     private vertexCount = 0;
     private gridIntervalDegrees = 0;
 
+    /**
+     * Creates a new map grid layer instance.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings
@@ -138,6 +146,9 @@ export class MapGridLayer {
         this.lineDataBuffer = lineDataBuffer;
     }
 
+    /**
+     * Draws the current layer.
+     */
     draw(view: MapCameraView): void {
         const gridIntervalDegrees = selectGridInterval(view);
         if (gridIntervalDegrees !== this.gridIntervalDegrees) {
@@ -152,6 +163,9 @@ export class MapGridLayer {
         this.gl.disable(this.gl.BLEND);
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.gl.deleteBuffer(this.globeBuffer);
         this.gl.deleteBuffer(this.mercatorBuffer);
@@ -160,6 +174,9 @@ export class MapGridLayer {
         this.gl.deleteProgram(this.mercatorProgram);
     }
 
+    /**
+     * Updates grid positions.
+     */
     private updateGridPositions(intervalDegrees: number): void {
         const positions = createGridPositions(intervalDegrees);
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.globeBuffer);
@@ -173,6 +190,9 @@ export class MapGridLayer {
         this.gridIntervalDegrees = intervalDegrees;
     }
 
+    /**
+     * Draws globe.
+     */
     private drawGlobe(view: MapCameraView): void {
         const program = this.globeProgram;
         this.gl.useProgram(program);
@@ -191,6 +211,9 @@ export class MapGridLayer {
         this.gl.drawArrays(this.gl.LINES, 0, this.vertexCount);
     }
 
+    /**
+     * Draws mercator.
+     */
     private drawMercator(view: MapCameraView): void {
         const program = this.mercatorProgram;
         this.gl.useProgram(program);
@@ -214,6 +237,9 @@ export class MapGridLayer {
     }
 }
 
+/**
+ * Creates grid positions.
+ */
 function createGridPositions(intervalDegrees: number): GridPositions {
     const globe: number[] = [];
     const mercator: number[] = [];
@@ -279,6 +305,9 @@ function createGridPositions(intervalDegrees: number): GridPositions {
     };
 }
 
+/**
+ * Selects grid interval.
+ */
 function selectGridInterval(view: MapCameraView): number {
     const projectionScalePixels =
         view.mode === "globe" ? view.globeRadiusPixels : view.mapScalePixels;
@@ -294,6 +323,9 @@ function selectGridInterval(view: MapCameraView): number {
     );
 }
 
+/**
+ * Adds a segment to the output buffer.
+ */
 function appendSegment(
     globe: number[],
     mercator: number[],
@@ -326,6 +358,9 @@ function appendSegment(
     );
 }
 
+/**
+ * Adds a point to the output buffer.
+ */
 function appendPoint(
     globe: number[],
     mercator: number[],

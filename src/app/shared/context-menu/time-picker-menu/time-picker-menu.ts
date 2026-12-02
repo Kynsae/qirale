@@ -2,6 +2,9 @@ import { Component, computed, inject, input, signal } from "@angular/core";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
 
+/**
+ * Defines the time picker menu class.
+ */
 @Component({
     imports: [BaseContextMenu],
     selector: "app-time-picker-menu",
@@ -42,6 +45,9 @@ export class TimePickerMenu {
             : this.second()
     );
 
+    /**
+     * Focuses time part.
+     */
     protected focusTimePart(part: TimePart, event: FocusEvent): void {
         this.focusedTimePart.set(part);
         this.focusedValue.set(this.valueFor(part));
@@ -56,11 +62,17 @@ export class TimePickerMenu {
         }
     }
 
+    /**
+     * Starts tracking mouse focus for the active interaction.
+     */
     protected beginMouseFocus(): void {
         this.mouseIsDown = true;
         this.selectAfterMouseUp = false;
     }
 
+    /**
+     * Stops tracking mouse focus for the active interaction.
+     */
     protected finishMouseFocus(event: MouseEvent): void {
         this.mouseIsDown = false;
 
@@ -71,6 +83,9 @@ export class TimePickerMenu {
         this.selectAfterMouseUp = false;
     }
 
+    /**
+     * Updates time part.
+     */
     protected updateTimePart(part: TimePart, event: Event): void {
         const input = event.target;
         if (!(input instanceof HTMLInputElement)) return;
@@ -91,6 +106,9 @@ export class TimePickerMenu {
         );
     }
 
+    /**
+     * Applies the selected time part and updates the menu state.
+     */
     protected submitTimePart(event: Event): void {
         event.preventDefault();
 
@@ -98,6 +116,9 @@ export class TimePickerMenu {
         if (input instanceof HTMLInputElement) input.blur();
     }
 
+    /**
+     * Finishes editing and applies the current value.
+     */
     protected finishEditing(part: TimePart, event: Event): void {
         const input = event.target;
         if (input instanceof HTMLInputElement) input.value = this.valueFor(part);
@@ -108,15 +129,24 @@ export class TimePickerMenu {
         }
     }
 
+    /**
+     * Returns the value associated with the requested key.
+     */
     private valueFor(part: TimePart): string {
         if (part === "hours") return this.hour();
         if (part === "minutes") return this.minute();
         return this.second();
     }
 
+    /**
+     * Pads a number to the requested width.
+     */
     private pad(value: number): string {
         return String(value).padStart(2, "0");
     }
 }
 
+/**
+ * Defines the time part type.
+ */
 type TimePart = "hours" | "minutes" | "seconds";

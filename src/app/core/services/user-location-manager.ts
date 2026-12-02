@@ -16,10 +16,14 @@ const STORAGE_KEY = "user-location";
  */
 @Service()
 export class UserLocationManager {
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly modalManager = inject(ModalManager);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     private readonly _location = signal<GPSCoordinates | null>(this.readStoredLocation());
     public readonly location = this._location.asReadonly();
 
@@ -78,6 +82,9 @@ export class UserLocationManager {
         }
     }
 
+    /**
+     * Saves coordinates.
+     */
     private saveCoordinates(coordinates: GPSCoordinates): GPSCoordinates {
         const normalized = normalizeGpsCoordinates(coordinates[0], coordinates[1]);
         localStorage.setItem(STORAGE_KEY, serializeGpsCoordinates(normalized));
@@ -85,6 +92,9 @@ export class UserLocationManager {
         return normalized;
     }
 
+    /**
+     * Reads stored location.
+     */
     private readStoredLocation(): GPSCoordinates | null {
         try {
             const value = localStorage.getItem(STORAGE_KEY);

@@ -13,7 +13,9 @@ import {
     ORBITAL_ELEMENT_STRIDE
 } from "./satellite-position.model";
 
-/** Build SGP4 records from the orbital columns packed from the satellite catalog. */
+/**
+ * Build SGP4 records from the orbital columns packed from the satellite catalog.
+ */
 export function buildSatelliteRecords(orbitalElements: Float64Array): (SatRec | null)[] {
     const recordCount = Math.floor(orbitalElements.length / ORBITAL_ELEMENT_STRIDE);
     const records: (SatRec | null)[] = new Array(recordCount).fill(null);

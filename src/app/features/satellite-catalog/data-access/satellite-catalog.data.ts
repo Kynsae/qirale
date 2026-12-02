@@ -4,13 +4,19 @@ import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { parseSatelliteCsv } from "./parse-satellite-csv";
 import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const SATELLITE_CSV_PATH = "data/satellites.csv";
 
-/** Loads and validates the published satellite catalog. */
+/**
+ * Loads and validates the published satellite catalog.
+ */
 @Service()
 export class SatelliteCatalogData {
-    /** RESOURCES */
+    /**
+     * RESOURCES
+     */
     readonly catalog = httpResource.text<readonly Satellite[]>(
         () => publicAssetUrl(SATELLITE_CSV_PATH),
         {

@@ -2,7 +2,9 @@ import type { LineArtFrame } from "@satview/line-art";
 import { OrbitCamera } from "./orbit-camera";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 
-/** Reusable transform buffers owned by one model renderer. */
+/**
+ * Reusable transform buffers owned by one model renderer.
+ */
 export interface LineArtFrameScratch {
     rotationX: Float32Array;
     rotationY: Float32Array;
@@ -12,6 +14,9 @@ export interface LineArtFrameScratch {
     clipFromModel: Float32Array;
 }
 
+/**
+ * Creates line art frame scratch.
+ */
 export function createLineArtFrameScratch(): LineArtFrameScratch {
     return {
         rotationX: new Float32Array(9),
@@ -23,7 +28,9 @@ export function createLineArtFrameScratch(): LineArtFrameScratch {
     };
 }
 
-/** Adapts the satellite viewer's camera into the framework-independent effect frame. */
+/**
+ * Adapts the satellite viewer's camera into the framework-independent effect frame.
+ */
 export function createLineArtFrame(
     camera: OrbitCamera,
     modelCenter: Float32Array,
@@ -87,6 +94,9 @@ export function createLineArtFrame(
     };
 }
 
+/**
+ * Returns the rotation around the x axis.
+ */
 function rotationX(angle: number, result: Float32Array): void {
     const cosine = Math.cos(angle);
     const sine = Math.sin(angle);
@@ -101,6 +111,9 @@ function rotationX(angle: number, result: Float32Array): void {
     result[8] = cosine;
 }
 
+/**
+ * Returns the rotation around the y axis.
+ */
 function rotationY(angle: number, result: Float32Array): void {
     const cosine = Math.cos(angle);
     const sine = Math.sin(angle);
@@ -115,6 +128,9 @@ function rotationY(angle: number, result: Float32Array): void {
     result[8] = cosine;
 }
 
+/**
+ * Multiplies two 3 by 3 matrices and writes the result to the output array.
+ */
 function multiplyMat3(a: Float32Array, b: Float32Array, result: Float32Array): void {
     for (let column = 0; column < 3; column++) {
         for (let row = 0; row < 3; row++) {
@@ -126,6 +142,9 @@ function multiplyMat3(a: Float32Array, b: Float32Array, result: Float32Array): v
     }
 }
 
+/**
+ * Multiplies two 4 by 4 matrices and writes the result to the output array.
+ */
 function multiplyMat4(a: Float32Array, b: Float32Array, result: Float32Array): void {
     for (let column = 0; column < 4; column++) {
         for (let row = 0; row < 4; row++) {

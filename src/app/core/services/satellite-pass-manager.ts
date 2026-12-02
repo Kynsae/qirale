@@ -22,12 +22,18 @@ const PASS_SAMPLE_INTERVAL_MS = 60 * 1000;
 const MAX_BACKWARD_SEARCH_MS = 2 * 24 * 60 * 60 * 1000;
 const EMPTY_PASS_CACHE_RETRY_MS = 60 * 1000;
 
+/**
+ * Describes the satellite pass contract.
+ */
 export interface SatellitePass {
     aos: number;
     peak: number;
     los: number;
 }
 
+/**
+ * Describes the cached next pass contract.
+ */
 interface CachedNextPass {
     locationKey: string;
     calculatedFrom: number;
@@ -35,6 +41,9 @@ interface CachedNextPass {
     pass: SatellitePass | null;
 }
 
+/**
+ * Describes the satellite metrics contract.
+ */
 export interface SatelliteMetrics {
     latitude: number;
     longitude: number;
@@ -48,7 +57,9 @@ export interface SatelliteMetrics {
 const EARTH_RADIUS_KM = 6378.137;
 const BRIGHTNESS_REFERENCE_RANGE_KM = 500;
 
-/** Calculates satellite pass times and current orbital metrics. */
+/**
+ * Calculates satellite pass times and current orbital metrics.
+ */
 @Service()
 export class SatellitePassManager {
     private readonly userLocationManager = inject(UserLocationManager);
@@ -90,6 +101,9 @@ export class SatellitePassManager {
             height: 0
         };
         const calculateElevation = createElevationCalculator(observer);
+        /**
+         * Returns the satellite elevation at the supplied time.
+         */
         const elevationAt = (time: number): number | null => {
             const date = new Date(time);
             const propagated = propagate(satrec, date, { communityDecayCheckEnabled: true });
@@ -253,7 +267,9 @@ export class SatellitePassManager {
         };
     }
 
-    /** Estimates relative brightness from phase and inverse-square range falloff. */
+    /**
+     * Estimates relative brightness from phase and inverse-square range falloff.
+     */
     private calculateBrightnessPercent(
         satellitePosition: { x: number; y: number; z: number },
         date: Date,
@@ -324,6 +340,9 @@ export class SatellitePassManager {
         return Math.round(Math.max(0, Math.min(100, phaseFraction * rangeFactor * 100)));
     }
 
+    /**
+     * Returns sun direction.
+     */
     private getSunDirection(date: Date): { x: number; y: number; z: number } {
         const julianDate = date.getTime() / 86_400_000 + 2_440_587.5;
         const daysSinceJ2000 = julianDate - 2_451_545;
@@ -346,14 +365,23 @@ export class SatellitePassManager {
         };
     }
 
+    /**
+     * Normalizes degrees.
+     */
     private normalizeDegrees(degrees: number): number {
         return ((degrees % 360) + 360) % 360;
     }
 
+    /**
+     * Converts degrees to radians.
+     */
     private toRadians(degrees: number): number {
         return (degrees * Math.PI) / 180;
     }
 
+    /**
+     * Creates sat rec.
+     */
     private createSatRec(satellite: Satellite): SatRec | null {
         const {
             epoch: epochSeconds,
@@ -429,6 +457,9 @@ export class SatellitePassManager {
         }
     }
 
+    /**
+     * Caches the next predicted satellite pass.
+     */
     private cacheNextPass(
         satellite: Satellite,
         locationKey: string,
@@ -443,6 +474,9 @@ export class SatellitePassManager {
         });
     }
 
+    /**
+     * Finds horizon crossing.
+     */
     private findHorizonCrossing(
         belowTime: number,
         aboveTime: number,
@@ -461,6 +495,9 @@ export class SatellitePassManager {
         return aboveTime;
     }
 
+    /**
+     * Finds peak.
+     */
     private findPeak(
         startTime: number,
         endTime: number,
@@ -483,7 +520,9 @@ export class SatellitePassManager {
     }
 }
 
-/** Precomputes fixed observer geometry for the many samples in a pass search. */
+/**
+ * Precomputes fixed observer geometry for the many samples in a pass search.
+ */
 function createElevationCalculator(observer: {
     latitude: number;
     longitude: number;

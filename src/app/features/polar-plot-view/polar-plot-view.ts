@@ -28,6 +28,7 @@ import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-cata
 import { UserLocationManager } from "../../core/services/user-location-manager";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 import type { Satellite } from "../../core/models/satellite/satellite.model";
+import type { GPSCoordinates } from "../../core/models/geo/gps-coordinates.model";
 import { getViewportCenterOffset } from "../../core/utils/viewport-center-offset";
 import {
     SatelliteNameLabelSprite,
@@ -63,32 +64,43 @@ const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
 const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
 const HORIZON_HYSTERESIS_TANGENT = Math.tan((0.1 * Math.PI) / 180);
 
+/**
+ * Describes the marker appearance state contract.
+ */
 interface MarkerAppearanceState {
     opacity: number;
     grayLevel: number;
 }
 
+/**
+ * Describes the marker draw group contract.
+ */
 interface MarkerDrawGroup {
     readonly markers: PlotMarker[];
     readonly appearance: ReturnType<typeof getSatelliteParticleAppearance>;
 }
 
+/**
+ * Describes the grid styles contract.
+ */
 interface GridStyles {
     readonly gridColor: string;
     readonly labelColor: string;
     readonly strongLabelColor: string;
 }
 
+/**
+ * Describes the projected orbit point contract.
+ */
 interface ProjectedOrbitPoint {
-    readonly x: number;
-    readonly y: number;
-    readonly timestamp: number;
+    x: number;
+    y: number;
+    timestamp: number;
 }
 
-interface OrbitPathPoint extends ProjectedOrbitPoint {
-    readonly revealIndex: number;
-}
-
+/**
+ * Describes the plot marker contract.
+ */
 interface PlotMarker {
     readonly catalogIndex: number;
     active: boolean;
@@ -103,6 +115,9 @@ interface PlotMarker {
     y: number;
 }
 
+/**
+ * Describes the hovered marker contract.
+ */
 interface HoveredMarker extends PlotMarker {
     readonly azimuthDegrees: number;
     readonly elevationDegrees: number;
@@ -110,11 +125,17 @@ interface HoveredMarker extends PlotMarker {
     readonly tooltipY: number;
 }
 
+/**
+ * Describes the orbit cache contract.
+ */
 interface OrbitCache {
     readonly orbit: SatelliteOrbit;
     readonly positions: readonly ({ x: number; y: number; z: number } | null)[];
 }
 
+/**
+ * Provides the polar plot view.
+ */
 @Component({
     selector: "app-polar-plot-view",
     host: {
@@ -125,7 +146,7 @@ interface OrbitCache {
     templateUrl: "./polar-plot-view.html"
 })
 export class PolarPlotView implements AfterViewInit, OnDestroy {
-    readonly viewActive = input(true);
+    public readonly viewActive = input(true);
 
     private readonly host = inject(ElementRef<HTMLElement>);
     private readonly satellitePositions = inject(SatellitePositionStore);
@@ -144,10 +165,25 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private hitTargets: PlotMarker[] = [];
     private readonly markers: PlotMarker[] = [];
     private readonly markerDrawGroups = new Map<number, MarkerDrawGroup>();
-    /** Catalog-indexed cache keeps marker objects stable across rendered frames. */
+    /**
+     * Catalog-indexed cache keeps marker objects stable across rendered frames.
+     */
     private readonly markerCache: (PlotMarker | undefined)[] = [];
     private readonly interpolatedPositionScratch = { x: 0, y: 0, z: 0 };
+    private readonly interpolatedOrbitPositionScratch = {
+        globeX: 0,
+        globeY: 0,
+        globeZ: 0,
+        longitude: 0,
+        mercatorY: 0
+    };
     private readonly topocentricScratch = createTopocentricCoordinates();
+    private readonly orbitPathPoints: (ProjectedOrbitPoint | null)[] = [];
+    private readonly orbitPathPointPool: ProjectedOrbitPoint[] = [];
+    private readonly orbitSplitPointScratch: ProjectedOrbitPoint = { x: 0, y: 0, timestamp: 0 };
+    private observerProjector: TopocentricProjector | null = null;
+    private observerProjectorLatitude = Number.NaN;
+    private observerProjectorLongitude = Number.NaN;
     private resizeObserver?: ResizeObserver;
     private animationFrame = 0;
     private drawFrame = 0;
@@ -168,6 +204,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private pointerClientY: number | null = null;
     private gridStyles: GridStyles | null = null;
 
+    /**
+     * Creates a new polar plot view instance.
+     */
     constructor() {
         this.satellitePositions.positionStream
             .pipe(takeUntilDestroyed())
@@ -192,6 +231,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         });
     }
 
+    /**
+     * Initializes behavior that depends on the component view.
+     */
     ngAfterViewInit(): void {
         this.initialized = true;
         const canvas = this.canvas().nativeElement;
@@ -208,16 +250,25 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     }
 
+    /**
+     * Releases resources when the component is destroyed.
+     */
     ngOnDestroy(): void {
         this.resizeObserver?.disconnect();
         if (!this.resizeObserver) window.removeEventListener("resize", this.resizeCanvas);
         if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);
     }
 
+    /**
+     * Requests location.
+     */
     protected async requestLocation(): Promise<void> {
         await this.userLocationManager.getPosition();
     }
 
+    /**
+     * Handles pointer move events.
+     */
     protected onPointerMove(event: PointerEvent): void {
         this.pointerClientX = event.clientX;
         this.pointerClientY = event.clientY;
@@ -225,6 +276,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     }
 
+    /**
+     * Handles pointer leave events.
+     */
     protected onPointerLeave(): void {
         this.pointerClientX = null;
         this.pointerClientY = null;
@@ -233,6 +287,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     }
 
+    /**
+     * Handles click events.
+     */
     protected onClick(event: MouseEvent): void {
         const marker = this.findMarkerAt(event);
         if (marker) {
@@ -247,16 +304,25 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Handles wheel events.
+     */
     protected onWheel(event: WheelEvent): void {
         if (event.deltaY === 0) return;
         event.preventDefault();
         this.polarCamera.zoomBy(Math.exp(-event.deltaY * 0.001));
     }
 
+    /**
+     * Formats angle.
+     */
     protected formatAngle(value: number): string {
         return `${value.toFixed(1)}°`;
     }
 
+    /**
+     * Resizes the polar plot canvas to match its displayed dimensions.
+     */
     private readonly resizeCanvas = (): void => {
         if (!this.initialized) return;
 
@@ -283,6 +349,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.requestDraw();
     };
 
+    /**
+     * Requests draw.
+     */
     private requestDraw(): void {
         if (!this.initialized || !this.viewActive() || this.animationFrame !== 0) return;
         this.animationFrame = requestAnimationFrame(() => {
@@ -294,6 +363,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     protected centerX = signal(0);
     protected centerY = signal(0);
 
+    /**
+     * Draws the current layer.
+     */
     private draw(): void {
         const context = this.drawingContext;
         if (!context) return;
@@ -323,7 +395,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const satellites = this.satelliteCatalog.satellites();
         const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
         this.positionsReady.set(snapshot !== null);
-        const observerProjector = createTopocentricProjector(observer);
+        const observerProjector = this.getObserverProjector(observer);
         let markers: PlotMarker[];
         if (snapshot) {
             markers = this.buildMarkers(
@@ -365,6 +437,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Draws location required labels.
+     */
     private drawLocationRequiredLabels(
         context: CanvasRenderingContext2D,
         centerX: number,
@@ -383,8 +458,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.strokeStyle = "red";
         context.lineWidth = 1;
 
-        const labelWidth =
-            context.measureText("LOCATION REQUIRED").width + horizontalPadding * 2;
+        const labelWidth = context.measureText("LOCATION REQUIRED").width + horizontalPadding * 2;
         const labelHeight = fontSize + verticalPadding * 2;
         const innerRingRadius = horizonRadius * (1 - ELEVATION_RING_ELEVATIONS[1] / 90);
         const outerRingRadius = horizonRadius * (1 - ELEVATION_RING_ELEVATIONS[0] / 90);
@@ -404,6 +478,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.restore();
     }
 
+    /**
+     * Draws grid.
+     */
     private drawGrid(
         context: CanvasRenderingContext2D,
         centerX: number,
@@ -599,6 +676,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         context.restore();
     }
 
+    /**
+     * Returns grid styles.
+     */
     private getGridStyles(): GridStyles {
         if (this.gridStyles) return this.gridStyles;
         const styles = getComputedStyle(this.canvas().nativeElement);
@@ -611,6 +691,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return this.gridStyles;
     }
 
+    /**
+     * Builds markers.
+     */
     private buildMarkers(
         snapshot: SatellitePositionSnapshot,
         satellites: readonly Satellite[],
@@ -632,7 +715,11 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const selectedOrbit = this.satellitePositions.selectedOrbit();
         const selectedOrbitPosition =
             selectedCatalogIndex !== null && selectedOrbit?.catalogIndex === selectedCatalogIndex
-                ? interpolateSatelliteOrbitPosition(selectedOrbit, simulationTime)
+                ? interpolateSatelliteOrbitPosition(
+                      selectedOrbit,
+                      simulationTime,
+                      this.interpolatedOrbitPositionScratch
+                  )
                 : null;
         const markers = this.markers;
         markers.length = 0;
@@ -772,6 +859,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return markers;
     }
 
+    /**
+     * Draws markers.
+     */
     private drawMarkers(
         context: CanvasRenderingContext2D,
         markers: readonly PlotMarker[],
@@ -913,6 +1003,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return appearanceAnimating;
     }
 
+    /**
+     * Draws marker batch.
+     */
     private drawMarkerBatch(
         context: CanvasRenderingContext2D,
         markers: readonly PlotMarker[],
@@ -956,6 +1049,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return selectedGroup ? selectedMarker : hoveredMarker;
     }
 
+    /**
+     * Draws marker group.
+     */
     private drawMarkerGroup(
         context: CanvasRenderingContext2D,
         markers: readonly PlotMarker[],
@@ -981,6 +1077,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Draws selected satellite label.
+     */
     private drawSelectedSatelliteLabel(
         context: CanvasRenderingContext2D,
         marker: PlotMarker
@@ -995,6 +1094,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         sprite.draw(context, marker.x, marker.y + SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS);
     }
 
+    /**
+     * Draws hover ring.
+     */
     private drawHoverRing(
         context: CanvasRenderingContext2D,
         marker: PlotMarker,
@@ -1002,13 +1104,19 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     ): void {
         const ring = SATELLITE_APPEARANCE.hoverRing;
         const radius = pointSizeCssPixels / 2 + ring.gapCssPixels + ring.widthCssPixels / 2;
+        context.save();
+        context.globalAlpha = 1;
         context.beginPath();
         context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
         context.strokeStyle = "white";
         context.lineWidth = ring.widthCssPixels;
         context.stroke();
+        context.restore();
     }
 
+    /**
+     * Draws selected orbit.
+     */
     private drawSelectedOrbit(
         context: CanvasRenderingContext2D,
         observerProjector: TopocentricProjector,
@@ -1041,48 +1149,75 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const easedRevealProgress = revealProgress * revealProgress * (3 - 2 * revealProgress);
         const sampleCount = orbitCache.positions.length;
         const simulationTime = this.simulationClockManager.getCurrentTime();
+        /**
+         * Projects a satellite position into the visible polar plot area.
+         */
         const projectVisiblePosition = (
-            position: { x: number; y: number; z: number } | null
-        ): { x: number; y: number } | null => {
-            if (!position) return null;
+            globeX: number,
+            globeY: number,
+            globeZ: number,
+            result: ProjectedOrbitPoint
+        ): boolean => {
             const topocentric = this.topocentricScratch;
-            if (
-                !observerProjector(position.x, position.y, position.z, topocentric) ||
-                topocentric.up < 0
-            ) {
-                return null;
+            if (!observerProjector(globeX, globeY, globeZ, topocentric) || topocentric.up < 0) {
+                return false;
             }
-            return topocentricToPlotPoint(topocentric, centerX, centerY, horizonRadius);
+            topocentricToPlotPoint(topocentric, centerX, centerY, horizonRadius, result);
+            return true;
         };
 
         const simulationTimeWithinOrbit =
             simulationTime >= orbit.sampleTime &&
             simulationTime <= orbit.sampleTime + orbit.durationMs;
-        const interpolatedPosition = interpolateSatelliteOrbitPosition(orbit, simulationTime);
-        const splitPoint = interpolatedPosition
-            ? projectVisiblePosition({
-                  x: interpolatedPosition.globeX,
-                  y: interpolatedPosition.globeY,
-                  z: interpolatedPosition.globeZ
-              })
-            : null;
+        const interpolatedPosition = interpolateSatelliteOrbitPosition(
+            orbit,
+            simulationTime,
+            this.interpolatedOrbitPositionScratch
+        );
+        const splitPointVisible =
+            interpolatedPosition !== null &&
+            projectVisiblePosition(
+                interpolatedPosition.globeX,
+                interpolatedPosition.globeY,
+                interpolatedPosition.globeZ,
+                this.orbitSplitPointScratch
+            );
+        this.orbitSplitPointScratch.timestamp = simulationTime;
 
-        const pathPoints: (ProjectedOrbitPoint | null)[] = [];
+        const pathPoints = this.orbitPathPoints;
+        let pathLength = 0;
         let revealAnchorIndex = -1;
         for (let sample = 0; sample < sampleCount; sample += 1) {
             const timestamp = orbit.sampleTime + (orbit.durationMs * sample) / (sampleCount - 1);
-            const point = projectVisiblePosition(orbitCache.positions[sample]);
-            const pathPoint = point ? { ...point, timestamp } : null;
             if (
                 simulationTimeWithinOrbit &&
                 revealAnchorIndex === -1 &&
                 timestamp >= simulationTime
             ) {
-                revealAnchorIndex = pathPoints.length;
-                pathPoints.push(splitPoint ? { ...splitPoint, timestamp: simulationTime } : null);
+                revealAnchorIndex = pathLength;
+                if (splitPointVisible) {
+                    const splitPoint = this.getOrbitPathPoint(pathLength);
+                    splitPoint.x = this.orbitSplitPointScratch.x;
+                    splitPoint.y = this.orbitSplitPointScratch.y;
+                    splitPoint.timestamp = simulationTime;
+                    pathPoints[pathLength] = splitPoint;
+                } else {
+                    pathPoints[pathLength] = null;
+                }
+                pathLength += 1;
             }
-            pathPoints.push(pathPoint);
+
+            const pathPoint = this.getOrbitPathPoint(pathLength);
+            const position = orbitCache.positions[sample];
+            if (position && projectVisiblePosition(position.x, position.y, position.z, pathPoint)) {
+                pathPoint.timestamp = timestamp;
+                pathPoints[pathLength] = pathPoint;
+            } else {
+                pathPoints[pathLength] = null;
+            }
+            pathLength += 1;
         }
+        pathPoints.length = pathLength;
 
         if (!simulationTimeWithinOrbit) {
             revealAnchorIndex = simulationTime < orbit.sampleTime ? 0 : pathPoints.length - 1;
@@ -1091,12 +1226,13 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
 
         let visibleAnchorIndex = revealAnchorIndex;
         if (!pathPoints[visibleAnchorIndex]) {
-            visibleAnchorIndex = pathPoints.findIndex(
-                (point, index) => index >= revealAnchorIndex && point !== null
-            );
+            while (visibleAnchorIndex < pathLength && !pathPoints[visibleAnchorIndex]) {
+                visibleAnchorIndex += 1;
+            }
+            if (visibleAnchorIndex >= pathLength) visibleAnchorIndex = -1;
             if (visibleAnchorIndex === -1) {
                 for (
-                    let index = Math.min(revealAnchorIndex - 1, pathPoints.length - 1);
+                    let index = Math.min(revealAnchorIndex - 1, pathLength - 1);
                     index >= 0;
                     index -= 1
                 ) {
@@ -1112,14 +1248,20 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         let passStart = visibleAnchorIndex;
         let passEnd = visibleAnchorIndex;
         while (passStart > 0 && pathPoints[passStart - 1]) passStart -= 1;
-        while (passEnd + 1 < pathPoints.length && pathPoints[passEnd + 1]) passEnd += 1;
-        // Keep the visible pass around the current time as one continuous path.
-        const activePass = pathPoints
-            .slice(passStart, passEnd + 1)
-            .filter((point): point is ProjectedOrbitPoint => point !== null)
-            .map((point, revealIndex): OrbitPathPoint => ({ ...point, revealIndex }));
-        const pastPoints = activePass.filter((point) => point.timestamp <= simulationTime);
-        const futurePoints = activePass.filter((point) => point.timestamp >= simulationTime);
+        while (passEnd + 1 < pathLength && pathPoints[passEnd + 1]) passEnd += 1;
+        const activePassLength = passEnd - passStart + 1;
+
+        let futureStart = 0;
+        while (
+            futureStart < activePassLength &&
+            pathPoints[passStart + futureStart]!.timestamp < simulationTime
+        ) {
+            futureStart += 1;
+        }
+        let pastEnd = activePassLength - 1;
+        while (pastEnd >= 0 && pathPoints[passStart + pastEnd]!.timestamp > simulationTime) {
+            pastEnd -= 1;
+        }
 
         context.save();
         context.strokeStyle = SELECTED_ORBIT_COLOR;
@@ -1135,31 +1277,45 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             Math.PI * 2
         );
         context.clip();
-        if (splitPoint) {
+        if (splitPointVisible) {
             const markerClearance =
                 getSatelliteParticleAppearance(true, true).pointSizeCssPixels / 2 + 0.75;
             context.beginPath();
             context.rect(0, 0, this.width, this.height);
-            context.moveTo(splitPoint.x + markerClearance, splitPoint.y);
-            context.arc(splitPoint.x, splitPoint.y, markerClearance, 0, Math.PI * 2);
+            context.moveTo(
+                this.orbitSplitPointScratch.x + markerClearance,
+                this.orbitSplitPointScratch.y
+            );
+            context.arc(
+                this.orbitSplitPointScratch.x,
+                this.orbitSplitPointScratch.y,
+                markerClearance,
+                0,
+                Math.PI * 2
+            );
             context.clip("evenodd");
         }
-        const revealEndIndex = Math.max(0, (activePass.length - 1) * easedRevealProgress);
-        const drawPath = (points: readonly (OrbitPathPoint | null)[], opacity: number) => {
+        const revealEndIndex = Math.max(0, (activePassLength - 1) * easedRevealProgress);
+        /**
+         * Draws a satellite orbit path on the polar plot.
+         */
+        const drawPath = (startIndex: number, endIndex: number, opacity: number) => {
             context.beginPath();
             let segmentOpen = false;
-            for (let index = 0; index < points.length; index += 1) {
-                const point = points[index];
+            for (let revealIndex = startIndex; revealIndex <= endIndex; revealIndex += 1) {
+                const pathIndex = passStart + revealIndex;
+                const point = pathPoints[pathIndex];
                 if (!point) {
                     segmentOpen = false;
                     continue;
                 }
-                if (point.revealIndex > revealEndIndex) {
-                    const previous = points[index - 1];
-                    if (segmentOpen && previous && previous.revealIndex < revealEndIndex) {
+                if (revealIndex > revealEndIndex) {
+                    const previous = pathPoints[pathIndex - 1];
+                    if (segmentOpen && previous && revealIndex - 1 < revealEndIndex) {
+                        const previousRevealIndex = revealIndex - 1;
                         const progress =
-                            (revealEndIndex - previous.revealIndex) /
-                            (point.revealIndex - previous.revealIndex);
+                            (revealEndIndex - previousRevealIndex) /
+                            (revealIndex - previousRevealIndex);
                         context.lineTo(
                             previous.x + (point.x - previous.x) * progress,
                             previous.y + (point.y - previous.y) * progress
@@ -1174,12 +1330,43 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             context.globalAlpha = opacity;
             context.stroke();
         };
-        drawPath(futurePoints, SELECTED_ORBIT_FUTURE_OPACITY);
-        drawPath(pastPoints, SELECTED_ORBIT_OPACITY);
+        drawPath(futureStart, activePassLength - 1, SELECTED_ORBIT_FUTURE_OPACITY);
+        drawPath(0, pastEnd, SELECTED_ORBIT_OPACITY);
         context.restore();
         return revealProgress < 1;
     }
 
+    /**
+     * Returns orbit path point.
+     */
+    private getOrbitPathPoint(index: number): ProjectedOrbitPoint {
+        let point = this.orbitPathPointPool[index];
+        if (!point) {
+            point = { x: 0, y: 0, timestamp: 0 };
+            this.orbitPathPointPool[index] = point;
+        }
+        return point;
+    }
+
+    /**
+     * Returns observer projector.
+     */
+    private getObserverProjector(observer: GPSCoordinates): TopocentricProjector {
+        if (
+            !this.observerProjector ||
+            this.observerProjectorLatitude !== observer[0] ||
+            this.observerProjectorLongitude !== observer[1]
+        ) {
+            this.observerProjector = createTopocentricProjector(observer);
+            this.observerProjectorLatitude = observer[0];
+            this.observerProjectorLongitude = observer[1];
+        }
+        return this.observerProjector;
+    }
+
+    /**
+     * Returns orbit cache.
+     */
     private getOrbitCache(orbit: SatelliteOrbit): OrbitCache | null {
         if (this.orbitCache?.orbit === orbit) return this.orbitCache;
         const sampleCount = Math.floor(orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE);
@@ -1205,6 +1392,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return this.orbitCache;
     }
 
+    /**
+     * Finds marker at.
+     */
     private findMarkerAt(event: MouseEvent | PointerEvent): PlotMarker | null {
         const bounds = this.canvas().nativeElement.getBoundingClientRect();
         const x = event.clientX - bounds.left;
@@ -1212,6 +1402,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return this.findMarkerAtPoint(x, y);
     }
 
+    /**
+     * Finds marker at point.
+     */
     private findMarkerAtPoint(x: number, y: number, emphasizedOnly = false): PlotMarker | null {
         let closest: PlotMarker | null = null;
         let closestDistanceSquared = HIT_RADIUS * HIT_RADIUS;
@@ -1237,6 +1430,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         return closest;
     }
 
+    /**
+     * Updates hovered marker.
+     */
     private updateHoveredMarker(checkWhenUnhovered = false): void {
         if (this.pointerClientX === null || this.pointerClientY === null) {
             this.hoveredMarker.set(null);
@@ -1281,11 +1477,17 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         });
     }
 
+    /**
+     * Sets visible satellite count.
+     */
     private setVisibleSatelliteCount(count: number): void {
         if (this.visibleSatelliteCount() !== count) this.visibleSatelliteCount.set(count);
     }
 }
 
+/**
+ * Returns elevation label right edge.
+ */
 function getElevationLabelRightEdge(
     circleRadius: number,
     circleLineWidth: number,
@@ -1295,6 +1497,9 @@ function getElevationLabelRightEdge(
     return Math.sqrt(Math.max(0, availableRadius ** 2 - verticalOffset ** 2));
 }
 
+/**
+ * Returns elevation label left edge.
+ */
 function getElevationLabelLeftEdge(
     circleRadius: number,
     circleLineWidth: number,
@@ -1304,6 +1509,9 @@ function getElevationLabelLeftEdge(
     return Math.sqrt(Math.max(0, availableRadius ** 2 - verticalOffset ** 2));
 }
 
+/**
+ * Returns outside circle label radius.
+ */
 function getOutsideCircleLabelRadius(
     circleRadius: number,
     directionX: number,
@@ -1315,6 +1523,9 @@ function getOutsideCircleLabelRadius(
 ): number {
     const halfWidth = boxWidth / 2;
     const halfHeight = boxHeight / 2;
+    /**
+     * Returns the distance from a point to the polar plot bounds.
+     */
     const distanceToBox = (radius: number): number =>
         Math.hypot(
             Math.max(0, Math.abs(directionX * radius) - halfWidth),
@@ -1344,10 +1555,16 @@ function getOutsideCircleLabelRadius(
     return outerRadius;
 }
 
+/**
+ * Returns circle clearance.
+ */
 function getCircleClearance(lineWidth: number, circleLineWidth: number): number {
     return GRID_CIRCLE_GAP + (lineWidth + circleLineWidth) / 2;
 }
 
+/**
+ * Draws line with circle gaps.
+ */
 function drawLineWithCircleGaps(
     context: CanvasRenderingContext2D,
     centerX: number,
@@ -1396,6 +1613,11 @@ function drawLineWithCircleGaps(
     context.stroke();
 }
 
+/**
+ * Returns ray exit distance.
+ * @param width - Width used by this operation.
+ * @param height - Height used by this operation.
+ */
 function getRayExitDistance(
     centerX: number,
     centerY: number,
@@ -1405,6 +1627,9 @@ function getRayExitDistance(
     height: number
 ): number {
     const intersections: number[] = [];
+    /**
+     * Checks whether a point falls within the polar plot bounds.
+     */
     const isWithin = (value: number, limit: number): boolean => value >= 0 && value <= limit;
 
     if (directionX !== 0) {
@@ -1427,6 +1652,9 @@ function getRayExitDistance(
     return centerIsVisible ? Math.min(...intersections) : Math.max(...intersections);
 }
 
+/**
+ * Returns the compass label for the supplied bearing.
+ */
 function compassLabel(azimuth: number): string {
     switch (azimuth) {
         case 0:

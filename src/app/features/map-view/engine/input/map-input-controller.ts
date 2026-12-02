@@ -1,4 +1,6 @@
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const INERTIA_DECAY_TIME_MS = 300;
 const MIN_INERTIA_SPEED = 0.015;
 const MAX_INERTIA_SPEED = 2.5;
@@ -6,9 +8,13 @@ const CLICK_DRAG_THRESHOLD_CSS_PIXELS = 4;
 const DOUBLE_CLICK_INTERVAL_MS = 500;
 const DOUBLE_CLICK_DISTANCE_CSS_PIXELS = 8;
 
-/** Owns pointer, wheel, and inertial input for the map canvas. */
+/**
+ * Owns pointer, wheel, and inertial input for the map canvas.
+ */
 export class MapInputController {
-    /** POINTER AND INERTIA STATE */
+    /**
+     * POINTER AND INERTIA STATE
+     */
     private dragPointerId: number | null = null;
     private lastPointerX = 0;
     private lastPointerY = 0;
@@ -30,7 +36,13 @@ export class MapInputController {
     } | null = null;
     private isDestroyed = false;
 
-    /** EVENT HANDLERS */
+    /**
+     * EVENT HANDLERS
+     */
+    /**
+     * Handles pointer down events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onPointerDown = (event: PointerEvent): void => {
         if (event.button !== 0 || this.dragPointerId !== null) return;
         this.stopInertia();
@@ -47,6 +59,10 @@ export class MapInputController {
         event.preventDefault();
     };
 
+    /**
+     * Handles pointer move events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onPointerMove = (event: PointerEvent): void => {
         if (event.pointerId === this.dragPointerId) {
             if (
@@ -72,8 +88,15 @@ export class MapInputController {
         this.onPointerHover(event.clientX, event.clientY);
     };
 
+    /**
+     * Handles pointer leave events.
+     */
     private readonly onPointerLeave = (): void => this.onPointerHoverEnd();
 
+    /**
+     * Handles pointer end events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onPointerEnd = (event: PointerEvent): void => {
         const wasActivePointer = event.pointerId === this.dragPointerId;
         if (!wasActivePointer) return;
@@ -117,6 +140,10 @@ export class MapInputController {
         }
     };
 
+    /**
+     * Handles wheel events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onWheel = (event: WheelEvent): void => {
         if (event.deltaY === 0) return;
         this.stopInertia();
@@ -128,7 +155,19 @@ export class MapInputController {
         );
     };
 
-    /** DEPENDENCIES */
+    /**
+     * DEPENDENCIES
+     */
+    /**
+     * Creates a new map input controller instance.
+     * @param onPan - Callback invoked by this operation.
+     * @param onZoom - Callback invoked by this operation.
+     * @param onPointerHover - Callback invoked by this operation.
+     * @param onPointerHoverEnd - Callback invoked by this operation.
+     * @param onClick - Callback invoked by this operation.
+     * @param onDoubleClick - Callback invoked by this operation.
+     * @param onManualPanStart - Callback invoked by this operation.
+     */
     constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly onPan: (deltaX: number, deltaY: number) => void,
@@ -148,6 +187,9 @@ export class MapInputController {
         this.canvas.addEventListener("wheel", this.onWheel, { passive: false });
     }
 
+    /**
+     * Stops inertia.
+     */
     stopInertia(): void {
         if (this.inertiaFrame !== 0) cancelAnimationFrame(this.inertiaFrame);
         this.inertiaFrame = 0;
@@ -155,6 +197,9 @@ export class MapInputController {
         this.inertiaVelocityY = 0;
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.isDestroyed = true;
         this.stopInertia();
@@ -167,6 +212,9 @@ export class MapInputController {
         this.canvas.removeEventListener("wheel", this.onWheel);
     }
 
+    /**
+     * Starts inertia.
+     */
     private startInertia(velocityX: number, velocityY: number): void {
         const speed = Math.hypot(velocityX, velocityY);
         if (speed < MIN_INERTIA_SPEED) return;
@@ -177,6 +225,10 @@ export class MapInputController {
         this.inertiaFrame = requestAnimationFrame(this.stepInertia);
     }
 
+    /**
+     * Advances the camera by the current inertia velocity.
+     * @param time - Time used by this operation.
+     */
     private readonly stepInertia = (time: number): void => {
         this.inertiaFrame = 0;
         if (this.isDestroyed || this.dragPointerId !== null) return;

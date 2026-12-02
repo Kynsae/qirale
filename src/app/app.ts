@@ -8,6 +8,9 @@ import { ContextMenuHost } from "./shared/context-menu/context-menu-host/context
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "./core/services/app-loader-manager";
 import { SplashScreen } from "./features/splash-screen/splash-screen";
 
+/**
+ * Defines the app class.
+ */
 @Component({
     selector: "app-root",
     imports: [
@@ -25,6 +28,9 @@ import { SplashScreen } from "./features/splash-screen/splash-screen";
 export class App {
     private readonly appLoaderManager = inject(AppLoaderManager);
 
+    /**
+     * Creates a new app instance.
+     */
     constructor() {
         this.appLoaderManager.configure([
             { id: APP_LOAD_TASK_IDS.satelliteCatalog, label: "Satellite catalog", weight: 1 },
@@ -32,6 +38,9 @@ export class App {
         ]);
     }
 
+    /**
+     * Prevents the browser context menu from opening on the application.
+     */
     @HostListener("document:contextmenu", ["$event"])
     private preventNativeContextMenu(event: MouseEvent): void {
         event.preventDefault();

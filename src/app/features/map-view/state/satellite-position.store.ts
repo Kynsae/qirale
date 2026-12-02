@@ -13,6 +13,9 @@ import { SATELLITE_POSITION_STRIDE } from "../engine/orbit/satellite-position.mo
 
 const WORKER_CLOCK_SYNC_INTERVAL_MS = 1000;
 
+/**
+ * Describes the worker clock sync contract.
+ */
 interface WorkerClockSync {
     sentAt: number;
     simulationTime: number;
@@ -20,9 +23,14 @@ interface WorkerClockSync {
     rate: number;
 }
 
+/**
+ * Stores satellite position state.
+ */
 @Service()
 export class SatellitePositionStore implements OnDestroy {
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     readonly positions = signal<SatellitePositionSnapshot | null>(null);
     private readonly positionStreamState = new Subject<SatellitePositionStreamEvent>();
     readonly positionStream = this.positionStreamState.asObservable();
@@ -35,7 +43,9 @@ export class SatellitePositionStore implements OnDestroy {
     readonly isTracking = computed(() => this.followedSatelliteCatalogIndexState() !== null);
     private readonly selectedOrbitState = signal<SatelliteOrbit | null>(null);
     readonly selectedOrbit = this.selectedOrbitState.asReadonly();
-    /** WORKER STATE */
+    /**
+     * WORKER STATE
+     */
     private readonly worker?: Worker;
     private catalog?: readonly Satellite[];
     private catalogRevision = 0;
@@ -48,12 +58,18 @@ export class SatellitePositionStore implements OnDestroy {
     private activeSatellites: readonly Satellite[] = [];
     private readonly activeSatelliteIds = new Set<string>();
     private readonly indexById = new Map<string, number>();
+    /**
+     * Handles visibility change.
+     */
     private readonly handleVisibilityChange = (): void => {
         if (typeof document === "undefined") return;
         this.activePositionBatchId = -1;
         this.worker?.postMessage({ type: "setPaused", paused: document.hidden });
     };
 
+    /**
+     * Creates a new satellite position store instance.
+     */
     constructor() {
         if (typeof Worker === "undefined") {
             console.error("Satellite markers are unavailable because Web Workers are unsupported.");
@@ -84,6 +100,9 @@ export class SatellitePositionStore implements OnDestroy {
         }
     }
 
+    /**
+     * Updates the satellite position store with the current catalog.
+     */
     setCatalog(satellites: readonly Satellite[]): void {
         if (satellites.length === 0) {
             this.stopFollowingSatellite();
@@ -113,6 +132,9 @@ export class SatellitePositionStore implements OnDestroy {
         this.worker.postMessage(request, [orbitalElements.buffer]);
     }
 
+    /**
+     * Sets active satellites.
+     */
     setActiveSatellites(satellites: readonly Satellite[]): void {
         if (
             satellites.length === this.activeSatelliteIds.size &&
@@ -140,10 +162,7 @@ export class SatellitePositionStore implements OnDestroy {
         const snapshot = this.positions();
         // Filtering only changes visibility; reuse current orbital positions instead of
         // waiting for the worker to propagate the entire catalog again.
-        if (
-            snapshot &&
-            snapshot.catalogIndices.length === snapshot.activeSatelliteMask.length
-        ) {
+        if (snapshot && snapshot.catalogIndices.length === snapshot.activeSatelliteMask.length) {
             for (let row = 0; row < snapshot.catalogIndices.length; row += 1) {
                 const satellite = this.catalog?.[snapshot.catalogIndices[row]];
                 snapshot.activeSatelliteMask[row] =
@@ -159,6 +178,10 @@ export class SatellitePositionStore implements OnDestroy {
         this.sendActiveSatellites();
     }
 
+    /**
+     * Sets simulation clock.
+     * @param simulationTime - Time used by this operation.
+     */
     setSimulationClock(simulationTime: number, playing: boolean, rate: number): void {
         const sentAt = monotonicTimestamp();
         const previous = this.lastWorkerClockSync;
@@ -193,6 +216,10 @@ export class SatellitePositionStore implements OnDestroy {
         });
     }
 
+    /**
+     * Selects satellite.
+     * @param catalogIndex - Index of the item to process.
+     */
     selectSatellite(catalogIndex: number): Satellite | null {
         const satellite = this.catalog?.[catalogIndex];
         if (!satellite || !this.activeSatelliteIds.has(satellite.id)) return null;
@@ -215,6 +242,9 @@ export class SatellitePositionStore implements OnDestroy {
         return satellite;
     }
 
+    /**
+     * Clears selected satellite.
+     */
     clearSelectedSatellite(): void {
         const requestId = ++this.orbitRequestId;
         this.selectedSatelliteState.set(null);
@@ -230,16 +260,26 @@ export class SatellitePositionStore implements OnDestroy {
         }
     }
 
+    /**
+     * Starts following satellite.
+     * @param catalogIndex - Index of the item to process.
+     */
     startFollowingSatellite(catalogIndex: number): boolean {
         if (!this.catalog?.[catalogIndex]) return false;
         this.followedSatelliteCatalogIndexState.set(catalogIndex);
         return true;
     }
 
+    /**
+     * Stops following satellite.
+     */
     stopFollowingSatellite(): void {
         this.followedSatelliteCatalogIndexState.set(null);
     }
 
+    /**
+     * Releases resources when the component is destroyed.
+     */
     ngOnDestroy(): void {
         if (typeof document !== "undefined") {
             document.removeEventListener("visibilitychange", this.handleVisibilityChange);
@@ -248,6 +288,9 @@ export class SatellitePositionStore implements OnDestroy {
         this.positionStreamState.complete();
     }
 
+    /**
+     * Handles worker message events.
+     */
     private onWorkerMessage(response: SatellitePropagationResponse): void {
         if (response.catalogRevision !== this.catalogRevision) return;
 
@@ -283,7 +326,7 @@ export class SatellitePositionStore implements OnDestroy {
             this.activePositionBatchId = response.batch.batchId;
             if (response.batch.atomic) return;
 
-            const sampleTimings = snapshot.sampleTimings.slice();
+            const sampleTimings = snapshot.sampleTimings;
             const previousEpoch = snapshot.sampleTime;
             for (let satellite = 0; satellite < response.satelliteCount; satellite += 1) {
                 const timingOffset = satellite * 2;
@@ -353,6 +396,9 @@ export class SatellitePositionStore implements OnDestroy {
         }
     }
 
+    /**
+     * Sends the active satellite mask to the position worker.
+     */
     private sendActiveSatellites(): void {
         if (!this.worker || !this.catalogReady) return;
 
@@ -375,6 +421,9 @@ export class SatellitePositionStore implements OnDestroy {
     }
 }
 
+/**
+ * Returns the current monotonic timestamp in milliseconds.
+ */
 function monotonicTimestamp(): number {
     if (typeof performance === "undefined") return Date.now();
     return performance.timeOrigin + performance.now();

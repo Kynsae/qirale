@@ -20,7 +20,13 @@ import type { Satellite } from "../../../../core/models/satellite/satellite.mode
 import { SatellitePositionStore } from "../../../map-view/state/satellite-position.store";
 import { MapApi, MapTargetUnavailableError } from "../../../map-view/state/map-api";
 
+/**
+ * Defines the filter value type.
+ */
 type FilterValue = SatelliteNetwork | SatelliteType | OrbitalRegime;
+/**
+ * Defines the filter group type.
+ */
 type FilterGroup =
     | {
           label: string;
@@ -38,12 +44,17 @@ type FilterGroup =
           options: readonly { label: string; value: OrbitalRegime }[];
       };
 
+/**
+ * Defines the sort option type.
+ */
 type SortOption = {
     label: string;
     field: "name" | "launchDate";
 };
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const FILTER_GROUPS: readonly FilterGroup[] = [
     {
         label: "network",
@@ -76,6 +87,9 @@ const SORT_OPTIONS: readonly SortOption[] = [
     { label: "launch date", field: "launchDate" }
 ];
 
+/**
+ * Defines the search panel class.
+ */
 @Component({
     imports: [SVGViewer, Checkbox, SatelliteItem, VirtualScroll],
     selector: "app-search-panel",
@@ -85,16 +99,22 @@ const SORT_OPTIONS: readonly SortOption[] = [
 export class SearchPanel implements AfterViewInit, OnDestroy {
     private readonly panelScroll = viewChild.required<ElementRef<HTMLDivElement>>("panelScroll");
 
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     protected readonly catalog = inject(SatelliteCatalogStore);
     private readonly satellitePositions = inject(SatellitePositionStore);
     private readonly mapApi = inject(MapApi);
 
-    /** CONSTANTS */
+    /**
+     * CONSTANTS
+     */
     protected readonly filterGroups = FILTER_GROUPS;
     protected readonly sortOptions = SORT_OPTIONS;
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     protected readonly activeSort = this.catalog.sort;
     protected readonly isOpen = signal(false);
 
@@ -102,14 +122,22 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
     private mutationObserver?: MutationObserver;
     private resizeObserver?: ResizeObserver;
 
+    /**
+     * Handles panel scroll events.
+     */
     private readonly onPanelScroll = (): void => this.scheduleHeaderBorderUpdate();
 
-    /** COMPUTED SIGNALS */
+    /**
+     * COMPUTED SIGNALS
+     */
     protected readonly activeFilterCount = computed(() =>
         Object.values(this.catalog.filters()).reduce((count, values) => count + values.length, 0)
     );
     protected readonly activeSortCount = computed(() => (this.activeSort() ? 1 : 0));
 
+    /**
+     * Initializes behavior that depends on the component view.
+     */
     public ngAfterViewInit(): void {
         const panel = this.panelScroll().nativeElement;
         panel.addEventListener("scroll", this.onPanelScroll, { passive: true });
@@ -135,6 +163,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         this.updateHeaderBorders();
     }
 
+    /**
+     * Releases resources when the component is destroyed.
+     */
     public ngOnDestroy(): void {
         this.panelScroll().nativeElement.removeEventListener("scroll", this.onPanelScroll);
         this.mutationObserver?.disconnect();
@@ -145,6 +176,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Observes header elements whose border positions affect layout.
+     */
     private observeHeaderBorderTargets(panel: HTMLDivElement): void {
         if (!this.resizeObserver) return;
 
@@ -158,6 +192,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
             .forEach((element) => this.resizeObserver?.observe(element));
     }
 
+    /**
+     * Schedules header border update.
+     */
     private scheduleHeaderBorderUpdate(): void {
         if (this.headerBorderFrame !== undefined) return;
 
@@ -172,6 +209,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         });
     }
 
+    /**
+     * Updates header borders.
+     */
     private updateHeaderBorders(): void {
         const panel = this.panelScroll().nativeElement;
         const scrollportTop = panel.getBoundingClientRect().top + panel.clientTop;
@@ -196,6 +236,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         });
     }
 
+    /**
+     * Changes the satellite catalog sort order.
+     */
     protected setSort(sort: SortOption): void {
         const activeSort = this.catalog.sort();
         if (activeSort?.field !== sort.field) {
@@ -207,10 +250,16 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Handles search input events.
+     */
     protected onSearchInput(event: Event): void {
         this.catalog.setSearchQuery((event.target as HTMLInputElement).value);
     }
 
+    /**
+     * Handles satellite selected events.
+     */
     protected onSatelliteSelected(satellite: Satellite): void {
         const catalogIndex = this.catalog
             .satellites()
@@ -224,39 +273,66 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         this.mapApi.focusSatellite(satellite.id);
     }
 
+    /**
+     * Opens panel.
+     */
     protected openPanel(): void {
         this.isOpen.set(true);
     }
 
+    /**
+     * Closes panel.
+     */
     protected closePanel(): void {
         this.isOpen.set(false);
     }
 
+    /**
+     * Tracks satellite.
+     */
     protected trackSatellite(satellite: Satellite): string {
         return satellite.id;
     }
 
+    /**
+     * Checks whether every option in the group is selected.
+     */
     protected isGroupChecked(group: FilterGroup): boolean {
         return this.selectedValues(group).length === group.options.length;
     }
 
+    /**
+     * Checks whether the group is active.
+     */
     protected isGroupActive(group: FilterGroup): boolean {
         return this.selectedValues(group).length > 0;
     }
 
+    /**
+     * Checks whether some, but not all, options in a group are selected.
+     */
     protected isGroupPartial(group: FilterGroup): boolean {
         const selectedCount = this.selectedValues(group).length;
         return selectedCount > 0 && selectedCount < group.options.length;
     }
 
+    /**
+     * Checks whether the requested option is selected.
+     */
     protected isOptionChecked(group: FilterGroup, value: FilterValue): boolean {
         return this.selectedValues(group).includes(value);
     }
 
+    /**
+     * Handles group checked change events.
+     */
     protected onGroupCheckedChange(group: FilterGroup, checked: boolean): void {
         this.setGroupValues(group.key, checked ? group.options.map(({ value }) => value) : []);
     }
 
+    /**
+     * Handles child checked change events.
+     */
     protected onChildCheckedChange(group: FilterGroup, value: FilterValue, checked: boolean): void {
         const selectedValues = this.selectedValues(group);
         const nextValues = checked
@@ -265,6 +341,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         this.setGroupValues(group.key, nextValues);
     }
 
+    /**
+     * Selects ed values.
+     */
     private selectedValues(group: FilterGroup): readonly FilterValue[] {
         const filters = this.catalog.filters();
         switch (group.key) {
@@ -277,6 +356,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         }
     }
 
+    /**
+     * Sets group values.
+     */
     private setGroupValues(key: FilterGroup["key"], values: readonly FilterValue[]): void {
         const filters = this.catalog.filters();
         const nextFilters: SatelliteFilters = {

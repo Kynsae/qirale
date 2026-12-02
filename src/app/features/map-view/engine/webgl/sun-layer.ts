@@ -54,10 +54,15 @@ void main() {
   outColor = vec4(color, alpha);
 }`;
 
-/** Draws a Sun marker at an artificial, zoom-independent distance in the cached scene. */
+/**
+ * Draws a Sun marker at an artificial, zoom-independent distance in the cached scene.
+ */
 export class SunLayer {
     private readonly program: WebGLProgram;
 
+    /**
+     * Creates a new sun layer instance.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings,
@@ -66,16 +71,25 @@ export class SunLayer {
         this.program = createShaderProgram(gl, SUN_VERTEX_SHADER, SUN_FRAGMENT_SHADER);
     }
 
+    /**
+     * Draws behind earth.
+     */
     drawBehindEarth(view: MapCameraView, intensity: number, sunDirection: Float32Array): void {
         const viewSunDirection = this.getViewSunDirection(view, intensity, sunDirection);
         if (!viewSunDirection || viewSunDirection.z >= 0) return;
         this.drawMarker(view, viewSunDirection, intensity);
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.gl.deleteProgram(this.program);
     }
 
+    /**
+     * Returns view sun direction.
+     */
     private getViewSunDirection(
         view: MapCameraView,
         intensity: number,
@@ -90,6 +104,9 @@ export class SunLayer {
         );
     }
 
+    /**
+     * Draws marker.
+     */
     private drawMarker(view: MapCameraView, viewSunDirection: GlobePoint, intensity: number): void {
         const distancePixels = Math.min(view.width, view.height) * SUN_DISTANCE_VIEWPORT_RATIO;
         const centerX =

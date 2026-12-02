@@ -3,7 +3,9 @@ import { MAX_CITY_SCALE_RANK, type MapCity } from "../models/map-city.model";
 
 const REQUIRED_COLUMNS = ["RANK", "NAME_EN", "LATITUDE", "LONGITUDE"] as const;
 
-/** Parse the compact populated-places CSV into validated map coordinates. */
+/**
+ * Parse the compact populated-places CSV into validated map coordinates.
+ */
 export function parseCitiesCsv(csvData: string): MapCity[] {
     const rows = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
     const [headerRow, ...dataRows] = rows;
@@ -20,6 +22,9 @@ export function parseCitiesCsv(csvData: string): MapCity[] {
         if (row.every((value) => value.trim() === "")) return [];
 
         const csvRowNumber = index + 2;
+        /**
+         * Returns the CSV field at the requested column index.
+         */
         const get = (column: (typeof REQUIRED_COLUMNS)[number]): string => {
             const columnIndex = columnIndexes.get(column);
             if (columnIndex === undefined || columnIndex >= row.length) {
@@ -27,6 +32,9 @@ export function parseCitiesCsv(csvData: string): MapCity[] {
             }
             return row[columnIndex]!.trim();
         };
+        /**
+         * Parses a finite number from the requested CSV field.
+         */
         const number = (column: "RANK" | "LATITUDE" | "LONGITUDE"): number => {
             const value = get(column);
             const parsed = Number(value);

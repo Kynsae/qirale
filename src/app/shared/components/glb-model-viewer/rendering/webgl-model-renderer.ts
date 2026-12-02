@@ -13,6 +13,9 @@ const MAX_RENDER_PIXEL_RATIO = 1.5;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
 const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
 
+/**
+ * Describes the gpu mesh contract.
+ */
 interface GpuMesh {
     positionBuffer: WebGLBuffer;
     indexBuffer: WebGLBuffer;
@@ -22,6 +25,9 @@ interface GpuMesh {
     indexCount: number;
 }
 
+/**
+ * Describes the model bounds contract.
+ */
 interface ModelBounds {
     minX: number;
     minY: number;
@@ -31,9 +37,14 @@ interface ModelBounds {
     maxZ: number;
 }
 
+/**
+ * Defines the vector3 type.
+ */
 type Vector3 = [number, number, number];
 
-/** Owns WebGL resources and draws mesh geometry for the current camera state. */
+/**
+ * Owns WebGL resources and draws mesh geometry for the current camera state.
+ */
 export class WebGLModelRenderer {
     private readonly gl: WebGL2RenderingContext;
     private readonly program: WebGLProgram;
@@ -64,11 +75,18 @@ export class WebGLModelRenderer {
     );
     private isDestroyed = false;
 
+    /**
+     * Handles context lost events.
+     * @param event - Event that triggered this operation.
+     */
     private readonly onContextLost = (event: Event): void => {
         event.preventDefault();
         this.onError("The 3D model stopped because the WebGL2 context was lost.");
     };
 
+    /**
+     * Resizes the canvas drawing buffer to match its displayed size.
+     */
     private resizeCanvasToDisplaySize(): boolean {
         const width = Math.max(1, Math.round(this.canvas.clientWidth * this.renderPixelRatio));
         const height = Math.max(1, Math.round(this.canvas.clientHeight * this.renderPixelRatio));
@@ -78,6 +96,9 @@ export class WebGLModelRenderer {
         return true;
     }
 
+    /**
+     * Resizes the current view.
+     */
     private readonly resize = (): void => {
         if (this.isDestroyed) return;
         if (!this.resizeCanvasToDisplaySize()) return;
@@ -85,6 +106,10 @@ export class WebGLModelRenderer {
         this.render();
     };
 
+    /**
+     * Creates a new web GL model renderer instance.
+     * @param onError - Callback invoked by this operation.
+     */
     constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly geometry: MeshGeometry[],
@@ -195,6 +220,9 @@ export class WebGLModelRenderer {
         }
     }
 
+    /**
+     * Renders the web GL model view.
+     */
     render(): void {
         if (this.isDestroyed) return;
         if (!this.lineArt || !this.orbitGuide || !this.depthTarget) {
@@ -271,6 +299,9 @@ export class WebGLModelRenderer {
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     }
 
+    /**
+     * Finds the satellite nearest to the pointer position.
+     */
     pick(clientX: number, clientY: number): Vector3 | undefined {
         const rect = this.canvas.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return undefined;
@@ -323,6 +354,9 @@ export class WebGLModelRenderer {
         return closestPoint;
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         if (this.isDestroyed) return;
         this.isDestroyed = true;
@@ -341,6 +375,9 @@ export class WebGLModelRenderer {
         this.gl.deleteProgram(this.program);
     }
 
+    /**
+     * Sets crease threshold degrees.
+     */
     setCreaseThresholdDegrees(degrees: number): void {
         if (!Number.isFinite(degrees)) return;
         this.creaseThresholdDegrees = Math.max(0, Math.min(180, degrees));
@@ -348,6 +385,9 @@ export class WebGLModelRenderer {
         this.render();
     }
 
+    /**
+     * Creates mesh.
+     */
     private createMesh(mesh: MeshGeometry): GpuMesh {
         const positions = mesh.attributes["POSITION"];
         if (!positions || positions.itemSize !== 3 || positions.values.length === 0) {
@@ -398,6 +438,9 @@ export class WebGLModelRenderer {
         }
     }
 
+    /**
+     * Returns material texture.
+     */
     private getMaterialTexture(image: MeshTexture): WebGLTexture {
         const cachedTexture = this.materialTextures.get(image);
         if (cachedTexture) return cachedTexture;
@@ -425,6 +468,9 @@ export class WebGLModelRenderer {
         return texture;
     }
 
+    /**
+     * Uploads material texture.
+     */
     private async uploadMaterialTexture(image: MeshTexture, texture: WebGLTexture): Promise<void> {
         const bitmap = await createImageBitmap(new Blob([image.data], { type: image.mimeType }));
         if (this.isDestroyed) {
@@ -443,6 +489,9 @@ export class WebGLModelRenderer {
         this.render();
     }
 
+    /**
+     * Creates buffer.
+     */
     private createBuffer(
         target: number,
         data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>,
@@ -456,12 +505,18 @@ export class WebGLModelRenderer {
         return buffer;
     }
 
+    /**
+     * Returns a required shader attribute location or throws if it is missing.
+     */
     private requireAttribute(name: string): number {
         const location = this.gl.getAttribLocation(this.program, name);
         if (location < 0) throw new Error(`The model shader is missing ${name}.`);
         return location;
     }
 
+    /**
+     * Returns a required shader uniform location or throws if it is missing.
+     */
     private requireUniform(name: string): WebGLUniformLocation {
         const location = this.gl.getUniformLocation(this.program, name);
         if (!location) throw new Error(`The model shader is missing ${name}.`);
@@ -469,6 +524,9 @@ export class WebGLModelRenderer {
     }
 }
 
+/**
+ * Applies the inverse rotation to a model-space vector.
+ */
 function inverseRotate(vector: Vector3, yaw: number, pitch: number): Vector3 {
     const afterPitch: Vector3 = [
         vector[0],
@@ -482,6 +540,9 @@ function inverseRotate(vector: Vector3, yaw: number, pitch: number): Vector3 {
     ];
 }
 
+/**
+ * Returns the intersection between a ray and a triangle, if one exists.
+ */
 function intersectRayTriangle(
     origin: Vector3,
     direction: Vector3,
@@ -529,14 +590,23 @@ function intersectRayTriangle(
     };
 }
 
+/**
+ * Returns the cross product of two vectors.
+ */
 function cross(a: Vector3, b: Vector3): Vector3 {
     return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
+/**
+ * Returns the dot product of two vectors.
+ */
 function dot(a: Vector3, b: Vector3): number {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
+/**
+ * Returns bounds.
+ */
 function getBounds(meshes: MeshGeometry[]): ModelBounds {
     const bounds: ModelBounds = {
         minX: Infinity,

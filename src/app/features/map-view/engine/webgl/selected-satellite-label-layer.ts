@@ -34,7 +34,9 @@ void main() {
   outColor = texture(u_labelTexture, v_textureCoordinate);
 }`;
 
-/** Rasterizes the selected name to a texture and draws it as a WebGL screen-space label. */
+/**
+ * Rasterizes the selected name to a texture and draws it as a WebGL screen-space label.
+ */
 export class SelectedSatelliteLabelLayer {
     private readonly program: WebGLProgram;
     private readonly vertexArray: WebGLVertexArrayObject;
@@ -47,6 +49,9 @@ export class SelectedSatelliteLabelLayer {
     private readonly textureLocation: WebGLUniformLocation | null;
     private label = "";
 
+    /**
+     * Creates a new selected satellite label layer instance.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         styleSource: HTMLElement
@@ -73,11 +78,17 @@ export class SelectedSatelliteLabelLayer {
         gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
+    /**
+     * Updates the selected satellite label.
+     */
     setLabel(label: string): void {
         if (this.label === label) return;
         this.label = label;
     }
 
+    /**
+     * Draws the current layer.
+     */
     draw(position: { x: number; y: number } | null, view: MapCameraView): void {
         if (!position || !this.label) return;
         if (
@@ -124,6 +135,9 @@ export class SelectedSatelliteLabelLayer {
         this.gl.bindTexture(this.gl.TEXTURE_2D, null);
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.gl.deleteTexture(this.texture);
         this.gl.deleteBuffer(this.vertexBuffer);
@@ -131,12 +145,18 @@ export class SelectedSatelliteLabelLayer {
         this.gl.deleteProgram(this.program);
     }
 
+    /**
+     * Creates vertex array.
+     */
     private createVertexArray(): WebGLVertexArrayObject {
         const vertexArray = this.gl.createVertexArray();
         if (!vertexArray) throw new Error("Could not allocate the selected satellite label mesh.");
         return vertexArray;
     }
 
+    /**
+     * Creates vertex buffer.
+     */
     private createVertexBuffer(): WebGLBuffer {
         const buffer = this.gl.createBuffer();
         if (!buffer) throw new Error("Could not allocate the selected satellite label mesh.");

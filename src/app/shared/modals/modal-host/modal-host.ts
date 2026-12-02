@@ -9,6 +9,9 @@ import { NgComponentOutlet } from "@angular/common";
 import { Component, inject } from "@angular/core";
 import { ModalManager } from "../../../core/services/modal-manager";
 
+/**
+ * Defines the modal host class.
+ */
 @Component({
     selector: "app-modal-host",
     imports: [NgComponentOutlet],

@@ -24,6 +24,9 @@ const COUNTRY_LABEL_ZOOM = {
     all: 8.5
 } as const;
 
+/**
+ * Describes the render location contract.
+ */
 interface RenderLocation {
     name: string;
     globeX: number;
@@ -33,19 +36,31 @@ interface RenderLocation {
     mercatorY: number;
 }
 
+/**
+ * Describes the render city contract.
+ */
 interface RenderCity extends RenderLocation {
     scaleRank: number;
 }
 
+/**
+ * Describes the render country label contract.
+ */
 interface RenderCountryLabel extends RenderLocation {
     labelRank: number;
 }
 
+/**
+ * Describes the screen point contract.
+ */
 interface ScreenPoint {
     x: number;
     y: number;
 }
 
+/**
+ * Describes the label bounds contract.
+ */
 interface LabelBounds {
     left: number;
     top: number;
@@ -53,12 +68,17 @@ interface LabelBounds {
     bottom: number;
 }
 
+/**
+ * Describes the label sprite contract.
+ */
 interface LabelSprite {
     canvas: HTMLCanvasElement;
     baselineOffsetY: number;
 }
 
-/** Renders decluttered city and country labels on the overlay canvas. */
+/**
+ * Renders decluttered city and country labels on the overlay canvas.
+ */
 export class MapLabelLayer {
     private readonly labelContext: CanvasRenderingContext2D;
     private readonly fontFamily: string;
@@ -71,6 +91,10 @@ export class MapLabelLayer {
     private labelCanvasHasContent = false;
     private lastLabelView?: MapCameraView;
 
+    /**
+     * Creates a new map label layer instance.
+     * @param onInvalidate - Callback invoked by this operation.
+     */
     constructor(
         private readonly labelsCanvas: HTMLCanvasElement,
         styleSource: HTMLElement,
@@ -89,6 +113,9 @@ export class MapLabelLayer {
             rootStyle.getPropertyValue("--surface-800").trim() || "rgba(255, 255, 255, 0.94)";
     }
 
+    /**
+     * Loads the map assets required by this layer.
+     */
     loadAssets(cities: readonly MapCity[], countryLabels: readonly MapCountryLabel[]): void {
         this.clearLabelSprites();
         this.cities = cities
@@ -112,6 +139,9 @@ export class MapLabelLayer {
         this.onInvalidate();
     }
 
+    /**
+     * Sets labels enabled.
+     */
     setLabelsEnabled(enabled: boolean): void {
         if (this.labelsEnabled === enabled) return;
         this.labelsEnabled = enabled;
@@ -120,6 +150,9 @@ export class MapLabelLayer {
         this.onInvalidate();
     }
 
+    /**
+     * Draws labels.
+     */
     drawLabels(view: MapCameraView): void {
         const context = this.labelContext;
         if (this.spritePixelRatio !== view.pixelRatio) {
@@ -262,11 +295,17 @@ export class MapLabelLayer {
         this.lastLabelView = view;
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.labelContext.clearRect(0, 0, this.labelsCanvas.width, this.labelsCanvas.height);
         this.clearLabelSprites();
     }
 
+    /**
+     * Draws label sprite.
+     */
     private drawLabelSprite(
         name: string,
         centerX: number,
@@ -324,6 +363,9 @@ export class MapLabelLayer {
         );
     }
 
+    /**
+     * Clears label sprites.
+     */
     private clearLabelSprites(): void {
         for (const { canvas } of this.labelSprites.values()) {
             canvas.width = 0;
@@ -332,6 +374,9 @@ export class MapLabelLayer {
         this.labelSprites.clear();
     }
 
+    /**
+     * Projects a geographic coordinate into map space.
+     */
     private project(location: RenderLocation, view: MapCameraView): ScreenPoint | null {
         if (view.mode === "globe") {
             const rotation = view.rotation;
@@ -408,6 +453,9 @@ export class MapLabelLayer {
     }
 }
 
+/**
+ * Creates render location.
+ */
 function createRenderLocation(name: string, latitude: number, longitude: number): RenderLocation {
     const latitudeRadians = (latitude * Math.PI) / 180;
     const longitudeRadians = (longitude * Math.PI) / 180;
@@ -422,6 +470,10 @@ function createRenderLocation(name: string, latitude: number, longitude: number)
     };
 }
 
+/**
+ * Checks whether same label view is available.
+ * @returns `true` when the condition holds; otherwise, `false`.
+ */
 function hasSameLabelView(previous: MapCameraView | undefined, view: MapCameraView): boolean {
     if (!previous) return false;
     if (
@@ -450,6 +502,9 @@ function hasSameLabelView(previous: MapCameraView | undefined, view: MapCameraVi
     return true;
 }
 
+/**
+ * Builds the cache key for a satellite name label sprite.
+ */
 function labelSpriteKey(
     name: string,
     fontSize: number,
@@ -460,6 +515,9 @@ function labelSpriteKey(
     return `${name}|${fontSize}|${opacity}|${textBaseline}|${pixelRatio}`;
 }
 
+/**
+ * Returns the highest city label rank visible at the current zoom.
+ */
 function maximumVisibleCityRank(zoom: number): number {
     if (zoom < CITY_LABEL_ZOOM.first) return -1;
     if (zoom < CITY_LABEL_ZOOM.second) return 0;
@@ -468,6 +526,9 @@ function maximumVisibleCityRank(zoom: number): number {
     return MAX_CITY_SCALE_RANK;
 }
 
+/**
+ * Returns the highest country label rank visible at the current zoom.
+ */
 function maximumVisibleCountryRank(zoom: number): number {
     if (zoom < COUNTRY_LABEL_ZOOM.first) return -1;
     if (zoom < COUNTRY_LABEL_ZOOM.second) return 3;
@@ -476,6 +537,10 @@ function maximumVisibleCountryRank(zoom: number): number {
     return Number.POSITIVE_INFINITY;
 }
 
+/**
+ * Checks whether collision is available.
+ * @returns `true` when the condition holds; otherwise, `false`.
+ */
 function hasCollision(
     bounds: LabelBounds,
     cells: Map<string, LabelBounds[]>,
@@ -498,6 +563,9 @@ function hasCollision(
     return false;
 }
 
+/**
+ * Adds to collision cells.
+ */
 function addToCollisionCells(
     bounds: LabelBounds,
     cells: Map<string, LabelBounds[]>,
@@ -519,6 +587,9 @@ function addToCollisionCells(
     }
 }
 
+/**
+ * Checks whether two rectangles overlap.
+ */
 function rectanglesOverlap(first: LabelBounds, second: LabelBounds): boolean {
     return (
         first.left < second.right &&

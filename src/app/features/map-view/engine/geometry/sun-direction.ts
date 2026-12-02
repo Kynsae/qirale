@@ -1,4 +1,6 @@
-/** Returns the Sun's Earth-fixed unit vector for the supplied UTC instant. */
+/**
+ * Returns the Sun's Earth-fixed unit vector for the supplied UTC instant.
+ */
 export function calculateSunDirection(date: Date): Float32Array {
     const julianDate = date.getTime() / 86_400_000 + 2_440_587.5;
     const centuries = (julianDate - 2_451_545) / 36_525;
@@ -44,6 +46,9 @@ export function calculateSunDirection(date: Date): Float32Array {
     ]);
 }
 
+/**
+ * Normalizes degrees.
+ */
 function normalizeDegrees(angle: number): number {
     return ((angle % 360) + 360) % 360;
 }

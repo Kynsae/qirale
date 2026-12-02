@@ -22,12 +22,18 @@ import { SatellitePositionStore } from "../map-view/state/satellite-position.sto
 import { MapApi } from "../map-view/state/map-api";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 
+/**
+ * Describes the menu contract.
+ */
 interface Menu {
     name: string;
     icon: AppIconName;
     items: MenuItem[];
 }
 
+/**
+ * Describes the menu item contract.
+ */
 export interface MenuItem {
     name: string;
     description: string;
@@ -35,6 +41,9 @@ export interface MenuItem {
     unit?: string;
 }
 
+/**
+ * Describes the action contract.
+ */
 interface Action {
     id: string;
     icon: AppIconName;
@@ -42,6 +51,9 @@ interface Action {
     trigger: () => void;
 }
 
+/**
+ * Defines the sat panel class.
+ */
 @Component({
     imports: [SVGViewer, TimeSlider, SatInlineProperty, Button],
     selector: "app-sat-panel",
@@ -51,7 +63,9 @@ interface Action {
 export class SatPanel {
     private readonly panel = viewChild.required<ElementRef<HTMLDivElement>>("panel");
 
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
     private readonly satellitePassManager = inject(SatellitePassManager);
@@ -60,10 +74,14 @@ export class SatPanel {
     private readonly simulationClockManager = inject(SimulationClockManager);
     protected readonly userLocationManager = inject(UserLocationManager);
 
-    /** INPUTS */
+    /**
+     * INPUTS
+     */
     public readonly satellite = input<Satellite | null>(null);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     protected readonly _satellite = linkedSignal<Satellite | null | undefined, Satellite | null>({
         source: this.satellite,
         computation: (satellite, previous) => {
@@ -77,6 +95,9 @@ export class SatPanel {
     });
     protected readonly isTracking = this.satellitePositions.isTracking;
 
+    /**
+     * Creates a new sat panel instance.
+     */
     constructor() {
         effect(() => {
             if (this.isOpen()) {
@@ -92,7 +113,7 @@ export class SatPanel {
         )
     );
 
-    public readonly MENUS = computed<Menu[]>(() => {
+    protected readonly MENUS = computed<Menu[]>(() => {
         const satellite = this._satellite();
         const nextPass = this.nextPass();
         const now = this.simulationClockManager.currentTime();
@@ -303,7 +324,7 @@ export class SatPanel {
         ];
     });
 
-    public readonly ACTIONS: Action[] = [
+    protected readonly ACTIONS: Action[] = [
         {
             id: "expand",
             icon: "expand",
@@ -318,25 +339,40 @@ export class SatPanel {
         }
     ];
 
+    /**
+     * Requests location.
+     */
     protected requestLocation(): void {
         void this.userLocationManager.getPosition();
     }
 
+    /**
+     * Tracks sat.
+     */
     protected trackSat(): void {
         const satellite = this._satellite();
         if (!satellite) throw new Error("Cannot follow a satellite when none is selected.");
         this.mapApi.followSatellite(satellite.id);
     }
 
+    /**
+     * Handles mouse enter events.
+     */
     protected onMouseEnter(event: MouseEvent, description: string): void {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
         this.tooltipManager.show(description, rect, TooltipAlignment.BOTTOM, 15);
     }
 
+    /**
+     * Handles mouse leave events.
+     */
     protected onMouseLeave(): void {
         this.tooltipManager.hide();
     }
 
+    /**
+     * Formats date.
+     */
     protected formatDate(date?: string): string | null {
         if (!date) return null;
 
@@ -362,6 +398,9 @@ export class SatPanel {
         return `${day} ${monthNames[month - 1]} ${year}`;
     }
 
+    /**
+     * Formats duration.
+     */
     protected formatDuration(durationMs: number): string {
         const totalSeconds = Math.max(0, Math.ceil(durationMs / 1000));
         const hours = Math.floor(totalSeconds / 3600);
@@ -371,10 +410,16 @@ export class SatPanel {
         return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
     }
 
+    /**
+     * Opens sat view.
+     */
     protected openSatView(): void {
         this.satViewManager.isOpen.set(true);
     }
 
+    /**
+     * Closes the active menu.
+     */
     protected close(): void {
         this.isOpen.set(false);
     }

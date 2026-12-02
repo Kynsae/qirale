@@ -10,6 +10,9 @@ import {
 const EARTH_POLAR_RADIUS_RATIO = 6356.7523142 / 6378.137;
 const TWO_PI = 2 * Math.PI;
 
+/**
+ * Describes the interpolated satellite position contract.
+ */
 export interface InterpolatedSatellitePosition {
     globeX: number;
     globeY: number;
@@ -18,12 +21,20 @@ export interface InterpolatedSatellitePosition {
     mercatorY: number;
 }
 
+/**
+ * Describes the interpolated globe position contract.
+ */
 export interface InterpolatedGlobePosition {
     x: number;
     y: number;
     z: number;
 }
 
+/**
+ * Returns satellite position progress.
+ * @param simulationTime - Time used by this operation.
+ * @param sampleTime - Time used by this operation.
+ */
 export function getSatellitePositionProgress(
     simulationTime: number,
     sampleTime: number,
@@ -32,6 +43,9 @@ export function getSatellitePositionProgress(
     return Math.max((simulationTime - sampleTime) / Math.max(sampleDurationMs, 1), 0);
 }
 
+/**
+ * Interpolates satellite position.
+ */
 export function interpolateSatellitePosition(
     positions: Float32Array,
     offset: number,
@@ -125,7 +139,9 @@ export function interpolateSatellitePosition(
     return { globeX, globeY, globeZ, longitude, mercatorY };
 }
 
-/** Interpolates only the globe position for consumers that do not need map coordinates. */
+/**
+ * Interpolates only the globe position for consumers that do not need map coordinates.
+ */
 export function interpolateSatelliteGlobePosition(
     positions: Float32Array,
     offset: number,
@@ -263,10 +279,13 @@ export function interpolateSatelliteGlobePosition(
     return result;
 }
 
-/** Interpolate on the selected orbit's rendered segments so its marker stays on the line. */
+/**
+ * Interpolate on the selected orbit's rendered segments so its marker stays on the line.
+ */
 export function interpolateSatelliteOrbitPosition(
     orbit: SatelliteOrbit,
-    simulationTime: number
+    simulationTime: number,
+    result?: InterpolatedSatellitePosition
 ): InterpolatedSatellitePosition | null {
     const sampleCount = orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     if (sampleCount < 2 || orbit.durationMs <= 0) return null;
@@ -298,21 +317,33 @@ export function interpolateSatelliteOrbitPosition(
     const sinGmst = Math.sin(gmst);
     const cosGmst = Math.cos(gmst);
 
-    return {
-        globeX: -eciX * sinGmst + eciY * cosGmst,
-        globeY: eciZ,
-        globeZ: eciX * cosGmst + eciY * sinGmst,
-        // Orbit samples stay unwrapped for drawing a continuous line; point overlays need a
-        // canonical longitude so the map's world-copy offsets can place them at every zoom.
-        longitude: wrapLongitudeRadians(longitude),
-        mercatorY
+    const position = result ?? {
+        globeX: 0,
+        globeY: 0,
+        globeZ: 0,
+        longitude: 0,
+        mercatorY: 0
     };
+    position.globeX = -eciX * sinGmst + eciY * cosGmst;
+    position.globeY = eciZ;
+    position.globeZ = eciX * cosGmst + eciY * sinGmst;
+    // Orbit samples stay unwrapped for drawing a continuous line; point overlays need a
+    // canonical longitude so the map's world-copy offsets can place them at every zoom.
+    position.longitude = wrapLongitudeRadians(longitude);
+    position.mercatorY = mercatorY;
+    return position;
 }
 
+/**
+ * Wraps longitude into the standard radian range.
+ */
 function wrapLongitudeRadians(longitude: number): number {
     return ((((longitude + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
 }
 
+/**
+ * Interpolates component.
+ */
 function interpolateComponent(
     positions: Float32Array,
     startOffset: number,
@@ -324,6 +355,9 @@ function interpolateComponent(
     return start + (positions[endOffset + componentOffset] - start) * progress;
 }
 
+/**
+ * Interpolates map component.
+ */
 function interpolateMapComponent(
     positions: Float32Array,
     offset: number,
@@ -336,6 +370,9 @@ function interpolateMapComponent(
     return start + (end - start) * progress;
 }
 
+/**
+ * Extrapolates a map coordinate component over the requested time interval.
+ */
 function extrapolateMapComponent(
     positions: Float32Array,
     offset: number,
@@ -349,6 +386,9 @@ function extrapolateMapComponent(
     return component === "longitude" ? wrapAngle(value) : value;
 }
 
+/**
+ * Returns map sample component.
+ */
 function getMapSampleComponent(
     positions: Float32Array,
     offset: number,
@@ -361,6 +401,9 @@ function getMapSampleComponent(
     return positions[offset + SATELLITE_POSITION_MERCATOR_OFFSET + sample];
 }
 
+/**
+ * Returns globe sample.
+ */
 function getGlobeSample(
     positions: Float32Array,
     offset: number,
@@ -374,6 +417,9 @@ function getGlobeSample(
     };
 }
 
+/**
+ * Interpolates between two unit vectors along the shortest spherical path.
+ */
 function slerp(
     start: { x: number; y: number; z: number },
     end: { x: number; y: number; z: number },
@@ -400,6 +446,9 @@ function slerp(
     };
 }
 
+/**
+ * Rotates around axis.
+ */
 function rotateAroundAxis(
     vector: { x: number; y: number; z: number },
     axis: { x: number; y: number; z: number },
@@ -416,6 +465,9 @@ function rotateAroundAxis(
     };
 }
 
+/**
+ * Normalizes a vector to unit length.
+ */
 function normalize(
     vector: { x: number; y: number; z: number },
     vectorLength: number
@@ -432,18 +484,30 @@ function normalize(
     };
 }
 
+/**
+ * Returns the length of a vector.
+ */
 function length(vector: { x: number; y: number; z: number }): number {
     return Math.hypot(vector.x, vector.y, vector.z);
 }
 
+/**
+ * Returns Earth surface radius at the supplied latitude.
+ */
 function earthSurfaceRadius(direction: { x: number; y: number; z: number }): number {
     return earthSurfaceRadiusComponents(direction.x, direction.y, direction.z);
 }
 
+/**
+ * Returns the Earth radius components used for the requested latitude.
+ */
 function earthSurfaceRadiusComponents(x: number, y: number, z: number): number {
     return 1 / Math.sqrt(x ** 2 + y ** 2 + z ** 2 / EARTH_POLAR_RADIUS_RATIO ** 2);
 }
 
+/**
+ * Returns the dot product of two vectors.
+ */
 function dot(
     left: { x: number; y: number; z: number },
     right: { x: number; y: number; z: number }
@@ -451,6 +515,9 @@ function dot(
     return left.x * right.x + left.y * right.y + left.z * right.z;
 }
 
+/**
+ * Returns the cross product of two vectors.
+ */
 function cross(
     left: { x: number; y: number; z: number },
     right: { x: number; y: number; z: number }
@@ -462,10 +529,17 @@ function cross(
     };
 }
 
+/**
+ * Wraps an angle into the standard radian range.
+ */
 function wrapAngle(angle: number): number {
     return ((((angle + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
 }
 
+/**
+ * Clamps a value between its minimum and maximum bounds.
+ * @param value - Value to use for this operation.
+ */
 function clamp(value: number, minimum: number, maximum: number): number {
     return Math.max(minimum, Math.min(maximum, value));
 }

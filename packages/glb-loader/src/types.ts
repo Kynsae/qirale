@@ -1,43 +1,64 @@
-/** A floating-point vertex attribute with one to four components per vertex. */
+/**
+ * A floating-point vertex attribute with one to four components per vertex.
+ */
 export interface MeshAttribute {
     itemSize: number;
     values: Float32Array<ArrayBuffer>;
 }
 
-/** CPU-side triangle mesh data returned by {@link GlbLoader}. */
+/**
+ * CPU-side triangle mesh data returned by {@link GlbLoader}.
+ */
 export interface MeshGeometry {
     attributes: Record<string, MeshAttribute>;
     indices: Uint32Array<ArrayBuffer>;
     material?: MeshMaterial;
 }
 
-/** Base-color material data used to tint the viewer's existing face fill. */
+/**
+ * Base-color material data used to tint the viewer's existing face fill.
+ */
 export interface MeshMaterial {
     baseColorFactor: [number, number, number, number];
     baseColorTexture?: MeshTexture;
 }
 
-/** Encoded glTF image data and the UV set used to sample it. */
+/**
+ * Encoded glTF image data and the UV set used to sample it.
+ */
 export interface MeshTexture {
     data: Uint8Array<ArrayBuffer>;
     mimeType: string;
     texCoord: number;
 }
 
-/** Decoder contract used by the loader; applications can provide their own implementation. */
+/**
+ * Decoder contract used by the loader; applications can provide their own implementation.
+ */
 export interface DracoMeshDecoder {
+    /**
+     * Decodes the supplied compressed geometry.
+     */
     decode(compressedData: Uint8Array, attributeIds: Record<string, number>): Promise<MeshGeometry>;
 }
 
-/** Runtime asset and decoder configuration. */
+/**
+ * Runtime asset and decoder configuration.
+ */
 export interface GlbLoaderOptions {
-    /** Base URL containing the Draco wrapper script and WebAssembly file. */
+    /**
+     * Base URL containing the Draco wrapper script and WebAssembly file.
+     */
     decoderBaseUrl?: string | URL;
-    /** Optional custom decoder implementation. */
+    /**
+     * Optional custom decoder implementation.
+     */
     decoder?: DracoMeshDecoder;
 }
 
-/** Per-operation options shared by {@link GlbLoader.load} and {@link GlbLoader.parse}. */
+/**
+ * Per-operation options shared by {@link GlbLoader.load} and {@link GlbLoader.parse}.
+ */
 export interface GlbLoadOptions {
     signal?: AbortSignal;
 }

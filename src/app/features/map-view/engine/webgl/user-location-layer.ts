@@ -90,13 +90,18 @@ void main() {
 
 const LOCATION_VERTEX_STRIDE_BYTES = 5 * Float32Array.BYTES_PER_ELEMENT;
 
-/** Draws the user's location directly into the WebGL map scene. */
+/**
+ * Draws the user's location directly into the WebGL map scene.
+ */
 export class UserLocationLayer {
     private readonly program: WebGLProgram;
     private readonly vertexArray: WebGLVertexArrayObject;
     private readonly positionBuffer: WebGLBuffer;
     private hasLocation = false;
 
+    /**
+     * Creates a new user location layer instance.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings
@@ -135,6 +140,9 @@ export class UserLocationLayer {
         gl.bindVertexArray(null);
     }
 
+    /**
+     * Updates the user location marker.
+     */
     setLocation(location: GPSCoordinates | null): void {
         this.hasLocation = location !== null;
         if (!location) return;
@@ -156,6 +164,9 @@ export class UserLocationLayer {
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
     }
 
+    /**
+     * Draws the current layer.
+     */
     draw(view: MapCameraView): void {
         if (!this.hasLocation) return;
 
@@ -186,6 +197,9 @@ export class UserLocationLayer {
         this.gl.bindVertexArray(null);
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.gl.deleteVertexArray(this.vertexArray);
         this.gl.deleteBuffer(this.positionBuffer);

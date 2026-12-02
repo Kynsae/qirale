@@ -9,7 +9,9 @@ const DEFAULT_YAW = -0.35;
 const DEFAULT_PITCH = -0.4;
 const SETTLED_EPSILON = 0.0001;
 
-/** Stores a Y-up orbit camera with unrestricted azimuth and limited elevation. */
+/**
+ * Stores a Y-up orbit camera with unrestricted azimuth and limited elevation.
+ */
 export class OrbitCamera {
     private yawValue = DEFAULT_YAW;
     private pitchValue = DEFAULT_PITCH;
@@ -21,26 +23,45 @@ export class OrbitCamera {
     private readonly targetCenter = new Float32Array(3);
     private readonly homeCenter = new Float32Array(3);
 
+    /**
+     * Returns the camera yaw angle.
+     */
     get yaw(): number {
         return this.yawValue;
     }
 
+    /**
+     * Returns the camera pitch angle.
+     */
     get pitch(): number {
         return this.pitchValue;
     }
 
+    /**
+     * Changes the camera zoom around the pointer position.
+     */
     get zoom(): number {
         return this.zoomValue;
     }
 
+    /**
+     * Returns the distance between the supplied points.
+     */
     get distance(): number {
         return CAMERA_DISTANCE;
     }
 
+    /**
+     * Returns the current camera center.
+     */
     get center(): Float32Array {
         return this.centerValue;
     }
 
+    /**
+     * Checks whether the camera has finished moving.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get isSettled(): boolean {
         return (
             Math.abs(angleDifference(this.yawValue, this.targetYaw)) <= SETTLED_EPSILON &&
@@ -52,12 +73,18 @@ export class OrbitCamera {
         );
     }
 
+    /**
+     * Sets home center.
+     */
     setHomeCenter(center: [number, number, number]): void {
         this.homeCenter.set(center);
         this.centerValue.set(center);
         this.targetCenter.set(center);
     }
 
+    /**
+     * Rotates the model camera from the pointer movement.
+     */
     rotate(deltaYaw: number, deltaPitch: number): void {
         this.targetYaw = wrapAngle(this.targetYaw + deltaYaw);
         this.targetPitch = Math.max(
@@ -66,15 +93,24 @@ export class OrbitCamera {
         );
     }
 
+    /**
+     * Changes the zoom for by.
+     */
     zoomBy(factor: number): void {
         if (!Number.isFinite(factor) || factor <= 0) return;
         this.targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.targetZoom * factor));
     }
 
+    /**
+     * Focuses on.
+     */
     focusOn(center: [number, number, number]): void {
         this.targetCenter.set(center);
     }
 
+    /**
+     * Resets the current state.
+     */
     reset(): void {
         this.targetYaw = DEFAULT_YAW;
         this.targetPitch = DEFAULT_PITCH;
@@ -82,7 +118,9 @@ export class OrbitCamera {
         this.targetCenter.set(this.homeCenter);
     }
 
-    /** Advances the current pose toward its target using frame-rate independent easing. */
+    /**
+     * Advances the current pose toward its target using frame-rate independent easing.
+     */
     update(deltaSeconds: number): boolean {
         const alpha = 1 - Math.exp(-SMOOTHING_RATE * Math.min(deltaSeconds, 0.05));
         const focusAlpha = 1 - Math.exp(-FOCUS_SMOOTHING_RATE * Math.min(deltaSeconds, 0.05));
@@ -130,10 +168,16 @@ export class OrbitCamera {
     }
 }
 
+/**
+ * Returns the shortest angular difference between two angles.
+ */
 function angleDifference(from: number, to: number): number {
     return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
+/**
+ * Wraps an angle into the standard radian range.
+ */
 function wrapAngle(angle: number): number {
     return Math.atan2(Math.sin(angle), Math.cos(angle));
 }

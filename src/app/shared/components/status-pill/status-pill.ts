@@ -18,6 +18,9 @@ import {
 import { SVGViewer } from "../icon/svg-viewer";
 import { AppStatusManager } from "../../../core/services/app-status-manager";
 
+/**
+ * Defines the status pill class.
+ */
 @Component({
     selector: "app-status-pill",
     imports: [SVGViewer],
@@ -25,16 +28,25 @@ import { AppStatusManager } from "../../../core/services/app-status-manager";
     styleUrl: "./status-pill.scss"
 })
 export class StatusPill {
-    /** ELEMENTS */
+    /**
+     * ELEMENTS
+     */
     private readonly pillElement = viewChild<ElementRef<HTMLElement>>("pill");
 
-    /** SERVICES */
+    /**
+     * SERVICES
+     */
     private readonly appStatus = inject(AppStatusManager);
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     protected readonly status = this.appStatus.status;
     protected readonly isOpen = signal<boolean>(false);
 
+    /**
+     * Creates a new status pill instance.
+     */
     constructor() {
         effect(() => {
             this.isOpen.set(this.status() !== null);

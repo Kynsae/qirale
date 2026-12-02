@@ -12,7 +12,9 @@ import {
     ORBITAL_ELEMENT_STRIDE
 } from "./satellite-position.model";
 
-/** Pack only orbital elements present in the satellite catalog for worker transfer. */
+/**
+ * Pack only orbital elements present in the satellite catalog for worker transfer.
+ */
 export function packSatelliteOrbitCatalog(satellites: readonly Satellite[]): Float64Array {
     const orbitalElements = new Float64Array(satellites.length * ORBITAL_ELEMENT_STRIDE);
 

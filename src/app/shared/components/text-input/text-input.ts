@@ -9,13 +9,18 @@ import {
     viewChild
 } from "@angular/core";
 
+/**
+ * Defines the text input class.
+ */
 @Component({
     selector: "app-text-input",
     templateUrl: "./text-input.html",
     styleUrl: "./text-input.scss"
 })
 export class TextInput {
-    /** INPUTS */
+    /**
+     * INPUTS
+     */
     public readonly placeholder = input.required<string>();
     public readonly type = input<string>("text");
     public readonly errorMessage = input<string>();
@@ -26,16 +31,25 @@ export class TextInput {
     public readonly submitButton = input<boolean>(false);
     public readonly loading = input<boolean>(false);
 
-    /** OUTPUTS */
+    /**
+     * OUTPUTS
+     */
     public readonly submit = output<void>();
 
-    /** MODELS */
+    /**
+     * MODELS
+     */
     public readonly value = model<string>("");
 
-    /** SIGNALS */
+    /**
+     * SIGNALS
+     */
     private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>("inputField");
     protected readonly isInitializing = signal<boolean>(true);
 
+    /**
+     * Creates a new text input instance.
+     */
     constructor() {
         effect(() => {
             const element = this.inputElement()?.nativeElement;
@@ -55,12 +69,18 @@ export class TextInput {
         });
     }
 
+    /**
+     * Handles submit events.
+     */
     protected onSubmit(): void {
         if (this.loading()) return;
 
         this.submit.emit();
     }
 
+    /**
+     * Handles input events.
+     */
     protected onInput(element: HTMLInputElement): void {
         this.value.set(element.value);
     }

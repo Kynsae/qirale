@@ -20,7 +20,9 @@ void main() {
   outColor = vec4(texture(u_colorTexture, v_uv).rgb, 1.0);
 }`;
 
-/** Owns the offscreen color/depth buffers used to determine line visibility. */
+/**
+ * Owns the offscreen color/depth buffers used to determine line visibility.
+ */
 export class ModelDepthTarget {
     private readonly framebuffer: WebGLFramebuffer;
     private readonly colorTexture: WebGLTexture;
@@ -36,6 +38,11 @@ export class ModelDepthTarget {
     private width = 0;
     private height = 0;
 
+    /**
+     * Creates a new model depth target instance.
+     * @param width - Width used by this operation.
+     * @param height - Height used by this operation.
+     */
     constructor(
         private readonly gl: WebGL2RenderingContext,
         width: number,
@@ -102,10 +109,18 @@ export class ModelDepthTarget {
         }
     }
 
+    /**
+     * Returns the depth texture used for the current render target.
+     */
     get depthTexture(): WebGLTexture {
         return this.depthTextureValue;
     }
 
+    /**
+     * Resizes the current view.
+     * @param width - Width used by this operation.
+     * @param height - Height used by this operation.
+     */
     resize(width: number, height: number): void {
         if (this.width === width && this.height === height) return;
         this.width = width;
@@ -140,6 +155,11 @@ export class ModelDepthTarget {
         this.resizeMultisampleTarget(width, height);
     }
 
+    /**
+     * Begins the requested operation.
+     * @param width - Width used by this operation.
+     * @param height - Height used by this operation.
+     */
     begin(width: number, height: number): void {
         this.resize(width, height);
         this.gl.bindFramebuffer(
@@ -152,6 +172,9 @@ export class ModelDepthTarget {
         this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT);
     }
 
+    /**
+     * Displays the active view.
+     */
     present(): void {
         const gl = this.gl;
         if (this.sampleCount > 0 && this.multisampleFramebuffer) {
@@ -183,6 +206,9 @@ export class ModelDepthTarget {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
+    /**
+     * Releases resources held by this object.
+     */
     destroy(): void {
         this.gl.deleteTexture(this.colorTexture);
         this.gl.deleteTexture(this.depthTextureValue);
@@ -192,6 +218,9 @@ export class ModelDepthTarget {
         if (this.presentationVertexArray) this.gl.deleteVertexArray(this.presentationVertexArray);
     }
 
+    /**
+     * Creates multisample target.
+     */
     private createMultisampleTarget(width: number, height: number): void {
         const colorSampleCounts = this.gl.getInternalformatParameter(
             this.gl.RENDERBUFFER,
@@ -229,6 +258,9 @@ export class ModelDepthTarget {
         this.resizeMultisampleTarget(width, height);
     }
 
+    /**
+     * Resizes the multisample render target.
+     */
     private resizeMultisampleTarget(width: number, height: number): void {
         const framebuffer = this.multisampleFramebuffer;
         const colorBuffer = this.multisampleColorBuffer;
@@ -303,6 +335,9 @@ export class ModelDepthTarget {
         this.destroyMultisampleTarget();
     }
 
+    /**
+     * Releases the multisample render target.
+     */
     private destroyMultisampleTarget(): void {
         if (this.multisampleFramebuffer) {
             this.gl.deleteFramebuffer(this.multisampleFramebuffer);
@@ -320,6 +355,9 @@ export class ModelDepthTarget {
         this.sampleCount = 0;
     }
 
+    /**
+     * Creates texture.
+     */
     private createTexture(): WebGLTexture | undefined {
         const texture = this.gl.createTexture() ?? undefined;
         if (!texture) return undefined;

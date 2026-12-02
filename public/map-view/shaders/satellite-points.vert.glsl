@@ -32,7 +32,6 @@ flat out float v_isHovered;
 flat out float v_pointSize;
 flat out float v_renderedSize;
 flat out float v_opacity;
-flat out float v_isActive;
 
 const float PI = 3.1415926535897932384626433832795;
 const float EARTH_POLAR_RADIUS_RATIO = 0.9966471893352525;
@@ -163,7 +162,6 @@ vec2 interpolateMapPosition(float progress) {
 
 void main() {
   v_opacity = a_opacity;
-  v_isActive = a_state.z;
   v_isHovered = gl_VertexID == u_hoveredSatelliteIndex && a_state.x > 0.5 ? 1.0 : 0.0;
   bool hasPositionOverride = gl_VertexID == u_positionOverrideIndex;
   v_pointSize = max(a_state.y * u_pixelRatio, 1.0);

@@ -1,5 +1,8 @@
 import { Service, signal } from "@angular/core";
 
+/**
+ * Lists the available tooltip alignment values.
+ */
 export enum TooltipAlignment {
     LEFT = "left",
     TOP = "top",
@@ -7,6 +10,9 @@ export enum TooltipAlignment {
     BOTTOM = "bottom"
 }
 
+/**
+ * Describes the tooltip config contract.
+ */
 interface TooltipConfig {
     text: string;
     x: number;
@@ -19,6 +25,9 @@ interface TooltipConfig {
 
 const TOOLTIP_SHOW_TIMEOUT_MS = 800;
 
+/**
+ * Manages tooltip operations.
+ */
 @Service()
 export class TooltipManager {
     public readonly config = signal<TooltipConfig | null>(null);
@@ -51,11 +60,17 @@ export class TooltipManager {
         }, TOOLTIP_SHOW_TIMEOUT_MS);
     }
 
+    /**
+     * Hides the active tooltip.
+     */
     public hide(): void {
         this.clearShowTimeout();
         this.isOpen.set(false);
     }
 
+    /**
+     * Clears show timeout.
+     */
     private clearShowTimeout(): void {
         if (this.showTimeout !== null) {
             clearTimeout(this.showTimeout);

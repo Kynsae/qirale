@@ -19,13 +19,16 @@ import { OrbitCamera } from "./rendering/orbit-camera";
 import { OrbitControls } from "./rendering/orbit-controls";
 import { WebGLModelRenderer } from "./rendering/webgl-model-renderer";
 
+/**
+ * Defines the GLB model viewer class.
+ */
 @Component({
     selector: "app-glb-model-viewer",
     styleUrl: "./glb-model-viewer.scss",
     templateUrl: "./glb-model-viewer.html"
 })
 export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
-    readonly src = input.required<string>();
+    public readonly src = input.required<string>();
 
     protected readonly loading = signal(true);
     protected readonly error = signal("");
@@ -46,15 +49,24 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
     private isViewReady = false;
     private isDestroyed = false;
 
+    /**
+     * Initializes behavior that depends on the component view.
+     */
     ngAfterViewInit(): void {
         this.isViewReady = true;
         void this.loadModel();
     }
 
+    /**
+     * Updates the component when its inputs change.
+     */
     ngOnChanges(): void {
         if (this.isViewReady) void this.loadModel();
     }
 
+    /**
+     * Releases resources when the component is destroyed.
+     */
     ngOnDestroy(): void {
         this.isDestroyed = true;
         this.loadVersion += 1;
@@ -62,6 +74,9 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
         this.destroyViewer();
     }
 
+    /**
+     * Handles crease threshold change events.
+     */
     protected onCreaseThresholdChange(event: Event): void {
         const input = event.currentTarget;
         if (!(input instanceof HTMLInputElement)) return;
@@ -70,6 +85,9 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
         this.renderer?.setCreaseThresholdDegrees(degrees);
     }
 
+    /**
+     * Loads model.
+     */
     private async loadModel(): Promise<void> {
         const version = ++this.loadVersion;
         this.loadController?.abort();
@@ -113,10 +131,16 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
         }
     }
 
+    /**
+     * Checks whether a newer model load has superseded this request.
+     */
     private isStaleLoad(version: number, controller: AbortController): boolean {
         return this.isDestroyed || controller.signal.aborted || version !== this.loadVersion;
     }
 
+    /**
+     * Releases viewer resources and detaches its event handlers.
+     */
     private destroyViewer(): void {
         this.controls?.destroy();
         this.renderer?.destroy();

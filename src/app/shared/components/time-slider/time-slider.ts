@@ -1,6 +1,9 @@
 import { Component, computed, inject, input } from "@angular/core";
 import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
 
+/**
+ * Defines the time slider class.
+ */
 @Component({
     imports: [],
     selector: "app-time-slider",
@@ -10,13 +13,15 @@ import { SimulationClockManager } from "../../../core/services/simulation-clock-
 export class TimeSlider {
     private readonly simulationClockManager = inject(SimulationClockManager);
 
-    /** INPUTS */
+    /**
+     * INPUTS
+     */
     public readonly aos = input<number>();
     public readonly peak = input<number>();
     public readonly los = input<number>();
 
     // Position between AOS (0%) and LOS (100%) for the current time.
-    public readonly cursorPercentage = computed(() => {
+    protected readonly cursorPercentage = computed(() => {
         const aos = this.aos();
         const los = this.los();
 
@@ -26,6 +31,9 @@ export class TimeSlider {
         return Math.min(100, Math.max(0, percentage));
     });
 
+    /**
+     * Formats time.
+     */
     protected formatTime(timestamp: number | undefined): string {
         if (timestamp === undefined || !Number.isFinite(timestamp)) return "--:--";
 

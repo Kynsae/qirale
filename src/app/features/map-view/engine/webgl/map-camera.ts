@@ -1,7 +1,9 @@
 import type { MapViewMode } from "../../models/map-view-mode";
 import { latitudeFromMercatorY, mercatorY, wrapLongitude } from "../geometry/projection";
 
-/** CONSTANTS */
+/**
+ * CONSTANTS
+ */
 const MERCATOR_LIMIT = Math.PI;
 const MIN_GLOBE_ZOOM = 0.05;
 const MIN_MAP_ZOOM = 1;
@@ -17,6 +19,9 @@ const GLOBE_ORIENTATION_ERROR_TOLERANCE = 1e-6;
 const GLOBE_POLE_SETTLE_THRESHOLD = (0.25 * Math.PI) / 180;
 const PAN_SENSITIVITY = 0.65;
 
+/**
+ * Describes the map camera view contract.
+ */
 export interface MapCameraView {
     mode: MapViewMode;
     zoom: number;
@@ -41,9 +46,13 @@ export interface MapCameraView {
     wrapOffsets: number[];
 }
 
-/** Owns projection, camera position, and pointer anchored zoom behavior. */
+/**
+ * Owns projection, camera position, and pointer anchored zoom behavior.
+ */
 export class MapCamera {
-    /** CAMERA STATE */
+    /**
+     * CAMERA STATE
+     */
     private modeValue: MapViewMode = "globe";
     private centerLongitudeDegrees = 0;
     private centerLatitudeDegrees = 0;
@@ -69,28 +78,53 @@ export class MapCamera {
     private centerOffsetY = 0;
     private mapScalePixels = 0;
     private globeRadiusPixels = 0;
+    private cachedSnapshot: MapCameraView | null = null;
 
-    /** BROWSER PREFERENCES */
+    /**
+     * BROWSER PREFERENCES
+     */
     private readonly reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    /** DEPENDENCIES */
+    /**
+     * DEPENDENCIES
+     */
+    /**
+     * Creates a new map camera instance.
+     * @param onInvalidate - Callback invoked by this operation.
+     */
     constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly onInvalidate: () => void
     ) {}
 
+    /**
+     * Returns the current map camera mode.
+     */
     get mode(): MapViewMode {
         return this.modeValue;
     }
 
+    /**
+     * Checks whether the camera is animating its zoom level.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get isZoomAnimating(): boolean {
         return this.targetZoom !== null;
     }
 
+    /**
+     * Checks whether the camera is animating toward a new center.
+     * @returns `true` when the condition holds; otherwise, `false`.
+     */
     get isCenterAnimating(): boolean {
         return this.targetCenterLongitude !== null && this.targetCenterLatitude !== null;
     }
 
+    /**
+     * Resizes the current view.
+     * @param width - Width used by this operation.
+     * @param height - Height used by this operation.
+     */
     resize(
         width: number,
         height: number,
@@ -112,6 +146,9 @@ export class MapCamera {
         this.onInvalidate();
     }
 
+    /**
+     * Changes the active map projection mode.
+     */
     setMode(mode: MapViewMode): void {
         if (this.modeValue === mode) return;
         this.targetZoom = null;
@@ -125,18 +162,25 @@ export class MapCamera {
         this.onInvalidate();
     }
 
+    /**
+     * Centers the camera on the requested location.
+     */
     centerOnLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
         this.startCenterAnimation(this.resolveCenterTarget(longitude, latitude, globePosition));
         this.onInvalidate();
     }
 
-    /** Smoothly centers on a location, then keeps the camera centered on its latest position. */
+    /**
+     * Smoothly centers on a location, then keeps the camera centered on its latest position.
+     */
     startFollowingLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
         this.followTarget = this.resolveCenterTarget(longitude, latitude, globePosition);
         this.centerOnLocation(longitude, latitude, globePosition);
     }
 
-    /** Updates the moving target without restarting the initial centering animation. */
+    /**
+     * Updates the moving target without restarting the initial centering animation.
+     */
     updateFollowLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
         if (!this.followTarget) return;
 
@@ -157,11 +201,17 @@ export class MapCamera {
         }
     }
 
+    /**
+     * Stops following location.
+     */
     stopFollowingLocation(): void {
         this.followTarget = null;
         this.cancelCenterAnimation();
     }
 
+    /**
+     * Updates center target.
+     */
     updateCenterTarget(longitude: number, latitude: number, globePosition?: GlobePoint): void {
         if (!this.isCenterAnimating) return;
         const target = this.resolveCenterTarget(
@@ -177,6 +227,10 @@ export class MapCamera {
         this.targetCenterLatitude = target.latitude;
     }
 
+    /**
+     * Advances center.
+     * @param time - Time used by this operation.
+     */
     advanceCenter(time: number): void {
         const targetLongitude = this.targetCenterLongitude;
         const targetLatitude = this.targetCenterLatitude;
@@ -207,6 +261,9 @@ export class MapCamera {
         }
     }
 
+    /**
+     * Moves the camera center to the latest followed satellite position.
+     */
     advanceFollow(): void {
         const target = this.followTarget;
         if (!target || this.isCenterAnimating) return;
@@ -216,6 +273,9 @@ export class MapCamera {
         if (this.modeValue === "mercator") this.constrainMercatorCenter();
     }
 
+    /**
+     * Moves the camera center by the supplied screen-space distance.
+     */
     pan(deltaX: number, deltaY: number): void {
         this.cancelCenterAnimation();
         const bounds = this.canvas.getBoundingClientRect();
@@ -250,15 +310,24 @@ export class MapCamera {
         this.onInvalidate();
     }
 
+    /**
+     * Changes the zoom for by.
+     */
     zoomBy(factor: number, clientX?: number, clientY?: number): void {
         const currentTarget = this.targetZoom ?? this.zoom;
         this.startZoomAnimation(currentTarget * factor, clientX, clientY, null);
     }
 
+    /**
+     * Changes the zoom for to.
+     */
     zoomTo(zoom: number, clientX?: number, clientY?: number): void {
         this.startZoomAnimation(zoom, clientX, clientY, CAMERA_ANIMATION_DURATION_MS);
     }
 
+    /**
+     * Starts zoom animation.
+     */
     private startZoomAnimation(
         zoom: number,
         clientX: number | undefined,
@@ -292,6 +361,10 @@ export class MapCamera {
         this.onInvalidate();
     }
 
+    /**
+     * Advances zoom.
+     * @param time - Time used by this operation.
+     */
     advanceZoom(time: number): void {
         const targetZoom = this.targetZoom;
         if (targetZoom === null) return;
@@ -337,6 +410,9 @@ export class MapCamera {
         this.applyZoom(nextZoom, this.zoomAnchorX, this.zoomAnchorY);
     }
 
+    /**
+     * Clears zoom animation.
+     */
     private clearZoomAnimation(): void {
         this.targetZoom = null;
         this.zoomAnimationStartedAt = null;
@@ -344,10 +420,31 @@ export class MapCamera {
         this.zoomLastTime = 0;
     }
 
+    /**
+     * Returns the current camera state.
+     */
     snapshot(): MapCameraView {
         const centerLongitude = (this.centerLongitudeDegrees * Math.PI) / 180;
         const centerLatitude = (this.centerLatitudeDegrees * Math.PI) / 180;
-        return {
+        const cached = this.cachedSnapshot;
+        if (
+            cached &&
+            cached.mode === this.modeValue &&
+            cached.zoom === this.zoom &&
+            cached.width === this.width &&
+            cached.height === this.height &&
+            cached.pixelRatio === this.pixelRatio &&
+            cached.centerOffsetX === this.centerOffsetX &&
+            cached.centerOffsetY === this.centerOffsetY &&
+            cached.centerLongitude === centerLongitude &&
+            cached.centerLatitudeDegrees === this.centerLatitudeDegrees &&
+            cached.mapScalePixels === this.mapScalePixels &&
+            cached.globeRadiusPixels === this.globeRadiusPixels
+        ) {
+            return cached;
+        }
+
+        const snapshot: MapCameraView = {
             mode: this.modeValue,
             zoom: this.zoom,
             width: this.width,
@@ -371,12 +468,20 @@ export class MapCamera {
             wrapOffsets:
                 this.modeValue === "globe" ? [] : this.visibleMercatorWrapOffsets(centerLongitude)
         };
+        this.cachedSnapshot = snapshot;
+        return snapshot;
     }
 
+    /**
+     * Returns the minimum permitted zoom level.
+     */
     private minimumZoom(): number {
         return this.modeValue === "globe" ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM;
     }
 
+    /**
+     * Starts center animation.
+     */
     private startCenterAnimation(target: CenterTarget): void {
         this.centerStartLongitude = (this.centerLongitudeDegrees * Math.PI) / 180;
         this.centerStartLatitude = this.centerLatitudeDegrees;
@@ -394,6 +499,9 @@ export class MapCamera {
         }
     }
 
+    /**
+     * Returns the camera center target for the current view mode.
+     */
     private resolveCenterTarget(
         longitude: number,
         latitude: number,
@@ -437,16 +545,25 @@ export class MapCamera {
         };
     }
 
+    /**
+     * Checks whether cel center animation is possible.
+     */
     private cancelCenterAnimation(): void {
         this.targetCenterLongitude = null;
         this.targetCenterLatitude = null;
         this.centerAnimationStartedAt = null;
     }
 
+    /**
+     * Returns the maximum permitted zoom level.
+     */
     private maximumZoom(): number {
         return this.modeValue === "globe" ? MAX_GLOBE_ZOOM : MAX_MAP_ZOOM;
     }
 
+    /**
+     * Applies zoom.
+     */
     private applyZoom(nextZoom: number, clientX?: number, clientY?: number): void {
         if (nextZoom === this.zoom) return;
         const previousCenterLongitudeDegrees = this.centerLongitudeDegrees;
@@ -539,6 +656,9 @@ export class MapCamera {
         }
     }
 
+    /**
+     * Checks whether the pointer is over the visible globe.
+     */
     private isPointerOverGlobe(clientX: number, clientY: number): boolean {
         const bounds = this.canvas.getBoundingClientRect();
         const pixelRatioX = this.width / Math.max(bounds.width, 1);
@@ -550,18 +670,27 @@ export class MapCamera {
         return offsetX ** 2 + offsetY ** 2 <= this.globeRadiusPixels ** 2;
     }
 
+    /**
+     * Updates scales.
+     */
     private updateScales(): void {
         const size = Math.min(this.width, this.height);
         this.mapScalePixels = (this.width / (2 * Math.PI)) * this.zoom;
         this.globeRadiusPixels = size * 0.43 * this.zoom;
     }
 
+    /**
+     * Keeps the Mercator camera center within the valid map bounds.
+     */
     private constrainMercatorCenter(): void {
         this.centerLatitudeDegrees = latitudeFromMercatorY(
             this.clampMercatorCenterY(mercatorY(this.centerLatitudeDegrees))
         );
     }
 
+    /**
+     * Clamps the Mercator center y coordinate to the valid map bounds.
+     */
     private clampMercatorCenterY(centerY: number): number {
         const visibleHalfHeight =
             (this.height / 2 + Math.abs(this.centerOffsetY)) / this.mapScalePixels;
@@ -569,6 +698,9 @@ export class MapCamera {
         return clamp(centerY, -maxCenterY, maxCenterY);
     }
 
+    /**
+     * Returns the map wrap offsets visible in the current viewport.
+     */
     private visibleMercatorWrapOffsets(centerLongitude: number): number[] {
         const minVisibleRelativeLongitude =
             (-this.width / 2 - this.centerOffsetX) / this.mapScalePixels;
@@ -586,21 +718,34 @@ export class MapCamera {
     }
 }
 
+/**
+ * Describes the center target contract.
+ */
 interface CenterTarget {
     longitude: number;
     latitude: number;
 }
 
+/**
+ * Describes the globe point contract.
+ */
 export interface GlobePoint {
     x: number;
     y: number;
     z: number;
 }
 
+/**
+ * Clamps a value between its minimum and maximum bounds.
+ * @param value - Value to use for this operation.
+ */
 export function clamp(value: number, min: number, max: number): number {
     return Math.max(min, Math.min(max, value));
 }
 
+/**
+ * Returns the camera movement sensitivity for globe view.
+ */
 function globeMovementSensitivity(zoom: number): number {
     return Math.min(
         1,
@@ -608,6 +753,9 @@ function globeMovementSensitivity(zoom: number): number {
     );
 }
 
+/**
+ * Rotates globe point.
+ */
 export function rotateGlobePoint(
     point: GlobePoint,
     longitude: number,
@@ -625,6 +773,9 @@ export function rotateGlobePoint(
     };
 }
 
+/**
+ * Projects globe zoom anchor.
+ */
 function projectGlobeZoomAnchor(x: number, y: number): GlobePoint {
     const radiusSquared = x ** 2 + y ** 2;
     if (radiusSquared <= 0.5) return { x, y, z: Math.sqrt(1 - radiusSquared) };
@@ -634,6 +785,9 @@ function projectGlobeZoomAnchor(x: number, y: number): GlobePoint {
     return { x: x / length, y: y / length, z: z / length };
 }
 
+/**
+ * Applies the inverse camera rotation to a globe point.
+ */
 function inverseRotateGlobePoint(
     point: GlobePoint,
     longitude: number,
@@ -652,6 +806,9 @@ function inverseRotateGlobePoint(
     };
 }
 
+/**
+ * Finds globe orientation for point.
+ */
 function findGlobeOrientationForPoint(
     surfacePoint: GlobePoint,
     targetPoint: GlobePoint,
@@ -706,23 +863,39 @@ function findGlobeOrientationForPoint(
     return { longitude: result.longitude, latitude: result.latitude };
 }
 
+/**
+ * Applies smoothstep interpolation to a normalized value.
+ * @param value - Value to use for this operation.
+ */
 function smoothstep(value: number): number {
     const clampedValue = clamp(value, 0, 1);
     return clampedValue * clampedValue * (3 - 2 * clampedValue);
 }
 
+/**
+ * Applies quintic ease-in-out interpolation.
+ */
 function easeInOutQuintic(progress: number): number {
     return progress * progress * progress * (progress * (progress * 6 - 15) + 10);
 }
 
+/**
+ * Returns the angle equivalent closest to the reference angle.
+ */
 function nearestEquivalentAngle(angle: number, reference: number): number {
     return reference + normalizeRadians(angle - reference);
 }
 
+/**
+ * Normalizes radians.
+ */
 function normalizeRadians(angle: number): number {
     return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
+/**
+ * Creates globe rotation.
+ */
 function createGlobeRotation(longitude: number, latitude: number): Float32Array {
     const sinLongitude = Math.sin(longitude);
     const cosLongitude = Math.cos(longitude);
