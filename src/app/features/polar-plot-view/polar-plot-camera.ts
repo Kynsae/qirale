@@ -2,13 +2,14 @@ import { Service, signal } from "@angular/core";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
+const DEFAULT_ZOOM = 0.9;
 
 /**
  * Controls the polar plot camera.
  */
 @Service()
 export class PolarPlotCamera {
-    private readonly zoomState = signal(1);
+    private readonly zoomState = signal(DEFAULT_ZOOM);
     readonly zoom = this.zoomState.asReadonly();
 
     /**
@@ -23,6 +24,6 @@ export class PolarPlotCamera {
      * Resets the current state.
      */
     reset(): void {
-        this.zoomState.set(1);
+        this.zoomState.set(DEFAULT_ZOOM);
     }
 }
