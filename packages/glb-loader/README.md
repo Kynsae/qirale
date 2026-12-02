@@ -58,6 +58,10 @@ Each GLB mesh primitive returns one `MeshGeometry`:
 - `attributes` maps glTF semantics such as `POSITION`, `NORMAL`, and `TEXCOORD_0` to a component
   count (`itemSize`) and `Float32Array` values.
 - `indices` is a `Uint32Array` of triangle vertex indices.
+- `material` includes the PBR base-color factor and texture when present. The viewer uses these RGB
+  values to tint its face fill while preserving translucent fill independently of material or image
+  alpha. Embedded GLB images and URI images are supported, including images selected by
+  `EXT_texture_webp`.
 - Missing normals are generated from the decoded positions and triangle indices.
 
 Meshes are returned in glTF mesh/primitive order. The package does not upload buffers or apply scene

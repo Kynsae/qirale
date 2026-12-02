@@ -1,4 +1,4 @@
-import type { MeshGeometry } from "@satview/glb-loader";
+import type { MeshGeometry, MeshTexture } from "@satview/glb-loader";
 import { DEFAULT_LINE_ART_OPTIONS, LineArtEffect, type LineArtMesh } from "@satview/line-art";
 import { OrbitCamera } from "./orbit-camera";
 import { MODEL_FRAGMENT_SHADER, MODEL_VERTEX_SHADER } from "./model-shaders";
@@ -16,6 +16,9 @@ const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
 interface GpuMesh {
     positionBuffer: WebGLBuffer;
     indexBuffer: WebGLBuffer;
+    texCoordBuffer: WebGLBuffer | undefined;
+    baseColorTexture: WebGLTexture | undefined;
+    materialColor: [number, number, number];
     indexCount: number;
 }
 
@@ -35,6 +38,7 @@ export class WebGLModelRenderer {
     private readonly gl: WebGL2RenderingContext;
     private readonly program: WebGLProgram;
     private readonly meshes: GpuMesh[] = [];
+    private readonly materialTextures = new Map<MeshTexture, WebGLTexture>();
     private readonly lineArtFrameScratch = createLineArtFrameScratch();
     private readonly resizeObserver?: ResizeObserver;
     private lineArt?: LineArtEffect;
@@ -43,6 +47,10 @@ export class WebGLModelRenderer {
     private creaseThresholdDegrees = DEFAULT_LINE_ART_OPTIONS.creaseThresholdDegrees;
     private readonly scale: number;
     private readonly positionLocation: number;
+    private readonly texCoordLocation: number;
+    private readonly uniformMaterialColor: WebGLUniformLocation;
+    private readonly uniformBaseColorTexture: WebGLUniformLocation;
+    private readonly uniformHasBaseColorTexture: WebGLUniformLocation;
     private readonly uniformCenter: WebGLUniformLocation;
     private readonly uniformScale: WebGLUniformLocation;
     private readonly uniformYaw: WebGLUniformLocation;
@@ -122,6 +130,7 @@ export class WebGLModelRenderer {
         );
         try {
             this.positionLocation = this.requireAttribute("a_position");
+            this.texCoordLocation = this.requireAttribute("a_texCoord");
             this.uniformCenter = this.requireUniform("u_center");
             this.uniformScale = this.requireUniform("u_scale");
             this.uniformYaw = this.requireUniform("u_yaw");
@@ -129,6 +138,9 @@ export class WebGLModelRenderer {
             this.uniformDistance = this.requireUniform("u_distance");
             this.uniformAspect = this.requireUniform("u_aspect");
             this.uniformZoom = this.requireUniform("u_zoom");
+            this.uniformMaterialColor = this.requireUniform("u_materialColor");
+            this.uniformBaseColorTexture = this.requireUniform("u_baseColorTexture");
+            this.uniformHasBaseColorTexture = this.requireUniform("u_hasBaseColorTexture");
             for (const mesh of geometry) this.meshes.push(this.createMesh(mesh));
             const lineArtMeshes: LineArtMesh[] = geometry.map((mesh) => {
                 const positions = mesh.attributes["POSITION"];
@@ -175,6 +187,12 @@ export class WebGLModelRenderer {
         context.clearColor(0, 0, 0, 1);
         canvas.addEventListener("webglcontextlost", this.onContextLost);
         this.render();
+        for (const [image, texture] of this.materialTextures) {
+            void this.uploadMaterialTexture(image, texture).catch(() => {
+                if (!this.isDestroyed)
+                    this.onError("A model base-color texture could not be displayed.");
+            });
+        }
     }
 
     render(): void {
@@ -195,6 +213,7 @@ export class WebGLModelRenderer {
         gl.uniform1f(this.uniformDistance, this.camera.distance);
         gl.uniform1f(this.uniformAspect, this.canvas.width / this.canvas.height);
         gl.uniform1f(this.uniformZoom, this.camera.zoom);
+        gl.uniform1i(this.uniformBaseColorTexture, 0);
 
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -202,6 +221,21 @@ export class WebGLModelRenderer {
             gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positionBuffer);
             gl.enableVertexAttribArray(this.positionLocation);
             gl.vertexAttribPointer(this.positionLocation, 3, gl.FLOAT, false, 0, 0);
+            if (mesh.texCoordBuffer) {
+                gl.bindBuffer(gl.ARRAY_BUFFER, mesh.texCoordBuffer);
+                gl.enableVertexAttribArray(this.texCoordLocation);
+                gl.vertexAttribPointer(this.texCoordLocation, 2, gl.FLOAT, false, 0, 0);
+            } else {
+                gl.disableVertexAttribArray(this.texCoordLocation);
+                gl.vertexAttrib2f(this.texCoordLocation, 0, 0);
+            }
+            gl.uniform3fv(this.uniformMaterialColor, mesh.materialColor);
+            gl.uniform1i(
+                this.uniformHasBaseColorTexture,
+                mesh.baseColorTexture && mesh.texCoordBuffer ? 1 : 0
+            );
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, mesh.baseColorTexture ?? null);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
             gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_INT, 0);
         }
@@ -300,7 +334,10 @@ export class WebGLModelRenderer {
         for (const mesh of this.meshes) {
             this.gl.deleteBuffer(mesh.positionBuffer);
             this.gl.deleteBuffer(mesh.indexBuffer);
+            if (mesh.texCoordBuffer) this.gl.deleteBuffer(mesh.texCoordBuffer);
         }
+        for (const texture of this.materialTextures.values()) this.gl.deleteTexture(texture);
+        this.materialTextures.clear();
         this.gl.deleteProgram(this.program);
     }
 
@@ -336,11 +373,74 @@ export class WebGLModelRenderer {
                 mesh.indices,
                 buffers
             );
-            return { positionBuffer, indexBuffer, indexCount: mesh.indices.length };
+            const textureInfo = mesh.material?.baseColorTexture;
+            const texCoord = textureInfo
+                ? mesh.attributes[`TEXCOORD_${textureInfo.texCoord}`]
+                : undefined;
+            const texCoordBuffer =
+                texCoord?.itemSize === 2
+                    ? this.createBuffer(this.gl.ARRAY_BUFFER, texCoord.values, buffers)
+                    : undefined;
+            const baseColorTexture =
+                textureInfo && texCoordBuffer ? this.getMaterialTexture(textureInfo) : undefined;
+            const factor = mesh.material?.baseColorFactor ?? [1, 1, 1, 1];
+            return {
+                positionBuffer,
+                indexBuffer,
+                texCoordBuffer,
+                baseColorTexture,
+                materialColor: [factor[0], factor[1], factor[2]],
+                indexCount: mesh.indices.length
+            };
         } catch (error) {
             for (const buffer of buffers) this.gl.deleteBuffer(buffer);
             throw error;
         }
+    }
+
+    private getMaterialTexture(image: MeshTexture): WebGLTexture {
+        const cachedTexture = this.materialTextures.get(image);
+        if (cachedTexture) return cachedTexture;
+
+        const texture = this.gl.createTexture();
+        if (!texture) throw new Error("Could not allocate a model material texture.");
+        this.materialTextures.set(image, texture);
+        this.gl.activeTexture(this.gl.TEXTURE0);
+        this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
+        this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_S, this.gl.REPEAT);
+        this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.REPEAT);
+        this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.LINEAR);
+        this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.LINEAR);
+        this.gl.texImage2D(
+            this.gl.TEXTURE_2D,
+            0,
+            this.gl.RGBA,
+            1,
+            1,
+            0,
+            this.gl.RGBA,
+            this.gl.UNSIGNED_BYTE,
+            new Uint8Array([255, 255, 255, 255])
+        );
+        return texture;
+    }
+
+    private async uploadMaterialTexture(image: MeshTexture, texture: WebGLTexture): Promise<void> {
+        const bitmap = await createImageBitmap(new Blob([image.data], { type: image.mimeType }));
+        if (this.isDestroyed) {
+            bitmap.close();
+            return;
+        }
+
+        const gl = this.gl;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        bitmap.close();
+        this.render();
     }
 
     private createBuffer(

@@ -1,6 +1,7 @@
 import {
     DRACO_EXTENSION_NAME,
     TRIANGLES_PRIMITIVE_MODE,
+    WEBP_TEXTURE_EXTENSION_NAME,
     type GltfPrimitive,
     type ParsedGlb
 } from "./glb-document.model.js";
@@ -11,7 +12,9 @@ import type {
     GlbLoadOptions,
     GlbLoaderOptions,
     MeshAttribute,
-    MeshGeometry
+    MeshGeometry,
+    MeshMaterial,
+    MeshTexture
 } from "./types.js";
 
 /** Loads GLB 2.0 files containing Draco-compressed triangle primitives. */
@@ -52,11 +55,20 @@ export class GlbLoader {
             throw new Error(`Could not load the model (HTTP ${response.status}).`);
         }
 
-        return this.parse(await response.arrayBuffer(), options);
+        const resourceBase = response.url || (typeof source === "string" ? source : source.href);
+        return this.parseBuffer(await response.arrayBuffer(), options, resourceBase);
     }
 
     /** Parses and decodes an existing GLB buffer without performing a network request. */
     async parse(buffer: ArrayBuffer, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
+        return this.parseBuffer(buffer, options);
+    }
+
+    private async parseBuffer(
+        buffer: ArrayBuffer,
+        options: GlbLoadOptions,
+        resourceBase?: string
+    ): Promise<MeshGeometry[]> {
         this.throwIfAborted(options.signal);
         const glb = this.parser.parse(buffer);
         const meshes = glb.document.meshes;
@@ -65,6 +77,7 @@ export class GlbLoader {
         }
 
         const geometries: MeshGeometry[] = [];
+        const materialCache = new Map<number, Promise<MeshMaterial>>();
         let primitiveIndex = 0;
         for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
             const mesh = meshes[meshIndex]!;
@@ -73,12 +86,124 @@ export class GlbLoader {
             }
             for (const primitive of mesh.primitives) {
                 this.throwIfAborted(options.signal);
-                geometries.push(await this.loadPrimitive(glb, primitive, primitiveIndex));
+                const geometry = await this.loadPrimitive(glb, primitive, primitiveIndex);
+                if (primitive.material === undefined) {
+                    geometries.push(geometry);
+                } else {
+                    let material = materialCache.get(primitive.material);
+                    if (!material) {
+                        material = this.loadMaterial(
+                            glb,
+                            primitive.material,
+                            primitiveIndex,
+                            options.signal,
+                            resourceBase
+                        );
+                        materialCache.set(primitive.material, material);
+                    }
+                    geometries.push({ ...geometry, material: await material });
+                }
                 primitiveIndex += 1;
                 this.throwIfAborted(options.signal);
             }
         }
         return geometries;
+    }
+
+    private async loadMaterial(
+        glb: ParsedGlb,
+        materialIndex: number,
+        primitiveIndex: number,
+        signal?: AbortSignal,
+        resourceBase?: string
+    ): Promise<MeshMaterial> {
+        const material = glb.document.materials?.[materialIndex];
+        if (!Number.isInteger(materialIndex) || materialIndex < 0 || !material) {
+            throw new Error(`Mesh primitive ${primitiveIndex + 1} references an invalid material.`);
+        }
+
+        const pbr = material.pbrMetallicRoughness;
+        const baseColorFactor = readBaseColorFactor(pbr?.baseColorFactor, primitiveIndex);
+        const textureInfo = pbr?.baseColorTexture;
+        if (!textureInfo) return { baseColorFactor };
+
+        const textureIndex = textureInfo.index;
+        const texture = Number.isInteger(textureIndex)
+            ? glb.document.textures?.[textureIndex!]
+            : undefined;
+        const source =
+            texture?.extensions?.[WEBP_TEXTURE_EXTENSION_NAME]?.source ?? texture?.source;
+        const image = Number.isInteger(source) ? glb.document.images?.[source!] : undefined;
+        if (!texture || !image) {
+            throw new Error(
+                `Mesh primitive ${primitiveIndex + 1} references an invalid base-color texture.`
+            );
+        }
+        const texCoord = textureInfo.texCoord ?? 0;
+        if (!Number.isInteger(texCoord) || texCoord < 0) {
+            throw new Error(
+                `Mesh primitive ${primitiveIndex + 1} has an invalid texture coordinate set.`
+            );
+        }
+        const baseColorTexture = await this.loadImage(
+            glb,
+            image,
+            texCoord,
+            signal,
+            resourceBase,
+            primitiveIndex
+        );
+        return { baseColorFactor, baseColorTexture };
+    }
+
+    private async loadImage(
+        glb: ParsedGlb,
+        image: NonNullable<ParsedGlb["document"]["images"]>[number],
+        texCoord: number,
+        signal: AbortSignal | undefined,
+        resourceBase: string | undefined,
+        primitiveIndex: number
+    ): Promise<MeshTexture> {
+        this.throwIfAborted(signal);
+        let data: Uint8Array<ArrayBuffer>;
+        let mimeType = image.mimeType;
+        if (image.bufferView !== undefined) {
+            if (typeof mimeType !== "string" || !mimeType.startsWith("image/")) {
+                throw new Error(
+                    `Mesh primitive ${primitiveIndex + 1} has an invalid base-color image type.`
+                );
+            }
+            data = Uint8Array.from(this.parser.getBufferViewData(glb, image.bufferView));
+        } else if (typeof image.uri === "string") {
+            let uri: string;
+            try {
+                uri = resourceBase
+                    ? new URL(image.uri, resourceBase).href
+                    : new URL(image.uri).href;
+            } catch {
+                throw new Error(
+                    `Mesh primitive ${primitiveIndex + 1} uses an external image that cannot be resolved without a model URL.`
+                );
+            }
+            if (typeof fetch !== "function") throw new Error("The browser Fetch API is required.");
+            const response = await fetch(uri, signal ? { signal } : undefined);
+            if (!response.ok) {
+                throw new Error(`Could not load the model texture (HTTP ${response.status}).`);
+            }
+            mimeType ??= response.headers.get("content-type")?.split(";")[0]?.trim();
+            data = new Uint8Array(await response.arrayBuffer());
+        } else {
+            throw new Error(
+                `Mesh primitive ${primitiveIndex + 1} has an invalid base-color image.`
+            );
+        }
+
+        if (typeof mimeType !== "string" || !mimeType.startsWith("image/")) {
+            throw new Error(
+                `Mesh primitive ${primitiveIndex + 1} has an invalid base-color image type.`
+            );
+        }
+        return { data, mimeType, texCoord };
     }
 
     private async loadPrimitive(
@@ -189,6 +314,21 @@ export class GlbLoader {
     private throwIfAborted(signal?: AbortSignal): void {
         if (signal?.aborted) throw new DOMException("Model loading was canceled.", "AbortError");
     }
+}
+
+function readBaseColorFactor(
+    factor: number[] | undefined,
+    primitiveIndex: number
+): [number, number, number, number] {
+    if (factor === undefined) return [1, 1, 1, 1];
+    if (
+        !Array.isArray(factor) ||
+        factor.length !== 4 ||
+        factor.some((component) => !Number.isFinite(component))
+    ) {
+        throw new Error(`Mesh primitive ${primitiveIndex + 1} has an invalid base-color factor.`);
+    }
+    return [factor[0]!, factor[1]!, factor[2]!, factor[3]!];
 }
 
 function defaultDecoderBaseUrl(): URL {

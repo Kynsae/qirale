@@ -4,5 +4,7 @@ export type {
     GlbLoadOptions,
     GlbLoaderOptions,
     MeshAttribute,
-    MeshGeometry
+    MeshGeometry,
+    MeshMaterial,
+    MeshTexture
 } from "./types.js";

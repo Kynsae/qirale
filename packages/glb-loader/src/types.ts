@@ -8,6 +8,20 @@ export interface MeshAttribute {
 export interface MeshGeometry {
     attributes: Record<string, MeshAttribute>;
     indices: Uint32Array<ArrayBuffer>;
+    material?: MeshMaterial;
+}
+
+/** Base-color material data used to tint the viewer's existing face fill. */
+export interface MeshMaterial {
+    baseColorFactor: [number, number, number, number];
+    baseColorTexture?: MeshTexture;
+}
+
+/** Encoded glTF image data and the UV set used to sample it. */
+export interface MeshTexture {
+    data: Uint8Array<ArrayBuffer>;
+    mimeType: string;
+    texCoord: number;
 }
 
 /** Decoder contract used by the loader; applications can provide their own implementation. */
