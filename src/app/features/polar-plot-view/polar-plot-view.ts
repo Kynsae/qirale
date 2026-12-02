@@ -1002,11 +1002,14 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     ): void {
         const ring = SATELLITE_APPEARANCE.hoverRing;
         const radius = pointSizeCssPixels / 2 + ring.gapCssPixels + ring.widthCssPixels / 2;
+        context.save();
+        context.globalAlpha = 1;
         context.beginPath();
         context.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
         context.strokeStyle = "white";
         context.lineWidth = ring.widthCssPixels;
         context.stroke();
+        context.restore();
     }
 
     private drawSelectedOrbit(

@@ -24,5 +24,6 @@ void main() {
     (1.0 - smoothstep(u_hoverRingWidth * 0.5 - edgeWidth,
                       u_hoverRingWidth * 0.5 + edgeWidth,
                       ringDistance));
-  outColor = vec4(vec3(1.0), max(pointAlpha, ringAlpha) * v_opacity);
+  float opacity = max(pointAlpha * v_opacity, ringAlpha);
+  outColor = vec4(vec3(1.0), opacity);
 }
