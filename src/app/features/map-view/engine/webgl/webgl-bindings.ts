@@ -108,12 +108,7 @@ export class WebGLBindings {
         z?: number,
         w?: number
     ): boolean {
-        let programValues = this.uniformValues.get(program);
-        if (!programValues) {
-            programValues = new Map<string, CachedUniformValue>();
-            this.uniformValues.set(program, programValues);
-        }
-
+        const programValues = this.getProgramUniformValues(program);
         let cached = programValues.get(name);
         const valueCount = w !== undefined ? 4 : z !== undefined ? 3 : y !== undefined ? 2 : 1;
         if (
@@ -146,12 +141,7 @@ export class WebGLBindings {
         name: string,
         value: Float32Array
     ): boolean {
-        let programValues = this.uniformValues.get(program);
-        if (!programValues) {
-            programValues = new Map<string, CachedUniformValue>();
-            this.uniformValues.set(program, programValues);
-        }
-
+        const programValues = this.getProgramUniformValues(program);
         let cached = programValues.get(name);
         let unchanged = cached?.type === "matrix3" && cached.values.length === value.length;
         if (unchanged && cached) {
@@ -175,6 +165,15 @@ export class WebGLBindings {
             cached.values[index] = value[index];
         }
         return true;
+    }
+
+    private getProgramUniformValues(program: WebGLProgram): Map<string, CachedUniformValue> {
+        let values = this.uniformValues.get(program);
+        if (!values) {
+            values = new Map<string, CachedUniformValue>();
+            this.uniformValues.set(program, values);
+        }
+        return values;
     }
 
     getAttributeLocation(program: WebGLProgram, name: string): number {
