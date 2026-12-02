@@ -17,6 +17,10 @@
     gap: var(--space-xs);
 }
 
+.v-separator {
+    margin-inline: 3px;
+}
+
 .toolbar {
     position: absolute;
     right: 0;
