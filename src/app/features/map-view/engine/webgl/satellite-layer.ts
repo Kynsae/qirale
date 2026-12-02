@@ -1024,13 +1024,10 @@ export class SatelliteLayer {
             return null;
         }
 
-        const hasSelection = this.selectedSatelliteCatalogIndex !== null;
         const markerIndex = this.updateHoveredSatellite(view, {
             clientX,
             clientY,
-            applyHoverState: false,
-            emphasizedOnly: !hasSelection,
-            hitRadiusCssPixels: SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS
+            applyHoverState: false
         });
         if (markerIndex < 0) {
             this.onSatelliteClick(null);
@@ -1038,14 +1035,6 @@ export class SatelliteLayer {
         }
 
         const catalogIndex = this.satelliteCatalogIndices[markerIndex];
-        if (hasSelection) {
-            if (catalogIndex !== this.selectedSatelliteCatalogIndex) {
-                this.onSatelliteClick(null);
-                return catalogIndex ?? null;
-            }
-            // Keep selection clicks aligned with the marker currently emphasized on hover.
-            if (markerIndex !== this.hoveredSatelliteIndex) return catalogIndex ?? null;
-        }
         this.onSatelliteClick(catalogIndex ?? null);
         return catalogIndex ?? null;
     }
