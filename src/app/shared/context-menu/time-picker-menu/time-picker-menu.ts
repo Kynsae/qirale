@@ -26,6 +26,8 @@ export class TimePickerMenu {
 
     private readonly focusedTimePart = signal<TimePart | null>(null);
     private readonly focusedValue = signal<string | null>(null);
+    private mouseIsDown = false;
+    private selectAfterMouseUp = false;
     protected readonly hourInput = computed(() =>
         this.focusedTimePart() === "hours" ? (this.focusedValue() ?? this.hour()) : this.hour()
     );
@@ -46,8 +48,27 @@ export class TimePickerMenu {
 
         const input = event.target;
         if (input instanceof HTMLInputElement) {
+            if (this.mouseIsDown) {
+                this.selectAfterMouseUp = true;
+            } else {
+                window.setTimeout(() => input.select());
+            }
+        }
+    }
+
+    protected beginMouseFocus(): void {
+        this.mouseIsDown = true;
+        this.selectAfterMouseUp = false;
+    }
+
+    protected finishMouseFocus(event: MouseEvent): void {
+        this.mouseIsDown = false;
+
+        const input = event.target;
+        if (this.selectAfterMouseUp && input instanceof HTMLInputElement) {
             window.setTimeout(() => input.select());
         }
+        this.selectAfterMouseUp = false;
     }
 
     protected updateTimePart(part: TimePart, event: Event): void {

@@ -1,18 +1,18 @@
 /** CONSTANTS */
 /** Canonical list of orbital regime codes used by the application. */
 export const ORBITAL_REGIMES = {
-    GEO: "GEO",
-    IGO: "IGO",
-    EGO: "EGO",
-    NSO: "NSO",
-    GTO: "GTO",
-    MEO: "MEO",
-    GHO: "GHO",
     LEO: "LEO",
-    HAO: "HAO",
-    MGO: "MGO",
-    HEO: "HEO",
     LMO: "LMO",
+    MEO: "MEO",
+    NSO: "NSO",
+    MGO: "MGO",
+    GTO: "GTO",
+    GEO: "GEO",
+    EGO: "EGO",
+    IGO: "IGO",
+    HEO: "HEO",
+    GHO: "GHO",
+    HAO: "HAO",
     UFO: "UFO",
     ESO: "ESO"
 } as const satisfies Record<string, string>;

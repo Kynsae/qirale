@@ -1,188 +1,53 @@
 @use "transitions" as *;
 
 .container {
-    padding: var(--space-xs);
-}
-
-.header {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
+    gap: var(--space-xs);
 
-    &__date {
-        display: flex;
+    padding: var(--space-xs);
+}
 
-        &--next {
-            --label-enter-offset: 100%;
-            --label-leave-offset: -100%;
-        }
+.date-info {
+    text-align: center;
+    padding-block: var(--space-xs);
 
-        &--previous {
-            --label-enter-offset: -100%;
-            --label-leave-offset: 100%;
-        }
-    }
-
-    &__month,
-    &__year {
-        display: grid;
-        overflow: hidden;
-    }
-
-    &__month {
-        text-transform: uppercase;
-        transition: main(width);
-        will-change: width;
-    }
-
-    &__month-label,
-    &__year-label {
-        grid-area: 1 / 1;
-        white-space: nowrap;
-        will-change: transform, opacity;
-    }
-
-    &__month-label {
-        text-transform: uppercase;
-    }
-
-    &__year {
-        text-align: center;
+    &__format {
+        color: var(--surface-500);
     }
 }
 
-.button {
-    border: 0;
+.field {
+    position: relative;
+    display: flex;
+    background-color: var(--surface-200);
+    border: 1px solid transparent;
+
     border-radius: var(--border-radius-md);
-    padding: var(--space-xs);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
+
+    transition: main(border-color);
 
     &:hover {
-        background-color: var(--surface-200);
-    }
-}
-
-.month-enter {
-    animation: month-enter 220ms ease both;
-}
-
-.month-leave {
-    animation: month-leave 220ms ease both;
-}
-
-.days-enter {
-    animation: days-enter 220ms ease both;
-}
-
-.days-leave {
-    animation: days-leave 220ms ease both;
-}
-
-@keyframes month-enter {
-    from {
-        opacity: 0;
-        transform: translateX(var(--label-enter-offset));
+        border-color: var(--surface-100);
     }
 
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-@keyframes month-leave {
-    from {
-        opacity: 1;
-        transform: translateX(0);
+    &:has(> .field__input:focus) {
+        border-color: var(--accent-400);
     }
 
-    to {
-        opacity: 0;
-        transform: translateX(var(--label-leave-offset));
-    }
-}
-
-.days-viewport {
-    --days-row-height: calc(1lh + var(--space-xs) + var(--space-xs));
-
-    display: grid;
-    overflow: hidden;
-    margin-top: var(--space-xs);
-    height: calc(
-        var(--days-row-height) + var(--days-row-height) + var(--days-row-height) +
-            var(--days-row-height) + var(--days-row-height) + 4px
-    );
-
-    &--next {
-        --days-enter-offset: 100%;
-        --days-leave-offset: -100%;
+    &__label {
+        position: absolute;
+        top: 50%;
+        left: var(--space-sm);
+        transform: translate(0, -50%);
+        color: var(--surface-500);
+        z-index: -1;
     }
 
-    &--previous {
-        --days-enter-offset: -100%;
-        --days-leave-offset: 100%;
-    }
-}
-
-@keyframes days-enter {
-    from {
-        opacity: 0;
-        transform: translateX(var(--days-enter-offset));
-    }
-
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-@keyframes days-leave {
-    from {
-        opacity: 1;
-        transform: translateX(0);
-    }
-
-    to {
-        opacity: 0;
-        transform: translateX(var(--days-leave-offset));
-    }
-}
-
-.days {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    grid-auto-rows: var(--days-row-height);
-    grid-area: 1 / 1;
-    gap: 1px;
-    align-content: start;
-    will-change: transform, opacity;
-
-    &__item {
-        box-sizing: border-box;
+    &__input {
+        all: unset;
         width: 100%;
-        border: 0;
-        border-radius: var(--border-radius-md);
-        padding: var(--space-xs);
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: center;
-        cursor: pointer;
-
-        &:hover {
-            background-color: var(--surface-200);
-        }
-
-        &--selected {
-            background-color: var(--accent-300);
-            color: var(--surface-800);
-
-            &:hover {
-                background-color: var(--accent-300);
-            }
-        }
+        text-align: end;
+        padding: var(--space-xs) var(--space-sm);
     }
 }

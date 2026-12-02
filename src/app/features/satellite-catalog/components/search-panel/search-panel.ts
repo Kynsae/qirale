@@ -108,6 +108,7 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
     protected readonly activeFilterCount = computed(() =>
         Object.values(this.catalog.filters()).reduce((count, values) => count + values.length, 0)
     );
+    protected readonly activeSortCount = computed(() => (this.activeSort() ? 1 : 0));
 
     public ngAfterViewInit(): void {
         const panel = this.panelScroll().nativeElement;

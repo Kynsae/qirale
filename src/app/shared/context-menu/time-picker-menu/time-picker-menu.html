@@ -10,7 +10,9 @@
 
             <input 
                 [value]="hourInput()"
+                (mousedown)="beginMouseFocus()"
                 (focus)="focusTimePart('hours', $event)"
+                (mouseup)="finishMouseFocus($event)"
                 (keydown.enter)="submitTimePart($event)"
                 (change)="updateTimePart('hours', $event)"
                 (blur)="finishEditing('hours', $event)"
@@ -27,7 +29,9 @@
 
             <input 
                 [value]="minuteInput()"
+                (mousedown)="beginMouseFocus()"
                 (focus)="focusTimePart('minutes', $event)"
+                (mouseup)="finishMouseFocus($event)"
                 (keydown.enter)="submitTimePart($event)"
                 (change)="updateTimePart('minutes', $event)"
                 (blur)="finishEditing('minutes', $event)"
@@ -44,7 +48,9 @@
 
             <input 
                 [value]="secondInput()"
+                (mousedown)="beginMouseFocus()"
                 (focus)="focusTimePart('seconds', $event)"
+                (mouseup)="finishMouseFocus($event)"
                 (keydown.enter)="submitTimePart($event)"
                 (change)="updateTimePart('seconds', $event)"
                 (blur)="finishEditing('seconds', $event)"

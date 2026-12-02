@@ -90,6 +90,10 @@
 
                 <p class="box__label">SORT</p>
 
+                @if (activeSortCount() > 0) {
+                    <p>{{ activeSortCount() }}</p>
+                }
+
                 <app-svg-viewer class="box__icon icon-xs" icon="chevron_bottom" />
 
                 <span aria-hidden="true" class="box__border-bottom"></span>

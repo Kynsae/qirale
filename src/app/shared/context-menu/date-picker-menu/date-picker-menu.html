@@ -1,65 +1,65 @@
 <app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
     <div class="container">
-        <div class="header">
-            <app-svg-viewer (click)="changeMonth(-1)" class="button icon-xs" icon="chevron_left" />
-
-            <div
-                [class.header__date--next]="navigationDirection() === 'next'"
-                [class.header__date--previous]="navigationDirection() === 'previous'"
-                class="header__date"
-            >
-                <div [style.width.ch]="monthWidth()" class="button header__month">
-                    @for (month of monthLabel(); track month.key) {
-                        <span
-                            [animate.enter]="hasNavigated() ? 'month-enter' : ''"
-                            [animate.leave]="hasNavigated() ? 'month-leave' : ''"
-                            class="header__month-label"
-                        >
-                            {{ month.text }}
-                        </span>
-                    }
-                </div>
-                <div class="button header__year">
-                    @for (year of yearLabel(); track year.key) {
-                        <span
-                            [animate.enter]="hasNavigated() ? 'month-enter' : ''"
-                            [animate.leave]="hasNavigated() ? 'month-leave' : ''"
-                            class="header__year-label"
-                        >
-                            {{ year.text }}
-                        </span>
-                    }
-                </div>
-            </div>
-
-            <app-svg-viewer (click)="changeMonth(1)" class="button icon-xs" icon="chevron_right" />
+        <div class="date-info">
+            <p>{{ formattedDate() }}</p>
+            <p class="date-info__format">ISO-8601</p>
         </div>
 
-        <div
-            [class.days-viewport--next]="navigationDirection() === 'next'"
-            [class.days-viewport--previous]="navigationDirection() === 'previous'"
-            class="days-viewport"
-        >
-            @for (calendar of calendarView(); track calendar.key) {
-                <div
-                    [animate.enter]="hasNavigated() ? 'days-enter' : ''"
-                    [animate.leave]="hasNavigated() ? 'days-leave' : ''"
-                    class="days"
-                >
-                    @for (day of calendar.days; track day) {
-                        <button
-                            (click)="selectDay(day)"
-                            [attr.aria-label]="dayLabel(day)"
-                            [attr.aria-pressed]="isSelected(day)"
-                            [class.days__item--selected]="isSelected(day)"
-                            class="days__item"
-                            type="button"
-                        >
-                            {{ day }}
-                        </button>
-                    }
-                </div>
-            }
+        <div class="field">
+            <p class="field__label">YEAR</p>
+
+            <input
+                [value]="yearInput()"
+                (mousedown)="beginMouseFocus()"
+                (focus)="focusDatePart('year', $event)"
+                (mouseup)="finishMouseFocus($event)"
+                (keydown.enter)="submitDatePart($event)"
+                (change)="updateDatePart('year', $event)"
+                (blur)="finishEditing('year', $event)"
+                maxlength="4"
+                inputmode="numeric"
+                aria-label="Year in ISO-8601 date"
+                class="field__input"
+                type="text"
+            >
+        </div>
+
+        <div class="field">
+            <p class="field__label">MONTH</p>
+
+            <input
+                [value]="monthInput()"
+                (mousedown)="beginMouseFocus()"
+                (focus)="focusDatePart('month', $event)"
+                (mouseup)="finishMouseFocus($event)"
+                (keydown.enter)="submitDatePart($event)"
+                (change)="updateDatePart('month', $event)"
+                (blur)="finishEditing('month', $event)"
+                maxlength="2"
+                inputmode="numeric"
+                aria-label="Month in ISO-8601 date"
+                class="field__input"
+                type="text"
+            >
+        </div>
+
+        <div class="field">
+            <p class="field__label">DAY</p>
+
+            <input
+                [value]="dayInput()"
+                (mousedown)="beginMouseFocus()"
+                (focus)="focusDatePart('day', $event)"
+                (mouseup)="finishMouseFocus($event)"
+                (keydown.enter)="submitDatePart($event)"
+                (change)="updateDatePart('day', $event)"
+                (blur)="finishEditing('day', $event)"
+                maxlength="2"
+                inputmode="numeric"
+                aria-label="Day in ISO-8601 date"
+                class="field__input"
+                type="text"
+            >
         </div>
     </div>
 </app-base-context-menu>
