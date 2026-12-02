@@ -28,6 +28,7 @@ export class OrbitControls {
     private animationFrame?: number;
     private forceNextFrame = true;
     private lastRenderedFrameTime = 0;
+    private focusTransitionActive = false;
     private isDestroyed = false;
 
     private readonly onVisibilityChange = (): void => {
@@ -182,6 +183,7 @@ export class OrbitControls {
         this.yawVelocity = 0;
         this.pitchVelocity = 0;
         this.zoomVelocity = 0;
+        this.focusTransitionActive = true;
         this.onDoubleClickModel(event.clientX, event.clientY);
         this.scheduleAnimation();
     };
@@ -192,7 +194,9 @@ export class OrbitControls {
 
         const forceFrame = this.forceNextFrame;
         this.forceNextFrame = false;
-        const userAnimationActive = this.pointers.size > 0 || this.hasInertia;
+        // Focus transitions use the same full frame rate as direct pointer interaction.
+        const userAnimationActive =
+            this.pointers.size > 0 || this.hasInertia || this.focusTransitionActive;
         if (
             !forceFrame &&
             !userAnimationActive &&
@@ -219,11 +223,23 @@ export class OrbitControls {
                 this.pitchVelocity *= damping;
                 this.zoomVelocity *= damping;
             }
-            this.camera.rotate(AUTO_ROTATION_SPEED * deltaSeconds, 0);
+            // Pause idle spin so the focus target can settle and restore the idle frame cap.
+            if (!this.focusTransitionActive) {
+                this.camera.rotate(AUTO_ROTATION_SPEED * deltaSeconds, 0);
+            }
         }
 
         if (this.camera.update(deltaSeconds)) this.onChange();
-        if (!this.camera.isSettled || (this.pointers.size === 0 && this.hasInertia)) {
+        let focusTransitionFinished = false;
+        if (this.focusTransitionActive && this.camera.isSettled) {
+            this.focusTransitionActive = false;
+            focusTransitionFinished = true;
+        }
+        if (
+            !this.camera.isSettled ||
+            (this.pointers.size === 0 && this.hasInertia) ||
+            focusTransitionFinished
+        ) {
             this.scheduleContinuousAnimation();
         } else {
             this.lastFrameTime = 0;
