@@ -266,7 +266,8 @@ export function interpolateSatelliteGlobePosition(
 /** Interpolate on the selected orbit's rendered segments so its marker stays on the line. */
 export function interpolateSatelliteOrbitPosition(
     orbit: SatelliteOrbit,
-    simulationTime: number
+    simulationTime: number,
+    result?: InterpolatedSatellitePosition
 ): InterpolatedSatellitePosition | null {
     const sampleCount = orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     if (sampleCount < 2 || orbit.durationMs <= 0) return null;
@@ -298,15 +299,21 @@ export function interpolateSatelliteOrbitPosition(
     const sinGmst = Math.sin(gmst);
     const cosGmst = Math.cos(gmst);
 
-    return {
-        globeX: -eciX * sinGmst + eciY * cosGmst,
-        globeY: eciZ,
-        globeZ: eciX * cosGmst + eciY * sinGmst,
-        // Orbit samples stay unwrapped for drawing a continuous line; point overlays need a
-        // canonical longitude so the map's world-copy offsets can place them at every zoom.
-        longitude: wrapLongitudeRadians(longitude),
-        mercatorY
+    const position = result ?? {
+        globeX: 0,
+        globeY: 0,
+        globeZ: 0,
+        longitude: 0,
+        mercatorY: 0
     };
+    position.globeX = -eciX * sinGmst + eciY * cosGmst;
+    position.globeY = eciZ;
+    position.globeZ = eciX * cosGmst + eciY * sinGmst;
+    // Orbit samples stay unwrapped for drawing a continuous line; point overlays need a
+    // canonical longitude so the map's world-copy offsets can place them at every zoom.
+    position.longitude = wrapLongitudeRadians(longitude);
+    position.mercatorY = mercatorY;
+    return position;
 }
 
 function wrapLongitudeRadians(longitude: number): number {

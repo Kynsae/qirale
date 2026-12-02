@@ -69,6 +69,7 @@ export class MapCamera {
     private centerOffsetY = 0;
     private mapScalePixels = 0;
     private globeRadiusPixels = 0;
+    private cachedSnapshot: MapCameraView | null = null;
 
     /** BROWSER PREFERENCES */
     private readonly reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -347,7 +348,25 @@ export class MapCamera {
     snapshot(): MapCameraView {
         const centerLongitude = (this.centerLongitudeDegrees * Math.PI) / 180;
         const centerLatitude = (this.centerLatitudeDegrees * Math.PI) / 180;
-        return {
+        const cached = this.cachedSnapshot;
+        if (
+            cached &&
+            cached.mode === this.modeValue &&
+            cached.zoom === this.zoom &&
+            cached.width === this.width &&
+            cached.height === this.height &&
+            cached.pixelRatio === this.pixelRatio &&
+            cached.centerOffsetX === this.centerOffsetX &&
+            cached.centerOffsetY === this.centerOffsetY &&
+            cached.centerLongitude === centerLongitude &&
+            cached.centerLatitudeDegrees === this.centerLatitudeDegrees &&
+            cached.mapScalePixels === this.mapScalePixels &&
+            cached.globeRadiusPixels === this.globeRadiusPixels
+        ) {
+            return cached;
+        }
+
+        const snapshot: MapCameraView = {
             mode: this.modeValue,
             zoom: this.zoom,
             width: this.width,
@@ -371,6 +390,8 @@ export class MapCamera {
             wrapOffsets:
                 this.modeValue === "globe" ? [] : this.visibleMercatorWrapOffsets(centerLongitude)
         };
+        this.cachedSnapshot = snapshot;
+        return snapshot;
     }
 
     private minimumZoom(): number {

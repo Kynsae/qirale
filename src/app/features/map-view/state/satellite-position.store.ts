@@ -140,10 +140,7 @@ export class SatellitePositionStore implements OnDestroy {
         const snapshot = this.positions();
         // Filtering only changes visibility; reuse current orbital positions instead of
         // waiting for the worker to propagate the entire catalog again.
-        if (
-            snapshot &&
-            snapshot.catalogIndices.length === snapshot.activeSatelliteMask.length
-        ) {
+        if (snapshot && snapshot.catalogIndices.length === snapshot.activeSatelliteMask.length) {
             for (let row = 0; row < snapshot.catalogIndices.length; row += 1) {
                 const satellite = this.catalog?.[snapshot.catalogIndices[row]];
                 snapshot.activeSatelliteMask[row] =
@@ -283,7 +280,7 @@ export class SatellitePositionStore implements OnDestroy {
             this.activePositionBatchId = response.batch.batchId;
             if (response.batch.atomic) return;
 
-            const sampleTimings = snapshot.sampleTimings.slice();
+            const sampleTimings = snapshot.sampleTimings;
             const previousEpoch = snapshot.sampleTime;
             for (let satellite = 0; satellite < response.satelliteCount; satellite += 1) {
                 const timingOffset = satellite * 2;
