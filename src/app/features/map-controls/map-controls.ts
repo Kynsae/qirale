@@ -27,6 +27,7 @@ import { DatePickerMenu } from "../../shared/context-menu/date-picker-menu/date-
 import { MapLayersMenu } from "../../shared/context-menu/map-layers-menu/map-layers-menu";
 import { TimePickerMenu } from "../../shared/context-menu/time-picker-menu/time-picker-menu";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
+import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
 
 /**
  * Defines the map control view type.
@@ -54,6 +55,7 @@ export class MapControls {
     private readonly doc = inject(DOCUMENT);
     private readonly userLocationManager = inject(UserLocationManager);
     protected readonly satellitePositions = inject(SatellitePositionStore);
+    protected readonly satelliteCatalog = inject(SatelliteCatalogStore);
     protected readonly mapApi = inject(MapApi);
     private readonly polarPlotCamera = inject(PolarPlotCamera);
     protected readonly simulationClockManager = inject(SimulationClockManager);
@@ -93,6 +95,10 @@ export class MapControls {
 
     protected closeSearchPanel(): void {
         this.searchCloseRequested.emit();
+    }
+
+    protected onSearchInput(event: Event): void {
+        this.satelliteCatalog.setSearchQuery((event.target as HTMLInputElement).value);
     }
 
     /**

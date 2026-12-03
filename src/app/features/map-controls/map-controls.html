@@ -1,5 +1,5 @@
 <div class="container">
-    <div class="toolbar">
+    <div [class.toolbar--search-open]="searchPanelOpen()" class="toolbar">
         <div [class.box-search--expand]="searchPanelOpen()" class="box-search">
             <app-svg-viewer
                 class="icon-xs box-search__el"
@@ -8,6 +8,8 @@
 
             <input
                 (focus)="openSearchPanel()" 
+                (input)="onSearchInput($event)"
+                [value]="satelliteCatalog.searchQuery()"
                 type="text"
                 placeholder="SEARCH"
                 class="box-search__input"
@@ -16,11 +18,11 @@
             <app-svg-viewer
                 (click)="closeSearchPanel()"
                 class="icon-xs box__el box-search__close"
-                icon="close"
+                icon="panel"
             />
         </div>
 
-        <div class="box">
+        <div class="box box--search-adjacent">
             <app-svg-viewer
                 (click)="trackSelectedSatellite()"
                 (mouseenter)="
