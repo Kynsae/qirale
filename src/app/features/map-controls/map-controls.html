@@ -1,5 +1,32 @@
 <div class="container">
     <div class="toolbar">
+        <div class="box box--search">
+            <app-svg-viewer
+                class="icon-xs box__el"
+                icon="search"
+            />            
+
+            <input 
+                type="text"
+                placeholder="SEARCH"
+                class="box--search__input"
+            >
+        </div>
+
+        <div class="box">
+            <app-svg-viewer
+                class="icon-xs box__el"
+                icon="focus"
+            />
+
+            <app-svg-viewer
+                class="icon-xs box__el"
+                icon="analytics"
+            />
+        </div>
+
+        <div class="v-spacer"></div>
+
         <div class="box box--views">
             <div
                 aria-hidden="true"

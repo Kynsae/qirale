@@ -21,9 +21,14 @@
     margin-inline: 3px;
 }
 
+.v-spacer {
+    width: 100%;
+}
+
 .toolbar {
     position: absolute;
     right: 0;
+    width: 100%;
     display: flex;
     gap: var(--space-xs);
 }
@@ -41,7 +46,20 @@
 
     backdrop-filter: blur(10px);
 
-    &.box--views {
+    &--search {
+        .box__el {
+            &:hover {
+                background-color: transparent !important;
+                cursor: default !important;
+            }
+        }
+
+        &__input {
+            all: unset;
+        }
+    }
+
+    &--views {
         --view-item-width: calc(1lh + var(--space-xs) + var(--space-xs));
         --view-item-step: calc(var(--view-item-width) + 3px);
         position: relative;

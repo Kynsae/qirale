@@ -9,6 +9,11 @@ import type { SVGPath } from "../models/icon/svg-path.model";
  * Provides the value value.
  */
 export const APP_ICONS = {
+    analytics: [
+        {
+            d: "M8 13v4m4-10v10m4-7v7m-8 4h8a5 5 0 0 0 5-5V8a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v8a5 5 0 0 0 5 5Z"
+        }
+    ],
     arrow_left: [
         {
             d: "m11 6-6 6 6 6m-6-6h14"
