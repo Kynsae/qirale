@@ -2,8 +2,8 @@
  * Provides the value value.
  */
 export const SATELLITE_APPEARANCE = Object.freeze({
-    pointSizeCssPixels: Object.freeze({ selected: 10, default: 2.5 }),
-    opacity: Object.freeze({ selected: 1.0, emphasized: 0.5, deemphasized: 0.07 }),
+    pointSizeCssPixels: Object.freeze({ selected: 10, emphasized: 2.5, deemphasized: 1.5 }),
+    opacity: Object.freeze({ selected: 1.0, emphasized: 0.6, deemphasized: 0.15 }),
     grayLevel: Object.freeze({ selected: 1, emphasized: 1, deemphasized: 1 }),
     hoverRing: Object.freeze({ gapCssPixels: 4, widthCssPixels: 2 })
 });
@@ -23,12 +23,12 @@ const SELECTED_APPEARANCE: SatelliteParticleAppearance = Object.freeze({
     grayLevel: SATELLITE_APPEARANCE.grayLevel.selected
 });
 const EMPHASIZED_APPEARANCE: SatelliteParticleAppearance = Object.freeze({
-    pointSizeCssPixels: SATELLITE_APPEARANCE.pointSizeCssPixels.default,
+    pointSizeCssPixels: SATELLITE_APPEARANCE.pointSizeCssPixels.emphasized,
     opacity: SATELLITE_APPEARANCE.opacity.emphasized,
     grayLevel: SATELLITE_APPEARANCE.grayLevel.emphasized
 });
 const DEEMPHASIZED_APPEARANCE: SatelliteParticleAppearance = Object.freeze({
-    pointSizeCssPixels: SATELLITE_APPEARANCE.pointSizeCssPixels.default,
+    pointSizeCssPixels: SATELLITE_APPEARANCE.pointSizeCssPixels.deemphasized,
     opacity: SATELLITE_APPEARANCE.opacity.deemphasized,
     grayLevel: SATELLITE_APPEARANCE.grayLevel.deemphasized
 });
