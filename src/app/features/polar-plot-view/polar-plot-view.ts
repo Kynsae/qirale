@@ -47,6 +47,7 @@ import {
     SATELLITE_APPEARANCE,
     getSatelliteParticleAppearance
 } from "../map-view/engine/satellite-appearance";
+import { Button } from "../../shared/components/button/button";
 
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const HIT_RADIUS = 12;
@@ -139,6 +140,7 @@ interface OrbitCache {
  */
 @Component({
     selector: "app-polar-plot-view",
+    imports: [Button],
     host: {
         "[style.visibility]": "viewActive() ? 'visible' : 'hidden'",
         "[attr.aria-hidden]": "viewActive() ? null : 'true'"

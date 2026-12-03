@@ -70,6 +70,9 @@ export class MapControls {
      * SIGNALS
      */
     protected readonly currentView = computed<MapControlView>(() => this.mapApi.activeView());
+    protected readonly hasUserLocation = computed(
+        () => this.userLocationManager.location() !== null
+    );
     protected readonly resetTimeDisabled = computed(() => {
         if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1)
             return false;

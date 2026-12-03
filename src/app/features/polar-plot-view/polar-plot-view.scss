@@ -61,26 +61,9 @@
     z-index: 10;
     pointer-events: auto;
 
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+
     text-align: center;
-}
-
-button {
-    all: unset;
-
-    background-color: var(--surface-800);
-    color: var(--surface-000);
-    border: 1px solid transparent;
-
-    margin-top: var(--space-sm);
-    padding: var(--space-xs);
-
-    cursor: pointer;
-
-    transition: main(backdrop-color, color, border-color);
-
-    &:hover {
-        background-color: var(--surface-000);
-        color: var(--surface-800);
-        border-color: var(--surface-800);
-    }
 }

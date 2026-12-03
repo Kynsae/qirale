@@ -237,6 +237,11 @@ export const APP_ICONS = {
             d: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
             fill: "currentColor"
         }
+    ],
+    tracker_empty: [
+        {
+            d: "M19 12a7 7 0 0 1-7 7m7-7a7 7 0 0 0-7-7m7 7h2m-9 7a7 7 0 0 1-7-7m7 7v2m-7-9a7 7 0 0 1 7-7m-7 7H3m9-7V3"
+        }
     ]
 } satisfies Record<string, SVGPath[]>;
 

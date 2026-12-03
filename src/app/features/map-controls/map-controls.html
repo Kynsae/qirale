@@ -158,7 +158,11 @@
 
     <div class="map-control">
         <div class="box box--vertical">
-            <app-svg-viewer (click)="onLocationClick()" class="icon-xs box__el" icon="tracker" />
+            <app-svg-viewer
+                (click)="onLocationClick()"
+                [icon]="hasUserLocation() ? 'tracker' : 'tracker_empty'"
+                class="icon-xs box__el"
+            />
         </div>
 
         <div class="box box--vertical">

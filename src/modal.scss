@@ -37,7 +37,7 @@
         border: 1.5px solid rgba(255, 255, 255, 0.1);
         color: rgba(255, 255, 255, 0.4);
 
-        border-radius: calc(var(--border-radius-md) - 3px);
+        border-radius: var(--border-radius-md);
         padding: 7px;
         box-sizing: border-box;
 

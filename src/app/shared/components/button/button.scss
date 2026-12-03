@@ -92,7 +92,9 @@
         color: black;
 
         &:hover {
-            opacity: 0.92;
+            background-color: var(--surface-000);
+            border-color: var(--surface-800);
+            color: var(--surface-800);
         }
     }
 
@@ -155,9 +157,9 @@
 
     &--size {
         &-compact {
-            padding: 8px;
-            padding-inline: 10px;
-            border-radius: var(--border-radius-md);
+            padding: 7px;
+            padding-inline: 9px;
+            border-radius: 0;
             font-size: 12px;
             width: fit-content;
         }
