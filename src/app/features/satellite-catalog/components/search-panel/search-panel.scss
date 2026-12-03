@@ -1,7 +1,7 @@
 @use "transitions" as *;
 
 .container {
-    width: 260px;
+    width: 250px;
     height: 100%;
 
     display: flex;
@@ -12,7 +12,7 @@
     pointer-events: all;
 
     &--inline {
-        width: 260px;
+        width: 250px;
         position: absolute;
         z-index: 1;
         display: flex;
@@ -38,7 +38,7 @@
 }
 
 .panel {
-    width: 260px;
+    width: 250px;
     border-radius: var(--border-radius);
     background-color: var(--surface-050);
     border: 1px solid var(--surface-300);

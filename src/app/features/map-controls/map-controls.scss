@@ -35,7 +35,7 @@
     gap: var(--space-xs);
 
     &.toolbar--search-open {
-        --search-box-width: 260px;
+        --search-box-width: 250px;
     }
 }
 
@@ -84,11 +84,13 @@
         box-sizing: border-box;
     }
 
-    &__close {
+    &__close.box__el {
         position: absolute !important;
         right: var(--space-xs);
         opacity: 0;
         pointer-events: none;
+
+        transition: main(color, opacity);
     }
 }
 
