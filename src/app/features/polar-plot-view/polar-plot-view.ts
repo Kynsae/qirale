@@ -70,6 +70,7 @@ const HORIZON_HYSTERESIS_TANGENT = Math.tan((0.1 * Math.PI) / 180);
 interface MarkerAppearanceState {
     opacity: number;
     grayLevel: number;
+    pointSizeCssPixels: number;
 }
 
 /**
@@ -887,7 +888,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 } else {
                     marker.appearanceState = {
                         opacity: target.opacity,
-                        grayLevel: target.grayLevel
+                        grayLevel: target.grayLevel,
+                        pointSizeCssPixels: target.pointSizeCssPixels
                     };
                 }
             }
@@ -957,13 +959,16 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             if (!appearanceState) {
                 appearanceState = {
                     opacity: targetAppearance.opacity,
-                    grayLevel: targetAppearance.grayLevel
+                    grayLevel: targetAppearance.grayLevel,
+                    pointSizeCssPixels: targetAppearance.pointSizeCssPixels
                 };
                 marker.appearanceState = appearanceState;
             }
             appearanceState.opacity += (targetAppearance.opacity - appearanceState.opacity) * blend;
             appearanceState.grayLevel +=
                 (targetAppearance.grayLevel - appearanceState.grayLevel) * blend;
+            appearanceState.pointSizeCssPixels +=
+                (targetAppearance.pointSizeCssPixels - appearanceState.pointSizeCssPixels) * blend;
             if (Math.abs(targetAppearance.opacity - appearanceState.opacity) < 0.002) {
                 appearanceState.opacity = targetAppearance.opacity;
             } else {
@@ -974,15 +979,26 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             } else {
                 appearanceAnimating = true;
             }
+            if (
+                Math.abs(targetAppearance.pointSizeCssPixels - appearanceState.pointSizeCssPixels) <
+                0.05
+            ) {
+                appearanceState.pointSizeCssPixels = targetAppearance.pointSizeCssPixels;
+            } else {
+                appearanceAnimating = true;
+            }
             const opacityBin = Math.round(appearanceState.opacity * 255);
             const grayBin = Math.round(appearanceState.grayLevel * 255);
-            const groupKey = (selected ? 1 << 16 : 0) | (opacityBin << 8) | grayBin;
+            const pointSizeBin = Math.round(appearanceState.pointSizeCssPixels * 10);
+            const groupKey =
+                (selected ? 1 << 30 : 0) | (pointSizeBin << 16) | (opacityBin << 8) | grayBin;
             let group = this.markerDrawGroups.get(groupKey);
             if (!group) {
                 group = {
                     markers: [],
                     appearance: {
                         ...targetAppearance,
+                        pointSizeCssPixels: pointSizeBin / 10,
                         opacity: opacityBin / 255,
                         grayLevel: grayBin / 255
                     }
