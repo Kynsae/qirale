@@ -18,8 +18,6 @@ import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-ma
 import { Button } from "../../shared/components/button/button";
 import { UserLocationManager } from "../../core/services/user-location-manager";
 import { SatellitePassManager } from "../../core/services/satellite-pass-manager";
-import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
-import { MapApi } from "../map-view/state/map-api";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 
 /**
@@ -69,8 +67,6 @@ export class SatPanel {
     private readonly satViewManager = inject(SatViewManager);
     private readonly tooltipManager = inject(TooltipManager);
     private readonly satellitePassManager = inject(SatellitePassManager);
-    private readonly satellitePositions = inject(SatellitePositionStore);
-    private readonly mapApi = inject(MapApi);
     private readonly simulationClockManager = inject(SimulationClockManager);
     protected readonly userLocationManager = inject(UserLocationManager);
 
@@ -93,8 +89,6 @@ export class SatPanel {
         source: this.satellite,
         computation: (satellite) => satellite !== null
     });
-    protected readonly isTracking = this.satellitePositions.isTracking;
-
     /**
      * Creates a new sat panel instance.
      */
@@ -330,12 +324,6 @@ export class SatPanel {
             icon: "expand",
             description: "Show the satellite 3D model.",
             trigger: () => this.openSatView()
-        },
-        {
-            id: "track",
-            icon: "focus",
-            description: "Follow the satellite along its orbit.",
-            trigger: () => this.trackSat()
         }
     ];
 
@@ -344,15 +332,6 @@ export class SatPanel {
      */
     protected requestLocation(): void {
         void this.userLocationManager.getPosition();
-    }
-
-    /**
-     * Tracks sat.
-     */
-    protected trackSat(): void {
-        const satellite = this._satellite();
-        if (!satellite) throw new Error("Cannot follow a satellite when none is selected.");
-        this.mapApi.followSatellite(satellite.id);
     }
 
     /**

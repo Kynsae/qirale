@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, DOCUMENT, inject, signal } from "@angular/core";
+import {
+    Component,
+    computed,
+    DestroyRef,
+    DOCUMENT,
+    inject,
+    input,
+    output,
+    signal
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { fromEvent } from "rxjs";
 import { SVGViewer } from "../../shared/components/icon/svg-viewer";
@@ -17,6 +26,7 @@ import { PolarPlotCamera } from "../polar-plot-view/polar-plot-camera";
 import { DatePickerMenu } from "../../shared/context-menu/date-picker-menu/date-picker-menu";
 import { MapLayersMenu } from "../../shared/context-menu/map-layers-menu/map-layers-menu";
 import { TimePickerMenu } from "../../shared/context-menu/time-picker-menu/time-picker-menu";
+import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 
 /**
  * Defines the map control view type.
@@ -43,11 +53,16 @@ export class MapControls {
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
     private readonly userLocationManager = inject(UserLocationManager);
+    protected readonly satellitePositions = inject(SatellitePositionStore);
     protected readonly mapApi = inject(MapApi);
     private readonly polarPlotCamera = inject(PolarPlotCamera);
     protected readonly simulationClockManager = inject(SimulationClockManager);
     private readonly contextMenuManager = inject(ContextMenuManager);
     private readonly tooltipManager = inject(TooltipManager);
+
+    public readonly searchPanelOpen = input(false);
+    public readonly searchFocused = output<void>();
+    public readonly searchCloseRequested = output<void>();
 
     /**
      * SIGNALS
@@ -70,6 +85,14 @@ export class MapControls {
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((event) => this.onGlobalKeydown(event));
+    }
+
+    protected openSearchPanel(): void {
+        this.searchFocused.emit();
+    }
+
+    protected closeSearchPanel(): void {
+        this.searchCloseRequested.emit();
     }
 
     /**
@@ -101,6 +124,14 @@ export class MapControls {
      */
     protected onTimeControlMouseLeave(): void {
         this.tooltipManager.hide();
+    }
+
+    /**
+     * Follows the selected satellite.
+     */
+    protected trackSelectedSatellite(): void {
+        const satellite = this.satellitePositions.selectedSatellite();
+        if (satellite) this.mapApi.followSatellite(satellite.id);
     }
 
     /**

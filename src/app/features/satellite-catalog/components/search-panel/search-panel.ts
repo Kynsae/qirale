@@ -4,8 +4,8 @@ import {
     computed,
     ElementRef,
     inject,
+    model,
     OnDestroy,
-    signal,
     viewChild
 } from "@angular/core";
 import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
@@ -116,7 +116,7 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
      * SIGNALS
      */
     protected readonly activeSort = this.catalog.sort;
-    protected readonly isOpen = signal(false);
+    public readonly isOpen = model(false);
 
     private headerBorderFrame?: number;
     private mutationObserver?: MutationObserver;

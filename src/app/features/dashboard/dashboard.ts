@@ -1,4 +1,4 @@
-import { Component, effect, inject } from "@angular/core";
+import { Component, effect, inject, signal } from "@angular/core";
 import { MapView } from "../map-view/map-view";
 import { SearchPanel } from "../satellite-catalog/components/search-panel/search-panel";
 import { SatPanel } from "../sat-panel/sat-panel";
@@ -32,6 +32,7 @@ export class Dashboard {
      * SIGNALS
      */
     protected readonly selectedSatellite = this.satPositionStore.selectedSatellite;
+    protected readonly searchPanelOpen = signal(false);
 
     /**
      * Creates a new dashboard instance.

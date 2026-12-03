@@ -1,20 +1,34 @@
 <div class="container">
     <div class="toolbar">
-        <div class="box box--search">
+        <div [class.box-search--expand]="searchPanelOpen()" class="box-search">
             <app-svg-viewer
-                class="icon-xs box__el"
+                class="icon-xs box-search__el"
                 icon="search"
-            />            
+            />
 
-            <input 
+            <input
+                (focus)="openSearchPanel()" 
                 type="text"
                 placeholder="SEARCH"
-                class="box--search__input"
+                class="box-search__input"
             >
+
+            <app-svg-viewer
+                (click)="closeSearchPanel()"
+                class="icon-xs box__el box-search__close"
+                icon="close"
+            />
         </div>
 
         <div class="box">
             <app-svg-viewer
+                (click)="trackSelectedSatellite()"
+                (mouseenter)="
+                    onTimeControlMouseEnter($event, 'Follow the satellite along its orbit.')
+                "
+                (mouseleave)="onTimeControlMouseLeave()"
+                [class.box__el--disabled]="!satellitePositions.selectedSatellite()"
+                [class.box__el--tracking]="satellitePositions.isTracking()"
                 class="icon-xs box__el"
                 icon="focus"
             />

@@ -2,7 +2,7 @@
     <app-menu-bar />
     
     <div class="body">
-        <app-search-panel></app-search-panel>
+        <app-search-panel [(isOpen)]="searchPanelOpen"></app-search-panel>
         
         <div class="viewport">
             <app-map-view [viewActive]="mapApi.activeView() !== 'polar'"></app-map-view>
@@ -15,7 +15,11 @@
                 <div></div>
             }
 
-            <app-map-controls></app-map-controls>
+            <app-map-controls
+                [searchPanelOpen]="searchPanelOpen()"
+                (searchFocused)="searchPanelOpen.set(true)"
+                (searchCloseRequested)="searchPanelOpen.set(false)"
+            ></app-map-controls>
         </div>
 
         <app-sat-panel [satellite]="selectedSatellite()"></app-sat-panel>
