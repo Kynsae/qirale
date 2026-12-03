@@ -3,10 +3,12 @@ import {
     computed,
     DestroyRef,
     DOCUMENT,
+    ElementRef,
     inject,
     input,
     output,
-    signal
+    signal,
+    viewChild
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { fromEvent } from "rxjs";
@@ -54,6 +56,7 @@ export class MapControls {
     private readonly destroyRef = inject(DestroyRef);
     private readonly doc = inject(DOCUMENT);
     private readonly userLocationManager = inject(UserLocationManager);
+    private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>("searchInput");
     protected readonly satellitePositions = inject(SatellitePositionStore);
     protected readonly satelliteCatalog = inject(SatelliteCatalogStore);
     protected readonly mapApi = inject(MapApi);
@@ -90,6 +93,19 @@ export class MapControls {
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((event) => this.onGlobalKeydown(event));
+
+        fromEvent<MouseEvent>(this.doc, "click")
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((event) => {
+                const searchInput = this.searchInput()?.nativeElement;
+                if (
+                    searchInput &&
+                    this.doc.activeElement === searchInput &&
+                    !event.composedPath().includes(searchInput)
+                ) {
+                    searchInput.blur();
+                }
+            });
     }
 
     protected openSearchPanel(): void {
