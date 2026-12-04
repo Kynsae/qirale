@@ -1,6 +1,15 @@
 <div class="container" [class.container--show]="isOpen()">
     @if (isOpen()) {
-        <app-glb-model-viewer [src]="modelSource" />
+        @if (modelSource(); as source) {
+            <app-glb-model-viewer [src]="source" />
+        } @else {
+            <div class="container__empty" role="status">
+                <span>NO MODEL AVAILABLE</span>
+                @if (selectedSatellite(); as satellite) {
+                    <span>{{ satellite.id }}</span>
+                }
+            </div>
+        }
 
         <button
             class="container__close"

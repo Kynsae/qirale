@@ -1,6 +1,7 @@
-import { Component, inject } from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
 import { GlbModelViewer } from "../../shared/components/glb-model-viewer/glb-model-viewer";
-import { SATELLITE_MODEL_SOURCE } from "./satellite-model/satellite-model.asset";
+import { publicAssetUrl } from "../../core/utils/public-asset-url";
+import { resolveSatelliteModelSource } from "./satellite-model/satellite-model.asset";
 import { SatViewManager } from "./sat-view-manager";
 
 /**
@@ -18,13 +19,17 @@ export class SatModelView {
      */
     private readonly satViewManager = inject(SatViewManager);
 
-    protected readonly isOpen = this.satViewManager.isOpen.asReadonly();
-    protected readonly modelSource = SATELLITE_MODEL_SOURCE;
+    protected readonly isOpen = this.satViewManager.isOpen;
+    protected readonly selectedSatellite = this.satViewManager.selectedSatellite;
+    protected readonly modelSource = computed(() => {
+        const source = resolveSatelliteModelSource(this.selectedSatellite());
+        return source ? publicAssetUrl(source) : null;
+    });
 
     /**
      * Closes the active menu.
      */
     protected close(): void {
-        this.satViewManager.isOpen.set(false);
+        this.satViewManager.close();
     }
 }

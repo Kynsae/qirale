@@ -44,6 +44,7 @@ NETWORK_CODES = {
     "KUIPER": "6",
     "OTHER": "7",
 }
+ISS_COMPONENT_NAME_PATTERN = re.compile(r"^ISS(?:\s*\([^)]*\))?$", re.IGNORECASE)
 
 # Duplicate tags in the requested list are included once, preserving their
 # first occurrence and order.
@@ -190,6 +191,57 @@ def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
     }
 
 
+def is_iss_component(row: dict[str, str]) -> bool:
+    """Return whether a catalog row represents the station or one of its modules."""
+    return bool(ISS_COMPONENT_NAME_PATTERN.fullmatch(row["NAME"].strip()))
+
+
+def consolidate_iss_components(
+    rows: list[dict[str, str]],
+) -> tuple[list[dict[str, str]], int]:
+    """Keep one station record and discard separately cataloged ISS modules."""
+    component_rows = [row for row in rows if is_iss_component(row)]
+    if not component_rows:
+        return rows, 0
+
+    # Keep Zarya (COSPAR 1998-067A) as the canonical station record.
+    representative = next(
+        (row for row in component_rows if row["NAME"].strip().casefold() == "iss (zarya)"),
+        None,
+    )
+    if representative is None:
+        representative = next(
+            (
+                row
+                for row in component_rows
+                if row["COSPAR_ID"].strip().upper() in {"067A", "1998-067A"}
+                and row["LAUNCH_DATE"].startswith("1998")
+            ),
+            None,
+        )
+    if representative is None:
+        representative = next(
+            (row for row in component_rows if row["NAME"].strip().casefold() == "iss"),
+            component_rows[0],
+        )
+
+    station_row = dict(representative)
+    station_row["NAME"] = "ISS"
+    first_component_index = next(index for index, row in enumerate(rows) if is_iss_component(row))
+
+    consolidated: list[dict[str, str]] = []
+    inserted_station = False
+    for index, row in enumerate(rows):
+        if is_iss_component(row):
+            if not inserted_station and index == first_component_index:
+                consolidated.append(station_row)
+                inserted_station = True
+            continue
+        consolidated.append(row)
+
+    return consolidated, len(component_rows) - 1
+
+
 def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[int, int]:
     gp_rows = read_csv(gp_path)
     satcat_rows = read_csv(satcat_path)
@@ -210,7 +262,6 @@ def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[i
 
     # GP is the base set: entries without orbital elements cannot be propagated.
     output_rows: list[dict[str, str]] = []
-    matched_rows = 0
     non_earth_rows = 0
     decayed_rows = 0
     missing_launch_date_rows = 0
@@ -227,11 +278,13 @@ def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[i
         if not first_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH")):
             missing_launch_date_rows += 1
             continue
-        if satcat:
-            matched_rows += 1
         output_rows.append(merge_row(gp, satcat))
 
     output_rows.reverse()
+    output_rows, ignored_iss_component_rows = consolidate_iss_components(output_rows)
+    matched_rows = sum(
+        normalize_catalog_id(row["NORAD_ID"]) in satcat_by_id for row in output_rows
+    )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="") as csv_file:
@@ -242,6 +295,11 @@ def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[i
     LOGGER.info("Filtered out %d non-Earth-centered GP records.", non_earth_rows)
     LOGGER.info("Filtered out %d records with a decay date.", decayed_rows)
     LOGGER.info("Filtered out %d records without a launch date.", missing_launch_date_rows)
+    if ignored_iss_component_rows:
+        LOGGER.info(
+            "Consolidated ISS and its modules into one record; ignored %d component records.",
+            ignored_iss_component_rows,
+        )
     LOGGER.info(
         "Matched %d of %d output records to SATCAT (%d unmatched).",
         matched_rows,

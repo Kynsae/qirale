@@ -1,6 +1,6 @@
 <div class="container" [class.container--show]="isOpen()">
     <div class="control">
-        @for (action of ACTIONS; track action.id) {
+        @for (action of actions(); track action.id) {
             <button
                 (mouseenter)="onMouseEnter($event, action.description)"
                 (mouseleave)="onMouseLeave()"

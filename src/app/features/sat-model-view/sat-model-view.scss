@@ -21,6 +21,20 @@
         transform: scale(1);
     }
 
+    &__empty {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        align-content: center;
+        justify-items: center;
+        gap: var(--space-xs);
+        color: var(--surface-700);
+        font:
+            600 0.8rem/1.4 "JetBrains Mono",
+            monospace;
+        letter-spacing: 0.08em;
+    }
+
     &__close {
         position: absolute;
         z-index: 1;

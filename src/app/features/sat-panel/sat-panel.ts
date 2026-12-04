@@ -14,6 +14,7 @@ import { AppIconName } from "../../core/constants/app-icons.data";
 import { TimeSlider } from "../../shared/components/time-slider/time-slider";
 import { SatInlineProperty } from "../../shared/components/sat-inline-property/sat-inline-property";
 import { SatViewManager } from "../sat-model-view/sat-view-manager";
+import { resolveSatelliteModelSource } from "../sat-model-view/satellite-model/satellite-model.asset";
 import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
 import { Button } from "../../shared/components/button/button";
 import { UserLocationManager } from "../../core/services/user-location-manager";
@@ -318,7 +319,7 @@ export class SatPanel {
         ];
     });
 
-    protected readonly ACTIONS: Action[] = [
+    private readonly modelActions: Action[] = [
         {
             id: "expand",
             icon: "expand",
@@ -326,6 +327,11 @@ export class SatPanel {
             trigger: () => this.openSatView()
         }
     ];
+
+    protected readonly actions = computed(() => {
+        const satellite = this._satellite();
+        return satellite && resolveSatelliteModelSource(satellite) ? this.modelActions : [];
+    });
 
     /**
      * Requests location.
@@ -393,7 +399,9 @@ export class SatPanel {
      * Opens sat view.
      */
     protected openSatView(): void {
-        this.satViewManager.isOpen.set(true);
+        const satellite = this._satellite();
+        if (!satellite) return;
+        this.satViewManager.openFor(satellite);
     }
 
     /**
