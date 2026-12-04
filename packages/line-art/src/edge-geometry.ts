@@ -65,7 +65,8 @@ export function buildEdgeGeometry(mesh: LineArtMesh): EdgeGeometry {
             );
         }
 
-        const normal = calculateFaceNormal(mesh.positions, indexA, indexB, indexC, i / 3);
+        const normal = calculateFaceNormal(mesh.positions, indexA, indexB, indexC);
+        if (!normal) continue;
 
         addEdge(indexA, indexB, normal);
         addEdge(indexB, indexC, normal);
@@ -186,9 +187,8 @@ function calculateFaceNormal(
     positions: Float32Array,
     indexA: number,
     indexB: number,
-    indexC: number,
-    triangleIndex: number
-): [number, number, number] {
+    indexC: number
+): [number, number, number] | undefined {
     const offsetA = indexA * 3;
     const offsetB = indexB * 3;
     const offsetC = indexC * 3;
@@ -206,7 +206,7 @@ function calculateFaceNormal(
     const z = abX * acY - abY * acX;
     const length = Math.hypot(x, y, z);
     if (!Number.isFinite(length) || length < 1e-12) {
-        throw new RangeError(`Triangle ${triangleIndex} has a degenerate or invalid face normal.`);
+        return undefined;
     }
     return [x / length, y / length, z / length];
 }

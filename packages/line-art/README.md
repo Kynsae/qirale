@@ -54,10 +54,10 @@ effect.dispose();
 context can skip those state queries with `render(frame, { preserveState: false })`; the host must
 then establish the state required by its next render pass.
 
-`LineArtMesh.positions` contains model-local XYZ values. Indices must describe non-empty,
-non-degenerate triangles and use `Uint16Array` or `Uint32Array`. Mesh boundaries and view silhouettes
-are always eligible for strokes. The crease threshold only controls shared edges with two adjacent
-faces.
+`LineArtMesh.positions` contains model-local XYZ values. Indices must describe non-empty triangles
+and use `Uint16Array` or `Uint32Array`. Degenerate triangles are ignored when building strokes. Mesh
+boundaries and view silhouettes are always eligible for strokes. The crease threshold only controls
+shared edges with two adjacent faces.
 
 ### Options
 
@@ -183,8 +183,8 @@ drawing its opaque scene.
 
 Create one effect for a mesh set, reuse it across frames, update style with `setOptions()`, and call
 `dispose()` when that mesh set is no longer rendered. Construction validates mesh arrays and
-compiles WebGL2 shaders. Invalid mesh data, degenerate face normals, unsupported context state, GPU
-allocation failures, invalid frame values, and invalid options throw errors for the host to handle.
+compiles WebGL2 shaders. Invalid mesh data, unsupported context state, GPU allocation failures,
+invalid frame values, and invalid options throw errors for the host to handle.
 Calls after disposal throw an error. The host should recreate the effect after a WebGL context
 restoration.
 
