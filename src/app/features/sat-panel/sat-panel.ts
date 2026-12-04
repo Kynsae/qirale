@@ -229,7 +229,7 @@ export class SatPanel {
                 icon: "orbit",
                 items: [
                     {
-                        name: "orbital_regime",
+                        name: "orbital regime",
                         description: "Category of orbit based on its altitude and shape.",
                         value: satellite?.orbitalRegime
                     },
@@ -241,13 +241,13 @@ export class SatPanel {
                     },
                     {
                         name: "periapsis",
-                        description: "Lowest altitude in the orbit.",
+                        description: "Nearest point in the orbit from the central body.",
                         value: satellite?.periapsis,
                         unit: "KM"
                     },
                     {
                         name: "apoapsis",
-                        description: "Highest altitude in the orbit.",
+                        description: "Farthest point in the orbit from the central body.",
                         value: satellite?.apoapsis,
                         unit: "KM"
                     },
@@ -259,7 +259,7 @@ export class SatPanel {
                     },
                     {
                         name: "eccentricity",
-                        description: "How much the orbit differs from a circle.",
+                        description: "Define the shape of the orbit (0=circular, Less than 1=elliptical)",
                         value: satellite?.eccentricity
                     }
                 ]
@@ -269,22 +269,22 @@ export class SatPanel {
                 icon: "book",
                 items: [
                     {
-                        name: "cospar_id",
+                        name: "cospar id",
                         description: "International identifier assigned to the space object.",
                         value: satellite?.id
                     },
                     {
-                        name: "norad_id",
+                        name: "norad id",
                         description: "Catalog number assigned by NORAD.",
                         value: satellite?.noradId
                     },
                     {
-                        name: "launch_date",
+                        name: "launch date",
                         description: "Date the satellite was launched.",
                         value: this.formatDate(satellite?.launchDate)
                     },
                     {
-                        name: "launch_site",
+                        name: "launch site",
                         description: "Location from which the satellite was launched.",
                         value: satellite?.launchSite
                     }
@@ -295,18 +295,18 @@ export class SatPanel {
                 icon: "cube",
                 items: [
                     {
-                        name: "mean_anomaly",
+                        name: "mean anomaly",
                         description: "Orbital angle used to locate the satellite at its epoch.",
                         value: satellite?.meanAnomaly
                     },
                     {
-                        name: "mean_motion",
+                        name: "mean motion",
                         description: "Number of orbits completed per day.",
                         value: satellite?.meanMotion
                     },
                     {
                         name: "revolution",
-                        description: "Orbit count at the element set's reference time.",
+                        description: "The number of orbits the object has completed at Epoch Time.",
                         value: satellite?.revAtEpoch
                     },
                     {

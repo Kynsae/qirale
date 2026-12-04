@@ -11,7 +11,7 @@ export interface Satellite {
     type: SatelliteType;
     name: string;
     network: SatelliteNetwork;
-    countryCode: string;
+    owner: string;
     launchDate: string;
     launchSite: string;
     period: number | null;
