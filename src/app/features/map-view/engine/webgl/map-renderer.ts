@@ -109,6 +109,7 @@ export class MapRenderer implements MapRendererPort {
     private isFailed = false;
     private isViewActive = true;
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
+    private selectedSatelliteCatalogIndex: number | null = null;
     private centeredSatelliteCatalogIndex: number | null = null;
     private followedSatelliteCatalogIndex: number | null = null;
     private followTargetInitialized = false;
@@ -308,7 +309,14 @@ export class MapRenderer implements MapRendererPort {
      */
     setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.isFailed || this.isDestroyed) return;
+        if (this.selectedSatelliteCatalogIndex === catalogIndex) return;
+
+        this.selectedSatelliteCatalogIndex = catalogIndex;
         this.satelliteLayer.setSelectedSatelliteCatalogIndex(catalogIndex);
+        if (catalogIndex !== null && this.coverageEnabled) {
+            this.satelliteCoverageLayer.reveal(performance.now());
+        }
+        this.invalidateMarkers();
     }
 
     /**

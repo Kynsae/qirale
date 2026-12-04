@@ -187,6 +187,19 @@ export class SatelliteCoverageLayer {
     }
 
     /**
+     * Reveals coverage for a newly selected satellite.
+     * @param time - Time used by this operation.
+     */
+    reveal(time: number): void {
+        if (this.targetOpacity === 0) return;
+
+        this.transitionStartOpacity = 0;
+        this.opacity = 0;
+        this.targetOpacity = 1;
+        this.transitionStartTime = time;
+    }
+
+    /**
      * Advances transition.
      * @param time - Time used by this operation.
      */

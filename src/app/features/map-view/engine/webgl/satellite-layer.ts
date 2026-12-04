@@ -116,6 +116,7 @@ export class SatelliteLayer {
     private satellitePositions: Float32Array<ArrayBufferLike> = new Float32Array(0);
     private satelliteState = new Float32Array(0);
     private satelliteOpacities = new Float32Array(0);
+    private satelliteTargetPointSizes = new Float32Array(0);
     private activeSatelliteMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteValidPositionMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteCatalogIndices: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
@@ -359,6 +360,9 @@ export class SatelliteLayer {
         const opacities = satelliteLayoutUnchanged
             ? this.satelliteOpacities
             : new Float32Array(snapshotSatelliteCount);
+        const targetPointSizes = satelliteLayoutUnchanged
+            ? this.satelliteTargetPointSizes
+            : new Float32Array(snapshotSatelliteCount);
         const activeStateChanged =
             !satelliteLayoutUnchanged || this.satelliteStateRevision !== snapshot.revision;
         let satelliteStateChanged = !satelliteLayoutUnchanged;
@@ -373,26 +377,37 @@ export class SatelliteLayer {
                     this.selectedSatelliteCatalogIndex === null ? isActive : isSelected;
                 const targetEmphasis = isEmphasized ? 1 : 0;
                 const targetSelection = isSelected ? 1 : 0;
+                const targetPointSize = this.getPointSize(isSelected, isEmphasized);
+                const targetOpacity = this.getOpacity(isSelected, isEmphasized);
                 if (
                     satelliteLayoutUnchanged &&
                     (satelliteState[stateOffset] !== targetEmphasis ||
-                        satelliteState[stateOffset + 2] !== targetSelection)
+                        satelliteState[stateOffset + 2] !== targetSelection ||
+                        Math.abs(satelliteState[stateOffset + 1] - targetPointSize) >= 0.002 ||
+                        Math.abs(opacities[satellite] - targetOpacity) >= 0.002)
                 ) {
                     this.queueAppearanceAnimation(satellite);
                 }
-                const targetPointSize = this.getPointSize(isSelected, isEmphasized);
                 if (
                     satelliteState[stateOffset] !== targetEmphasis ||
-                    satelliteState[stateOffset + 1] !== targetPointSize ||
                     satelliteState[stateOffset + 2] !== targetSelection
                 ) {
                     satelliteStateChanged = true;
                 }
                 satelliteState[stateOffset] = targetEmphasis;
-                satelliteState[stateOffset + 1] = targetPointSize;
                 satelliteState[stateOffset + 2] = targetSelection;
+                targetPointSizes[satellite] = targetPointSize;
+                if (
+                    !satelliteLayoutUnchanged ||
+                    Math.abs(satelliteState[stateOffset + 1] - targetPointSize) < 0.002
+                ) {
+                    if (satelliteState[stateOffset + 1] !== targetPointSize) {
+                        satelliteState[stateOffset + 1] = targetPointSize;
+                        satelliteStateChanged = true;
+                    }
+                }
                 if (!satelliteLayoutUnchanged) {
-                    opacities[satellite] = this.getOpacity(isSelected, isEmphasized);
+                    opacities[satellite] = targetOpacity;
                 }
             }
             const validPosition = snapshot.validPositionMask[satellite] ? 1 : 0;
@@ -435,6 +450,7 @@ export class SatelliteLayer {
         this.satellitePositions = snapshot.positions;
         this.satelliteState = satelliteState;
         this.satelliteOpacities = opacities;
+        this.satelliteTargetPointSizes = targetPointSizes;
         this.activeSatelliteMask = snapshot.activeSatelliteMask;
         this.satelliteValidPositionMask = snapshot.validPositionMask;
         this.satelliteCatalogIndices = snapshot.catalogIndices;
@@ -640,21 +656,28 @@ export class SatelliteLayer {
             const selectedFlag = isSelected ? 1 : 0;
             const targetOpacity = this.getOpacity(isSelected, isEmphasized);
             const targetPointSize = this.getPointSize(isSelected, isEmphasized);
+            let appearanceNeedsAnimation = false;
             if (Math.abs(this.satelliteOpacities[index] - targetOpacity) >= 0.002) {
-                this.queueAppearanceAnimation(index);
+                appearanceNeedsAnimation = true;
             } else if (this.satelliteOpacities[index] !== targetOpacity) {
                 this.satelliteOpacities[index] = targetOpacity;
                 opacityChanged = true;
             }
+            if (Math.abs(this.satelliteState[stateOffset + 1] - targetPointSize) >= 0.002) {
+                appearanceNeedsAnimation = true;
+            } else if (this.satelliteState[stateOffset + 1] !== targetPointSize) {
+                this.satelliteState[stateOffset + 1] = targetPointSize;
+                satelliteStateChanged = true;
+            }
+            this.satelliteTargetPointSizes[index] = targetPointSize;
+            if (appearanceNeedsAnimation) this.queueAppearanceAnimation(index);
             if (
                 this.satelliteState[stateOffset] === (isEmphasized ? 1 : 0) &&
-                this.satelliteState[stateOffset + 1] === targetPointSize &&
                 this.satelliteState[stateOffset + 2] === selectedFlag
             ) {
                 continue;
             }
             this.satelliteState[stateOffset] = isEmphasized ? 1 : 0;
-            this.satelliteState[stateOffset + 1] = targetPointSize;
             this.satelliteState[stateOffset + 2] = selectedFlag;
             satelliteStateChanged = true;
         }
@@ -1365,6 +1388,7 @@ export class SatelliteLayer {
 
         const blend = 1 - Math.exp(-elapsed / SATELLITE_APPEARANCE_SMOOTHING_MS);
         const changedIndices: number[] = [];
+        const changedPointSizeIndices: number[] = [];
         let cursor = 0;
         while (cursor < this.appearanceAnimationIndices.length) {
             const index = this.appearanceAnimationIndices[cursor];
@@ -1373,19 +1397,34 @@ export class SatelliteLayer {
             const isEmphasized = this.satelliteState[stateOffset] > 0.5;
             const isSelected = this.satelliteState[stateOffset + 2] > 0.5;
             const targetOpacity = this.getOpacity(isSelected, isEmphasized);
+            const targetPointSize = this.satelliteTargetPointSizes[index];
             const currentOpacity = this.satelliteOpacities[index];
             const remainingOpacity = targetOpacity - currentOpacity;
             const nextOpacity =
                 Math.abs(remainingOpacity) < 0.002
                     ? targetOpacity
                     : currentOpacity + remainingOpacity * blend;
+            const currentPointSize = this.satelliteState[stateOffset + 1];
+            const remainingPointSize = targetPointSize - currentPointSize;
+            const nextPointSize =
+                Math.abs(remainingPointSize) < 0.002
+                    ? targetPointSize
+                    : currentPointSize + remainingPointSize * blend;
             if (nextOpacity !== currentOpacity) {
                 this.satelliteOpacities[index] = nextOpacity;
                 changedIndices.push(index);
             }
+            if (nextPointSize !== currentPointSize) {
+                this.satelliteState[stateOffset + 1] = nextPointSize;
+                changedPointSizeIndices.push(index);
+            }
 
-            if (Math.abs(targetOpacity - nextOpacity) < 0.002) {
+            if (
+                Math.abs(targetOpacity - nextOpacity) < 0.002 &&
+                Math.abs(targetPointSize - nextPointSize) < 0.002
+            ) {
                 this.satelliteOpacities[index] = targetOpacity;
+                this.satelliteState[stateOffset + 1] = targetPointSize;
                 this.appearanceAnimationMask[index] = 0;
                 const lastIndex = this.appearanceAnimationIndices.pop();
                 if (cursor < this.appearanceAnimationIndices.length && lastIndex !== undefined) {
@@ -1397,10 +1436,28 @@ export class SatelliteLayer {
         }
 
         this.appearanceAnimationActive = this.appearanceAnimationIndices.length > 0;
-        if (changedIndices.length === 0) return;
+        if (changedIndices.length === 0 && changedPointSizeIndices.length === 0) return;
 
-        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteOpacityBuffer);
-        if (changedIndices.length <= 16) {
+        if (changedPointSizeIndices.length > 0) {
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteStateBuffer);
+            if (changedPointSizeIndices.length <= 16) {
+                for (const index of changedPointSizeIndices) {
+                    const stateOffset = index * SATELLITE_STATE_STRIDE + 1;
+                    this.gl.bufferSubData(
+                        this.gl.ARRAY_BUFFER,
+                        stateOffset * Float32Array.BYTES_PER_ELEMENT,
+                        this.satelliteState.subarray(stateOffset, stateOffset + 1)
+                    );
+                }
+            } else {
+                this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.satelliteState);
+            }
+        }
+
+        if (changedIndices.length > 0) {
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteOpacityBuffer);
+        }
+        if (changedIndices.length > 0 && changedIndices.length <= 16) {
             for (const index of changedIndices) {
                 this.gl.bufferSubData(
                     this.gl.ARRAY_BUFFER,
@@ -1408,7 +1465,7 @@ export class SatelliteLayer {
                     this.satelliteOpacities.subarray(index, index + 1)
                 );
             }
-        } else {
+        } else if (changedIndices.length > 16) {
             this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.satelliteOpacities);
         }
     }
