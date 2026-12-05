@@ -76,6 +76,13 @@ export class MapControls {
     protected readonly hasUserLocation = computed(
         () => this.userLocationManager.location() !== null
     );
+    protected readonly isSelectedSatelliteTracked = computed(() => {
+        const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+        return (
+            selectedCatalogIndex !== null &&
+            this.satellitePositions.followedSatelliteCatalogIndex() === selectedCatalogIndex
+        );
+    });
     protected readonly resetTimeDisabled = computed(() => {
         if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1)
             return false;
@@ -152,9 +159,18 @@ export class MapControls {
     }
 
     /**
-     * Follows the selected satellite.
+     * Toggles following the selected satellite.
      */
-    protected trackSelectedSatellite(): void {
+    protected toggleSelectedSatelliteTracking(): void {
+        const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+        if (
+            selectedCatalogIndex !== null &&
+            this.satellitePositions.followedSatelliteCatalogIndex() === selectedCatalogIndex
+        ) {
+            this.mapApi.stopFollowingSatellite();
+            return;
+        }
+
         const satellite = this.satellitePositions.selectedSatellite();
         if (satellite) this.mapApi.followSatellite(satellite.id);
     }

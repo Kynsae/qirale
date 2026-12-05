@@ -177,7 +177,8 @@
         }
 
         &--tracking {
-            color: var(--accent-400);
+            color: var(--accent-400) !important;
+            background-color: var(--accent-100) !important;
         }
 
         &--passive {
@@ -187,10 +188,6 @@
         &:hover {
             color: var(--surface-800);
             background-color: var(--surface-200);
-        }
-
-        &--tracking:hover {
-            color: var(--accent-400);
         }
     }
 }

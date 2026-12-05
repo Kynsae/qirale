@@ -25,15 +25,25 @@
 
         <div class="box box--search-adjacent">
             <app-svg-viewer
-                (click)="trackSelectedSatellite()"
+                (click)="toggleSelectedSatelliteTracking()"
                 (mouseenter)="
-                    onTimeControlMouseEnter($event, 'Follow the satellite along its orbit.')
+                    onTimeControlMouseEnter(
+                        $event,
+                        isSelectedSatelliteTracked()
+                            ? 'Stop following the satellite.'
+                            : 'Follow the satellite along its orbit.'
+                    )
                 "
                 (mouseleave)="onTimeControlMouseLeave()"
                 [class.box__el--disabled]="!satellitePositions.selectedSatellite()"
-                [class.box__el--tracking]="satellitePositions.isTracking()"
+                [class.box__el--tracking]="isSelectedSatelliteTracked()"
                 class="icon-xs box__el"
                 icon="focus"
+            />
+
+            <app-svg-viewer
+                class="icon-xs box__el"
+                icon="loop"
             />
 
             <app-svg-viewer
