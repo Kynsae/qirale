@@ -24,7 +24,7 @@
     background-color: var(--surface-050);
     border: 1px solid var(--surface-300);
     border-radius: 15px;
-    backdrop-filter: blur(5px);
+    backdrop-filter: blur(var(--blur-interface));
     box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
 
     transform: scale(1);

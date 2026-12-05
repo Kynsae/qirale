@@ -31,4 +31,6 @@
     --border-radius-md: calc(var(--border-radius) - var(--space-xs));
     --border-radius-sm: calc(var(--border-radius) - var(--space-sm));
     --border-radius-xs: calc(var(--border-radius) - var(--space-md));
+
+    --blur-interface: 5px;
 }

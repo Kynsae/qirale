@@ -30,7 +30,7 @@
         background: var(--surface-050);
         color: var(--surface-700);
         text-align: center;
-        backdrop-filter: blur(10px);
+        backdrop-filter: blur(var(--blur-interface));
         white-space: nowrap;
         pointer-events: none;
     }
@@ -48,7 +48,7 @@
         background: var(--surface-050);
         color: var(--surface-700);
         font-size: 12px;
-        backdrop-filter: blur(10px);
+        backdrop-filter: blur(var(--blur-interface));
         pointer-events: none;
     }
 }

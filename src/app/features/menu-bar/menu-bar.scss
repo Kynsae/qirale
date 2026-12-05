@@ -5,7 +5,7 @@
     padding: var(--space-xs);
     background-color: var(--surface-050);
     border-bottom: 1px solid var(--surface-200);
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(var(--blur-interface));
 }
 
 .app-logo {

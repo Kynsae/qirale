@@ -29,7 +29,7 @@
     background-color: var(--surface-050);
     border: 1px solid var(--surface-300);
 
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(var(--blur-interface));
     overflow-y: auto;
 
     transition: modal(width);
@@ -56,7 +56,7 @@
         background-color: var(--surface-050);
         border: 1px solid var(--surface-300);
         padding: var(--space-xs);
-        backdrop-filter: blur(10px);
+        backdrop-filter: blur(var(--blur-interface));
         cursor: pointer;
         color: inherit;
 

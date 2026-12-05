@@ -45,6 +45,7 @@
     position: fixed;
     left: var(--space-sm);
     background-color: var(--surface-050);
+    backdrop-filter: blur(var(--blur-interface));
     border: 1px solid var(--surface-300);
     border-radius: var(--border-radius);
     cursor: text;
@@ -105,7 +106,7 @@
 
     padding: var(--space-xs);
 
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(var(--blur-interface));
 
     &.box--search-adjacent {
         position: fixed;
