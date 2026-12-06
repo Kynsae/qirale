@@ -118,6 +118,15 @@ export const APP_ICONS = {
             fill: "currentColor"
         }
     ],
+    orbit_predict: [
+        {
+            d: "M20.8 10a9 9 0 0 1 0 4m-2 4a9 9 0 0 1-2.7 2m0-16a9 9 0 0 1 2.6 2M12 21a9 9 0 1 1 0-18"
+        },
+        {
+            d: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+            fill: "currentColor"
+        }
+    ],
     layers: [
         {
             d: "m20.1 16-4.9 3a6 6 0 0 1-6.4 0l-4.9-3"

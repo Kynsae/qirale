@@ -152,6 +152,14 @@ export class MapControls {
     }
 
     /**
+     * Handles map tool mouse enter events.
+     */
+    protected onMapToolMouseEnter(event: MouseEvent, text: string): void {
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        this.tooltipManager.show(text, rect, TooltipAlignment.BOTTOM);
+    }
+
+    /**
      * Handles time control mouse leave events.
      */
     protected onTimeControlMouseLeave(): void {
