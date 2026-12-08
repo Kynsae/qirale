@@ -17,7 +17,6 @@ const MAX_ROTATION_VELOCITY = 2.9;
 const MAX_ZOOM_VELOCITY = 2.5;
 const VELOCITY_EPSILON = 0.015;
 const AUTO_ROTATION_SPEED = 0.06;
-const DYNAMIC_FRAME_INTERVAL_MS = 1000 / 30;
 
 /**
  * Converts pointer, wheel, and keyboard input into eased camera motion.
@@ -31,8 +30,6 @@ export class OrbitControls {
     private pitchVelocity = 0;
     private zoomVelocity = 0;
     private animationFrame?: number;
-    private forceNextFrame = true;
-    private lastRenderedFrameTime = 0;
     private focusTransitionActive = false;
     private isDestroyed = false;
 
@@ -228,21 +225,6 @@ export class OrbitControls {
         this.animationFrame = undefined;
         if (this.isDestroyed) return;
 
-        const forceFrame = this.forceNextFrame;
-        this.forceNextFrame = false;
-        // Focus transitions use the same full frame rate as direct pointer interaction.
-        const userAnimationActive =
-            this.pointers.size > 0 || this.hasInertia || this.focusTransitionActive;
-        if (
-            !forceFrame &&
-            !userAnimationActive &&
-            time - this.lastRenderedFrameTime < DYNAMIC_FRAME_INTERVAL_MS
-        ) {
-            this.scheduleContinuousAnimation();
-            return;
-        }
-        this.lastRenderedFrameTime = time;
-
         const elapsed = this.lastFrameTime === 0 ? 1 / 60 : (time - this.lastFrameTime) / 1000;
         const deltaSeconds = Math.min(Math.max(elapsed, 0), 0.05);
         this.lastFrameTime = time;
@@ -259,7 +241,7 @@ export class OrbitControls {
                 this.pitchVelocity *= damping;
                 this.zoomVelocity *= damping;
             }
-            // Pause idle spin so the focus target can settle and restore the idle frame cap.
+            // Pause idle spin so the focus target can settle.
             if (!this.focusTransitionActive) {
                 this.camera.rotate(AUTO_ROTATION_SPEED * deltaSeconds, 0);
             }
@@ -339,7 +321,6 @@ export class OrbitControls {
      */
     private scheduleAnimation(): void {
         if (this.isDestroyed || document.hidden) return;
-        this.forceNextFrame = true;
         this.scheduleContinuousAnimation();
     }
 
