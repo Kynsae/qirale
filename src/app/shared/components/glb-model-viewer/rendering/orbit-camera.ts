@@ -5,7 +5,7 @@ const MAX_ZOOM = 3.5;
 const SMOOTHING_RATE = 17;
 const FOCUS_SMOOTHING_RATE = 3.5;
 const MAX_ELEVATION_RADIANS = (30 * Math.PI) / 180;
-const DEFAULT_YAW = -0.35;
+const DEFAULT_YAW = 0;
 const DEFAULT_PITCH = -0.4;
 const SETTLED_EPSILON = 0.0001;
 
