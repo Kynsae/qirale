@@ -33,6 +33,14 @@ export interface SatelliteModelDefinition {
  */
 export const SATELLITE_MODEL_MANIFEST = [
     { src: "data/iss.glb", target: { kind: "cosparIds", ids: ["1998-067A"] } },
+    { src: "data/landsat_8.glb", target: { kind: "cosparIds", ids: ["2013-008A"] } },
+    {
+        src: "data/hubble.glb",
+        target: {
+            kind: "cosparIds",
+            ids: ["2025-135AL", "2025-135AP", "2025-135BS", "2025-135BT"]
+        }
+    },
     { src: "data/starlink.glb", target: { kind: "constellation", id: "STARLINK" } }
 ] as const satisfies readonly SatelliteModelDefinition[];
 
