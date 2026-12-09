@@ -6,6 +6,10 @@ creates a new UV atlas, bakes the materials' color into a PNG, and assigns one
 new material to the result.
 """
 
+from array import array
+import math
+import os
+
 import bpy
 
 
@@ -24,9 +28,17 @@ BAKE_SAMPLES = 16
 # appearance will not respond to new lighting in the same way as the originals.
 BAKE_MODE = "BASE_COLOR"  # "BASE_COLOR" or "COMBINED"
 
-# Blender's // path is relative to the current .blend file. Save the .blend
-# first, or replace this with an absolute path such as r"C:\\exports\\atlas.png".
-OUTPUT_IMAGE = "//baked_atlas.png"
+# Group adjacent faces with similar baked colors into larger UV islands, then
+# quantize the final colors. Higher levels allow larger color differences and
+# sharper bends, which can reduce islands but cause more texture stretching.
+# 0 = off; 1 = light; 5 = strongest.
+OPTIMIZATION_LEVEL = 2
+OPTIMIZATION_COLOR_STEPS = (0, 192, 128, 64, 32, 16)
+OPTIMIZATION_COLOR_THRESHOLDS = (0.0, 0.015, 0.03, 0.06, 0.12, 0.24)
+
+# Keep the default out of the drive root when the .blend file is stored there.
+# Replace with another absolute path or a Blender // path if preferred.
+OUTPUT_IMAGE = os.path.join(os.path.expanduser("~"), "baked_atlas.png")
 
 OUTPUT_OBJECT_NAME = "Baked_Combined_Mesh"
 OUTPUT_MATERIAL_NAME = "Baked_Atlas_Material"
@@ -92,6 +104,24 @@ def preserve_active_uv(mesh, destination_name):
             copied_layer.data[index].uv = loop_uv.uv
     mesh.uv_layers.active = copied_layer
     copied_layer.active_render = True
+
+
+def set_active_uv_layer(mesh, layer_name):
+    """Select a UV layer by name and fail clearly if Blender cannot activate it."""
+    if not isinstance(layer_name, str) or not layer_name.strip():
+        available = ", ".join(layer.name or "<unnamed>" for layer in mesh.uv_layers)
+        raise RuntimeError(
+            "Cannot activate a UV layer with an empty name. "
+            f"Available UV layers: {available or '<none>'}."
+        )
+    layer_index = mesh.uv_layers.find(layer_name)
+    if layer_index < 0:
+        raise RuntimeError(f'UV layer "{layer_name}" is missing from the mesh.')
+    mesh.uv_layers.active_index = layer_index
+    active_layer = mesh.uv_layers.active
+    if active_layer is None or active_layer.name != layer_name:
+        raise RuntimeError(f'Could not activate UV layer "{layer_name}".')
+    return active_layer
 
 
 def smart_project_uvs():
@@ -224,11 +254,234 @@ def make_output_material(image, combined_appearance=False):
     return material
 
 
+def linear_to_srgb(value):
+    if value <= 0.0031308:
+        return 12.92 * value
+    return 1.055 * (value ** (1.0 / 2.4)) - 0.055
+
+
+def srgb_to_linear(value):
+    if value <= 0.04045:
+        return value / 12.92
+    return ((value + 0.055) / 1.055) ** 2.4
+
+
+def sample_face_colors(image, mesh, uv_layer):
+    """Estimate each face's color from the first atlas bake in sRGB space."""
+    width, height = image.size
+    pixels = array("f", [0.0]) * (width * height * 4)
+    image.pixels.foreach_get(pixels)
+    face_colors = array("f", [0.0]) * (len(mesh.polygons) * 3)
+
+    def sample_uv(uv):
+        x = min(width - 1, max(0, int(uv.x * width)))
+        y = min(height - 1, max(0, int(uv.y * height)))
+        offset = (y * width + x) * 4
+        return tuple(
+            linear_to_srgb(max(0.0, min(1.0, pixels[offset + channel])))
+            for channel in range(3)
+        )
+
+    uv_data = uv_layer.data
+    for polygon in mesh.polygons:
+        coordinates = [uv_data[index].uv.copy() for index in polygon.loop_indices]
+        if not coordinates:
+            continue
+        center = sum(coordinates[1:], coordinates[0].copy()) / len(coordinates)
+        samples = [sample_uv(center)]
+        for coordinate in coordinates:
+            # Sample inside the face to avoid reading neighboring atlas pixels
+            # from the edge of an island.
+            samples.append(sample_uv((center + coordinate) * 0.5))
+
+        offset = polygon.index * 3
+        sample_count = len(samples)
+        for channel in range(3):
+            face_colors[offset + channel] = sum(
+                sample[channel] for sample in samples
+            ) / sample_count
+
+    return face_colors
+
+
+def mark_color_similarity_seams(mesh, face_colors, optimization_level):
+    """Keep shared edges inside similar-color regions and cut the rest."""
+    angle_limit = UV_ANGLE_LIMIT + (
+        math.pi - UV_ANGLE_LIMIT
+    ) * optimization_level / 5
+    color_threshold = OPTIMIZATION_COLOR_THRESHOLDS[optimization_level]
+    edge_to_polygons = {}
+    edge_lookup = {
+        tuple(sorted(edge.vertices)): edge
+        for edge in mesh.edges
+    }
+
+    for polygon in mesh.polygons:
+        for edge_key in polygon.edge_keys:
+            key = tuple(sorted(edge_key))
+            edge_to_polygons.setdefault(key, []).append(polygon.index)
+
+    for edge in mesh.edges:
+        edge.use_seam = False
+
+    for key, polygon_indices in edge_to_polygons.items():
+        if len(polygon_indices) < 2:
+            continue
+
+        should_cut = False
+        for first_index in range(len(polygon_indices)):
+            first = mesh.polygons[polygon_indices[first_index]]
+            first_color_offset = first.index * 3
+            for second_index in range(first_index + 1, len(polygon_indices)):
+                second = mesh.polygons[polygon_indices[second_index]]
+                if first.normal.angle(second.normal) > angle_limit:
+                    should_cut = True
+                    break
+
+                second_color_offset = second.index * 3
+                color_distance_squared = sum(
+                    (
+                        face_colors[first_color_offset + channel]
+                        - face_colors[second_color_offset + channel]
+                    ) ** 2
+                    for channel in range(3)
+                )
+                if color_distance_squared > 3 * color_threshold ** 2:
+                    should_cut = True
+                    break
+
+            if should_cut:
+                break
+
+        if should_cut:
+            edge_lookup[key].use_seam = True
+
+
+def unwrap_and_pack_by_color(
+    obj,
+    atlas_uv_name,
+    source_uv_name,
+    face_colors,
+    optimization_level,
+):
+    """Unwrap connected, similarly-colored faces into fewer UV islands."""
+    mesh = obj.data
+    mark_color_similarity_seams(mesh, face_colors, optimization_level)
+    mesh.update()
+    set_active_uv_layer(mesh, atlas_uv_name)
+    select_only([obj])
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit_mesh = bpy.context.edit_object.data
+    set_active_uv_layer(edit_mesh, atlas_uv_name)
+    bpy.ops.mesh.select_all(action="SELECT")
+
+    def unwrap_and_pack():
+        margin = UV_PACK_MARGIN_PIXELS / ATLAS_SIZE
+        result = bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=margin)
+        if "FINISHED" not in result:
+            raise RuntimeError("Could not unwrap the color-grouped UV regions.")
+        result = bpy.ops.uv.pack_islands(margin=margin)
+        if "FINISHED" not in result:
+            raise RuntimeError("Could not pack the color-grouped UV islands.")
+
+    try:
+        window = bpy.context.window
+        if window:
+            view_area = next(
+                (area for area in window.screen.areas if area.type == "VIEW_3D"),
+                None,
+            )
+            if view_area:
+                region = next(
+                    (region for region in view_area.regions if region.type == "WINDOW"),
+                    None,
+                )
+                if region:
+                    with bpy.context.temp_override(
+                        window=window,
+                        screen=window.screen,
+                        area=view_area,
+                        region=region,
+                    ):
+                        unwrap_and_pack()
+                else:
+                    unwrap_and_pack()
+            else:
+                unwrap_and_pack()
+        else:
+            unwrap_and_pack()
+    finally:
+        bpy.ops.object.mode_set(mode="OBJECT")
+        set_active_uv_layer(obj.data, source_uv_name)
+
+
+def make_color_quantization_lut(color_steps):
+    """Map each 8-bit linear channel value to a quantized sRGB color."""
+    lut = array("f")
+    for sample in range(256):
+        linear_value = sample / 255.0
+        srgb_value = linear_to_srgb(linear_value)
+        quantized_srgb = round(srgb_value * (color_steps - 1)) / (color_steps - 1)
+        lut.append(srgb_to_linear(quantized_srgb))
+    return lut
+
+
+def optimize_atlas_image(image, level):
+    """Quantize baked RGB channels in chunks while preserving alpha."""
+    color_steps = OPTIMIZATION_COLOR_STEPS[level]
+    lut = make_color_quantization_lut(color_steps)
+    width, height = image.size
+    pixels = array("f", [0.0]) * (width * height * 4)
+    image.pixels.foreach_get(pixels)
+
+    rows_per_chunk = 64
+    for first_row in range(0, height, rows_per_chunk):
+        last_row = min(first_row + rows_per_chunk, height)
+        first_pixel = first_row * width
+        last_pixel = last_row * width
+        for pixel in range(first_pixel, last_pixel):
+            offset = pixel * 4
+            for channel in range(3):
+                value = max(0.0, min(1.0, pixels[offset + channel]))
+                lut_index = int(value * 255.0 + 0.5)
+                pixels[offset + channel] = lut[lut_index]
+
+        progress = 90 + int(4 * last_row / height)
+        yield progress, f"Merging similar colors ({last_row}/{height} rows)"
+
+    image.pixels.foreach_set(pixels)
+    image.update()
+
+
+def save_atlas_image(image):
+    """Save the baked PNG and report its resolved path if writing fails."""
+    output_path = os.path.abspath(
+        os.path.expanduser(bpy.path.abspath(OUTPUT_IMAGE))
+    )
+    try:
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        image.filepath_raw = output_path
+        image.file_format = "PNG"
+        image.save()
+    except (OSError, RuntimeError) as error:
+        raise RuntimeError(
+            f'Could not save the atlas PNG to "{output_path}". '
+            "Change OUTPUT_IMAGE near the top of the script to a writable path. "
+            f"Blender reported: {error}"
+        ) from error
+
+
 def bake_job():
     require_object_mode()
 
     if BAKE_MODE not in {"BASE_COLOR", "COMBINED"}:
         raise RuntimeError('BAKE_MODE must be "BASE_COLOR" or "COMBINED".')
+    if (
+        not isinstance(OPTIMIZATION_LEVEL, int)
+        or OPTIMIZATION_LEVEL < 0
+        or OPTIMIZATION_LEVEL > 5
+    ):
+        raise RuntimeError("OPTIMIZATION_LEVEL must be an integer from 0 to 5.")
 
     source_objects = [
         obj for obj in bpy.context.selected_objects
@@ -292,7 +545,8 @@ def bake_job():
 
     yield 38, "Joining temporary copies"
     select_only(working_objects)
-    bpy.ops.object.join()
+    if len(working_objects) > 1:
+        bpy.ops.object.join()
     combined = bpy.context.view_layer.objects.active
     combined.name = OUTPUT_OBJECT_NAME
     combined.data.name = OUTPUT_OBJECT_NAME + "_Mesh"
@@ -301,24 +555,31 @@ def bake_job():
     # Bake in world space and leave the output object with identity transforms.
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # Smart UV Project creates a non-overlapping atlas for the joined mesh.
-    # Keep the common copy of the original active UVs for evaluating materials.
-    yield 48, "Creating atlas UVs"
-    atlas_uv = combined.data.uv_layers.new(name=OUTPUT_UV_NAME, do_init=False)
+    # Create an initial atlas for the first bake. At optimization levels above
+    # zero, its face colors guide a second unwrap that groups similar regions.
+    yield 48, "Creating initial atlas UVs"
+    atlas_uv_name = OUTPUT_UV_NAME
+    existing_combined_uv_names = {
+        layer.name for layer in combined.data.uv_layers
+    }
+    while atlas_uv_name in existing_combined_uv_names:
+        atlas_uv_name += "_"
+    atlas_uv = combined.data.uv_layers.new(name=atlas_uv_name, do_init=False)
     combined.data.uv_layers.active = atlas_uv
 
     bpy.ops.object.mode_set(mode="EDIT")
+    set_active_uv_layer(bpy.context.edit_object.data, atlas_uv_name)
     smart_project_uvs()
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    atlas_uv = combined.data.uv_layers.get(OUTPUT_UV_NAME)
+    atlas_uv = combined.data.uv_layers.get(atlas_uv_name)
     if atlas_uv is None or not atlas_uv.data:
         raise RuntimeError("The atlas UV map is missing or empty; no bake was saved.")
     if max((abs(item.uv.x) + abs(item.uv.y) for item in atlas_uv.data), default=0.0) < 1e-8:
         raise RuntimeError("The atlas UV map contains only zero coordinates; no bake was saved.")
 
     # Shader nodes that use the default UV output should still see the source
-    # UVs while baking. The bake operator uses OUTPUT_UV_NAME for its target.
+    # UVs while baking. The bake operator uses atlas_uv_name for its target.
     source_uv_layer = combined.data.uv_layers.get(source_uv_name)
     if source_uv_layer is None:
         raise RuntimeError("The original UV layer copy was lost while joining the meshes.")
@@ -357,15 +618,14 @@ def bake_job():
         else {"COLOR", "DIFFUSE", "DIRECT", "INDIRECT", "EMIT", "GLOSSY", "TRANSMISSION"}
     )
 
-    try:
-        yield 68, "Baking with Cycles (this stage can take a while)"
+    def perform_bake():
         bake_kwargs = {
             "type": "EMIT" if BAKE_MODE == "BASE_COLOR" else "COMBINED",
             "target": "IMAGE_TEXTURES",
             "use_clear": True,
             "margin": BAKE_MARGIN_PIXELS,
             "margin_type": "EXTEND",
-            "uv_layer": OUTPUT_UV_NAME,
+            "uv_layer": atlas_uv_name,
         }
         if bake_pass_filter is not None:
             bake_kwargs["pass_filter"] = bake_pass_filter
@@ -375,13 +635,35 @@ def bake_job():
                 "Blender cancelled the bake. The source objects are intact; "
                 "check the active UV map and material image targets."
             )
+
+    try:
+        yield 68, "Baking with Cycles (this stage can take a while)"
+        perform_bake()
+
+        if OPTIMIZATION_LEVEL > 0:
+            yield 73, "Sampling face colors to find similar regions"
+            face_colors = sample_face_colors(image, combined.data, atlas_uv)
+            yield 78, "Unwrapping and packing similar-color regions"
+            unwrap_and_pack_by_color(
+                combined,
+                atlas_uv_name,
+                source_uv_name,
+                face_colors,
+                OPTIMIZATION_LEVEL,
+            )
+            del face_colors
+            yield 84, "Rebaking the grouped UV atlas with Cycles"
+            perform_bake()
     finally:
         scene.render.engine = previous_engine
 
-    image.filepath_raw = bpy.path.abspath(OUTPUT_IMAGE)
-    image.file_format = "PNG"
-    yield 92, "Saving baked PNG"
-    image.save()
+    if OPTIMIZATION_LEVEL > 0:
+        yield 90, f"Optimizing baked colors (level {OPTIMIZATION_LEVEL}/5)"
+        for progress, message in optimize_atlas_image(image, OPTIMIZATION_LEVEL):
+            yield progress, message
+
+    yield 95, "Saving optimized PNG" if OPTIMIZATION_LEVEL else "Saving baked PNG"
+    save_atlas_image(image)
 
     # Replace the copied source materials with one portable Base Color material.
     output_material = make_output_material(
@@ -390,7 +672,7 @@ def bake_job():
     )
     combined.data.materials.clear()
     combined.data.materials.append(output_material)
-    atlas_uv = combined.data.uv_layers.get(OUTPUT_UV_NAME)
+    atlas_uv = combined.data.uv_layers.get(atlas_uv_name)
     combined.data.uv_layers.active = atlas_uv
     atlas_uv.active_render = True
     for polygon in combined.data.polygons:

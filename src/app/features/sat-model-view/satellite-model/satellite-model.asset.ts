@@ -33,7 +33,20 @@ export interface SatelliteModelDefinition {
  */
 export const SATELLITE_MODEL_MANIFEST = [
     { src: "data/iss.glb", target: { kind: "cosparIds", ids: ["1998-067A"] } },
-    { src: "data/landsat_8.glb", target: { kind: "cosparIds", ids: ["2013-008A"] } },
+    {
+        src: "data/landsat_1_2_3.glb",
+        target: { kind: "cosparIds", ids: ["1972-058A", "1975-004A", "1978-026A"] }
+    },
+    { 
+        src: "data/landsat_7.glb", target: { 
+            kind: "cosparIds", 
+            ids: ["1999-020A", "1984-021A"] 
+        } 
+    },
+    {
+        src: "data/landsat_8.glb",
+        target: { kind: "cosparIds", ids: ["2013-008A", "2021-088A"] }
+    },
     {
         src: "data/hubble.glb",
         target: {
