@@ -17,7 +17,7 @@ import bpy
 # Settings to adjust
 # -----------------------------------------------------------------------------
 
-ATLAS_SIZE = 4096
+ATLAS_SIZE = 3000
 UV_ANGLE_LIMIT = 1.4835299  # 85 degrees; higher values usually create fewer islands.
 UV_PACK_MARGIN_PIXELS = 16
 BAKE_MARGIN_PIXELS = 16
@@ -32,7 +32,7 @@ BAKE_MODE = "BASE_COLOR"  # "BASE_COLOR" or "COMBINED"
 # quantize the final colors. Higher levels allow larger color differences and
 # sharper bends, which can reduce islands but cause more texture stretching.
 # 0 = off; 1 = light; 5 = strongest.
-OPTIMIZATION_LEVEL = 2
+OPTIMIZATION_LEVEL = 4
 OPTIMIZATION_COLOR_STEPS = (0, 192, 128, 64, 32, 16)
 OPTIMIZATION_COLOR_THRESHOLDS = (0.0, 0.015, 0.03, 0.06, 0.12, 0.24)
 

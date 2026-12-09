@@ -33,6 +33,8 @@ export interface SatelliteModelDefinition {
  */
 export const SATELLITE_MODEL_MANIFEST = [
     { src: "data/iss.glb", target: { kind: "cosparIds", ids: ["1998-067A"] } },
+    { src: "data/suomi_npp.glb", target: { kind: "cosparIds", ids: ["2011-061A"] } },
+    { src: "data/swot.glb", target: { kind: "cosparIds", ids: ["2022-173A"] } },
     {
         src: "data/landsat_1_2_3.glb",
         target: { kind: "cosparIds", ids: ["1972-058A", "1975-004A", "1978-026A"] }
@@ -52,6 +54,22 @@ export const SATELLITE_MODEL_MANIFEST = [
         target: {
             kind: "cosparIds",
             ids: ["2025-135AL", "2025-135AP", "2025-135BS", "2025-135BT"]
+        }
+    },
+    {
+        src: "data/cygnss.glb",
+        target: {
+            kind: "cosparIds",
+            ids: [
+                "2016-078A",
+                "2016-078B",
+                "2016-078C",
+                "2016-078D",
+                "2016-078E",
+                "2016-078F",
+                "2016-078G",
+                "2016-078H"
+            ]
         }
     },
     { src: "data/starlink.glb", target: { kind: "constellation", id: "STARLINK" } }
