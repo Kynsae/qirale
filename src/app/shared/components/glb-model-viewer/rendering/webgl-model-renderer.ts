@@ -11,6 +11,7 @@ import { createProgram } from "./webgl-program";
 
 const MAX_RENDER_PIXEL_RATIO = 1.5;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
+const MATERIAL_OPACITY_SCALE = 0.35;
 const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
 
 /**
@@ -22,6 +23,7 @@ interface GpuMesh {
     texCoordBuffer: WebGLBuffer | undefined;
     baseColorTexture: WebGLTexture | undefined;
     materialColor: [number, number, number];
+    surfaceOpacity: number;
     indexCount: number;
 }
 
@@ -62,6 +64,7 @@ export class WebGLModelRenderer {
     private readonly uniformMaterialColor: WebGLUniformLocation;
     private readonly uniformBaseColorTexture: WebGLUniformLocation;
     private readonly uniformHasBaseColorTexture: WebGLUniformLocation;
+    private readonly uniformSurfaceOpacity: WebGLUniformLocation;
     private readonly uniformCenter: WebGLUniformLocation;
     private readonly uniformScale: WebGLUniformLocation;
     private readonly uniformYaw: WebGLUniformLocation;
@@ -166,6 +169,7 @@ export class WebGLModelRenderer {
             this.uniformMaterialColor = this.requireUniform("u_materialColor");
             this.uniformBaseColorTexture = this.requireUniform("u_baseColorTexture");
             this.uniformHasBaseColorTexture = this.requireUniform("u_hasBaseColorTexture");
+            this.uniformSurfaceOpacity = this.requireUniform("u_surfaceOpacity");
             for (const mesh of geometry) this.meshes.push(this.createMesh(mesh));
             const lineArtMeshes: LineArtMesh[] = geometry.map((mesh) => {
                 const positions = mesh.attributes["POSITION"];
@@ -243,31 +247,11 @@ export class WebGLModelRenderer {
         gl.uniform1f(this.uniformZoom, this.camera.zoom);
         gl.uniform1i(this.uniformBaseColorTexture, 0);
 
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        for (const mesh of this.meshes) {
-            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positionBuffer);
-            gl.enableVertexAttribArray(this.positionLocation);
-            gl.vertexAttribPointer(this.positionLocation, 3, gl.FLOAT, false, 0, 0);
-            if (mesh.texCoordBuffer) {
-                gl.bindBuffer(gl.ARRAY_BUFFER, mesh.texCoordBuffer);
-                gl.enableVertexAttribArray(this.texCoordLocation);
-                gl.vertexAttribPointer(this.texCoordLocation, 2, gl.FLOAT, false, 0, 0);
-            } else {
-                gl.disableVertexAttribArray(this.texCoordLocation);
-                gl.vertexAttrib2f(this.texCoordLocation, 0, 0);
-            }
-            gl.uniform3fv(this.uniformMaterialColor, mesh.materialColor);
-            gl.uniform1i(
-                this.uniformHasBaseColorTexture,
-                mesh.baseColorTexture && mesh.texCoordBuffer ? 1 : 0
-            );
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, mesh.baseColorTexture ?? null);
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
-            gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_INT, 0);
-        }
         gl.disable(gl.BLEND);
+        // Depth writes keep only the nearest visible face, preventing overdraw from changing color.
+        for (const mesh of this.meshes) {
+            if (mesh.surfaceOpacity > 0) this.drawMesh(mesh);
+        }
         this.depthTarget.present();
         const viewportWidth = this.canvas.width;
         const viewportHeight = this.canvas.height;
@@ -430,6 +414,7 @@ export class WebGLModelRenderer {
                 texCoordBuffer,
                 baseColorTexture,
                 materialColor: [factor[0], factor[1], factor[2]],
+                surfaceOpacity: clamp(factor[3] * MATERIAL_OPACITY_SCALE, 0, 1),
                 indexCount: mesh.indices.length
             };
         } catch (error) {
@@ -466,6 +451,34 @@ export class WebGLModelRenderer {
             new Uint8Array([255, 255, 255, 255])
         );
         return texture;
+    }
+
+    /**
+     * Draws one surface with its material and texture.
+     */
+    private drawMesh(mesh: GpuMesh): void {
+        const gl = this.gl;
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positionBuffer);
+        gl.enableVertexAttribArray(this.positionLocation);
+        gl.vertexAttribPointer(this.positionLocation, 3, gl.FLOAT, false, 0, 0);
+        if (mesh.texCoordBuffer) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.texCoordBuffer);
+            gl.enableVertexAttribArray(this.texCoordLocation);
+            gl.vertexAttribPointer(this.texCoordLocation, 2, gl.FLOAT, false, 0, 0);
+        } else {
+            gl.disableVertexAttribArray(this.texCoordLocation);
+            gl.vertexAttrib2f(this.texCoordLocation, 0, 0);
+        }
+        gl.uniform3fv(this.uniformMaterialColor, mesh.materialColor);
+        gl.uniform1f(this.uniformSurfaceOpacity, mesh.surfaceOpacity);
+        gl.uniform1i(
+            this.uniformHasBaseColorTexture,
+            mesh.baseColorTexture && mesh.texCoordBuffer ? 1 : 0
+        );
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, mesh.baseColorTexture ?? null);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
+        gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_INT, 0);
     }
 
     /**
@@ -522,6 +535,13 @@ export class WebGLModelRenderer {
         if (!location) throw new Error(`The model shader is missing ${name}.`);
         return location;
     }
+}
+
+/**
+ * Clamps a value between its minimum and maximum bounds.
+ */
+function clamp(value: number, minimum: number, maximum: number): number {
+    return Math.max(minimum, Math.min(maximum, value));
 }
 
 /**

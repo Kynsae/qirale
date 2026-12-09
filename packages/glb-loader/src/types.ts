@@ -16,9 +16,10 @@ export interface MeshGeometry {
 }
 
 /**
- * Base-color material data used to tint the viewer's existing face fill.
+ * Base-color material data used to color a surface and set its opacity.
  */
 export interface MeshMaterial {
+    /** Surface color and opacity. The viewer scales the alpha component for whole-surface opacity. */
     baseColorFactor: [number, number, number, number];
     baseColorTexture?: MeshTexture;
 }

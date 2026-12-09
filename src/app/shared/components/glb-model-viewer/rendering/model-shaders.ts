@@ -55,16 +55,14 @@ in vec2 v_texCoord;
 uniform vec3 u_materialColor;
 uniform sampler2D u_baseColorTexture;
 uniform bool u_hasBaseColorTexture;
+uniform float u_surfaceOpacity;
 out vec4 outColor;
-
-const float MODEL_FILL_OPACITY = 0.25;
 
 void main() {
   vec3 faceColor = u_materialColor;
   if (u_hasBaseColorTexture) {
     faceColor *= texture(u_baseColorTexture, v_texCoord).rgb;
   }
-  faceColor = pow(faceColor, vec3(0.75));
-  // Material and texture alpha do not change the viewer's existing face transparency.
-  outColor = vec4(faceColor, MODEL_FILL_OPACITY);
+  // Apply surface opacity once against the viewer's black background. Image alpha is ignored.
+  outColor = vec4(faceColor * u_surfaceOpacity, u_surfaceOpacity);
 }`;
