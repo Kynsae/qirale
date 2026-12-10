@@ -232,15 +232,6 @@ export class MapControls {
             name: "SATELLITES",
             actions: [
                 {
-                    id: "orbits",
-                    label: "ORBITS",
-                    icon: "orbit",
-                    type: "toggle",
-                    shortcut: ["O"],
-                    active: this.testOrbitVisibility,
-                    toggle: () => this.testOrbitVisibility.update((active) => !active)
-                },
-                {
                     id: "coverage",
                     label: "COVERAGE",
                     icon: "cone",
