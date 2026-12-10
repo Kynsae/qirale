@@ -1,0 +1,16 @@
+<div class="bar">
+    <div class="bar__progress" [style.width.%]="position()"></div>
+
+    <input
+        class="bar__input"
+        type="range"
+        [min]="min()"
+        [max]="max()"
+        step="0.1"
+        aria-label="Value"
+        [value]="value()"
+        (input)="updateValue($event)"
+    />
+
+    <div class="bar__cursor" [style.left.%]="position()"></div>
+</div>

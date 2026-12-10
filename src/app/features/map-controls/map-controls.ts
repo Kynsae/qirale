@@ -30,6 +30,7 @@ import { MapLayersMenu } from "../../shared/context-menu/map-layers-menu/map-lay
 import { TimePickerMenu } from "../../shared/context-menu/time-picker-menu/time-picker-menu";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
+import { OrbitPredictionMenu } from "../../shared/context-menu/orbit-prediction-menu/orbit-prediction-menu";
 
 /**
  * Defines the map control view type.
@@ -428,6 +429,19 @@ export class MapControls {
                 }
             }
         );
+    }
+
+    /**
+     * Opens orbit prediction.
+     */
+    protected openOrbitPrediction(element: HTMLElement, event: MouseEvent): void {
+        const parent = element.getBoundingClientRect();
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+
+        void this.contextMenuManager.show(OrbitPredictionMenu, rect.left, parent.bottom, {
+            vertical: ContextMenuVerticalAlignment.BOTTOM,
+            horizontal: ContextMenuHorizontalAlignment.LEFT
+        });
     }
 
     /**

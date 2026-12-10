@@ -20,7 +20,7 @@
             />
         </div>
 
-        <div class="box box--search-adjacent">
+        <div #tools class="box box--search-adjacent">
             <app-svg-viewer
                 (click)="toggleSelectedSatelliteTracking()"
                 (mouseenter)="
@@ -39,6 +39,7 @@
             />
 
             <app-svg-viewer
+                (click)="openOrbitPrediction(tools, $event)"
                 (mouseenter)="onMapToolMouseEnter($event, 'Predict satellite orbit.')"
                 (mouseleave)="onTimeControlMouseLeave()"
                 class="icon-xs box__el"

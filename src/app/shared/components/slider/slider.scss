@@ -1,0 +1,55 @@
+@use "transitions" as *;
+
+:host {
+    width: 100%;
+
+    &:hover {
+        .bar__cursor {
+            width: 11px;
+        }
+    }
+}
+
+.bar {
+    position: relative;
+    width: 100%;
+    height: 2px;
+    background-color: var(--surface-300);
+
+    &__input {
+        position: absolute;
+        top: 50%;
+        left: -5px;
+        transform: translateY(-50%);
+
+        width: calc(100% + 10px);
+        height: 24px;
+        
+        cursor: pointer;
+        
+        z-index: 1;
+        opacity: 0;
+    }
+
+    &__cursor {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        transform: translate(-50%, -50%);
+        
+        width: 0px;
+        aspect-ratio: 1;
+        
+        border: 2px solid var(--surface-600);
+        border-radius: 100px;
+
+        transition: main(width);
+    }
+
+    &__progress {
+        width: 0;
+        height: 100%;
+        
+        background-color: var(--accent-400);
+    }
+}

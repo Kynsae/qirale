@@ -23,15 +23,16 @@ uniform float u_centerMercatorY;
 uniform float u_wrapOffset;
 uniform float u_pixelRatio;
 uniform float u_markerScale;
+uniform float u_globeRadiusPixels;
 uniform vec3 u_location;
 uniform vec3 u_east;
 uniform vec3 u_north;
 uniform float u_markerRadius;
 uniform float u_markerHeight;
 
-flat out float v_visible;
 flat out float v_markerSize;
 flat out float v_face;
+out vec3 v_viewPosition;
 out vec2 v_markerCoordinate;
 out float v_sideLighting;
 out float v_sideFacing;
@@ -44,11 +45,6 @@ void main() {
   v_sideFacing = 1.0;
 
   if (u_isGlobe == 1) {
-    vec3 viewLocation = u_rotation * a_globePosition;
-    float projectedRadiusSquared = dot(viewLocation.xy, viewLocation.xy);
-    float nearEarthSurfaceZ = sqrt(max(0.0, 1.0 - projectedRadiusSquared));
-    v_visible = viewLocation.z >= nearEarthSurfaceZ - 0.0001 ? 1.0 : 0.0;
-
     vec3 globePosition = a_globePosition;
     if (u_drawExtrusion == 1) {
       vec3 tangentOffset = u_east * a_markerVertex.x + u_north * a_markerVertex.y;
@@ -64,6 +60,7 @@ void main() {
     }
 
     vec3 viewPosition = u_rotation * globePosition;
+    v_viewPosition = viewPosition;
     gl_Position = vec4(
       viewPosition.x * u_globeScale.x + u_centerOffset.x,
       viewPosition.y * u_globeScale.y + u_centerOffset.y,
@@ -72,7 +69,7 @@ void main() {
     );
   } else {
     float relativeLongitude = a_mapPosition.x + u_wrapOffset - u_center.x;
-    v_visible = 1.0;
+    v_viewPosition = vec3(0.0);
     gl_Position = vec4(
       relativeLongitude * u_mapScale.x + u_centerOffset.x,
       (a_mapPosition.y - u_centerMercatorY) * u_mapScale.y + u_centerOffset.y,
@@ -92,18 +89,35 @@ uniform int u_isGlobe;
 uniform int u_drawExtrusion;
 uniform float u_pixelRatio;
 uniform float u_markerScale;
+uniform float u_globeRadiusPixels;
 uniform float u_markerRadiusPixels;
 
-flat in float v_visible;
 flat in float v_markerSize;
 flat in float v_face;
+in vec3 v_viewPosition;
 in vec2 v_markerCoordinate;
 in float v_sideLighting;
 in float v_sideFacing;
 out vec4 outColor;
 
+bool isVisibleOnGlobe(vec2 positionXY, float positionZ) {
+  float projectedRadiusSquared = dot(positionXY, positionXY);
+  if (projectedRadiusSquared > 1.0) return true;
+
+  float nearEarthSurfaceZ = sqrt(max(0.0, 1.0 - projectedRadiusSquared));
+  return positionZ >= nearEarthSurfaceZ - 0.0001;
+}
+
 void main() {
-  if (v_visible < 0.5) discard;
+  if (u_isGlobe == 1) {
+    vec2 fragmentPositionXY = v_viewPosition.xy;
+    if (u_drawExtrusion == 0) {
+      vec2 pointOffset = (gl_PointCoord * 2.0 - 1.0) *
+        (v_markerSize * 0.5 / u_globeRadiusPixels);
+      fragmentPositionXY += pointOffset;
+    }
+    if (!isVisibleOnGlobe(fragmentPositionXY, v_viewPosition.z)) discard;
+  }
 
   if (u_drawExtrusion == 1) {
     if (v_face < 0.5) {
@@ -126,7 +140,7 @@ void main() {
       radius
     );
     float whiteRing = max(whiteEdge - blueCore, 0.0);
-    vec3 color = mix(vec3(0.06, 0.53, 1.0), vec3(1.0), whiteRing);
+    vec3 color = mix(vec3(0.06, 0.53, 1.0), vec3(0.82, 0.92, 1.0), whiteRing);
     outColor = vec4(color, max(blueCore, whiteRing));
     return;
   }
@@ -156,7 +170,7 @@ void main() {
   );
   float whiteRing = max(whiteEdge - blueCore, 0.0);
   float alpha = max(max(blueCore, whiteRing), halo * 0.22);
-  vec3 color = mix(vec3(0.06, 0.53, 1.0), vec3(1.0), whiteRing);
+  vec3 color = mix(vec3(0.06, 0.53, 1.0), vec3(0.82, 0.92, 1.0), whiteRing);
   outColor = vec4(color, alpha);
 }`;
 
@@ -300,6 +314,11 @@ export class UserLocationLayer {
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
         this.bindings.setUniform1f(program, "u_pixelRatio", view.pixelRatio);
         this.bindings.setUniform1f(program, "u_markerScale", MARKER_SCALE);
+        this.bindings.setUniform1f(
+            program,
+            "u_globeRadiusPixels",
+            Math.max(view.globeRadiusPixels, 1)
+        );
 
         if (isGlobe) this.setGlobeMarkerGeometry(view);
 

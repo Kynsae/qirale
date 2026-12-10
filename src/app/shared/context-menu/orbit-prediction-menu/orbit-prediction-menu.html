@@ -1,0 +1,19 @@
+<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
+    <div class="container">
+        <p class="title">ORBIT PREDICTION</p>
+        <p class="description">
+            INCREASE THE AMOUNT OF REVOLUTION PREDICTED.
+        </p>
+
+        <div class="slider">
+            <app-slider
+                [value]="value()"
+                (valueChange)="value.set($event)"
+                [min]="0.5"
+                [max]="9.0"
+            ></app-slider>
+
+            {{ value().toFixed(1) }}
+        </div>
+    </div>
+</app-base-context-menu>
