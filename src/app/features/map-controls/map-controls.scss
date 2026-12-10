@@ -54,9 +54,9 @@
 
     width: var(--search-box-width);
     transition: modal(width);
-    
+
     pointer-events: all;
-    
+
     &--expand {
         .box-search__close {
             opacity: 1;

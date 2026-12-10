@@ -147,7 +147,8 @@ export class MapSurfaceLayer {
             view.centerOffsetClipY
         );
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
-        if (sunlightProgram) this.setMercatorSunlightUniforms(program, dayNightAmount, sunDirection);
+        if (sunlightProgram)
+            this.setMercatorSunlightUniforms(program, dayNightAmount, sunDirection);
         this.bindings.setUniform4f(program, "u_color", MAP_BORDER_COLOR);
         this.gl.lineWidth(1);
         for (const offset of view.wrapOffsets) {
@@ -250,7 +251,8 @@ export class MapSurfaceLayer {
             view.centerOffsetClipY
         );
         this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
-        if (sunlightProgram) this.setMercatorSunlightUniforms(program, dayNightAmount, sunDirection);
+        if (sunlightProgram)
+            this.setMercatorSunlightUniforms(program, dayNightAmount, sunDirection);
 
         for (const offset of view.wrapOffsets) {
             this.bindings.setUniform1f(program, "u_wrapOffset", offset);
@@ -286,7 +288,12 @@ export class MapSurfaceLayer {
             view.centerOffsetClipX,
             view.centerOffsetClipY
         );
-        this.bindings.setUniform2f(program, "u_mapCenter", view.centerLongitude, view.centerMercatorY);
+        this.bindings.setUniform2f(
+            program,
+            "u_mapCenter",
+            view.centerLongitude,
+            view.centerMercatorY
+        );
         this.bindings.setUniform1f(program, "u_dayNightEnabled", dayNightAmount);
         this.bindings.setUniform3f(
             program,

@@ -1,12 +1,9 @@
-<div
-    [class.container--hide]="!appLoaderManager.isLoading()"
-    class="container"
->
+<div [class.container--hide]="!appLoaderManager.isLoading()" class="container">
     <!-- {{ appLoaderManager.progress() }} -->
 
-    <img class="logo" src="logo.svg">
+    <img class="logo" src="logo.svg" />
 
-    <app-bar-loader/>
+    <app-bar-loader />
 
     <p class="label">LOADING MAPS..</p>
 </div>

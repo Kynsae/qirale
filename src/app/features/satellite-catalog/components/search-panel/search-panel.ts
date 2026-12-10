@@ -12,9 +12,18 @@ import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
 import { SVGViewer } from "../../../../shared/components/icon/svg-viewer";
 import { VirtualScroll } from "../../../../shared/components/virtual-scroll/virtual-scroll";
 import { SatelliteCatalogStore, type SatelliteFilters } from "../../state/satellite-catalog.store";
-import { ORBITAL_REGIMES, type OrbitalRegime } from "../../../../core/models/satellite/orbital-regimes.data";
-import { SATELLITE_NETWORKS, type SatelliteNetwork } from "../../../../core/models/satellite/satellite-networks.data";
-import { SATELLITE_TYPES, type SatelliteType } from "../../../../core/models/satellite/satellite-types.data";
+import {
+    ORBITAL_REGIMES,
+    type OrbitalRegime
+} from "../../../../core/models/satellite/orbital-regimes.data";
+import {
+    SATELLITE_NETWORKS,
+    type SatelliteNetwork
+} from "../../../../core/models/satellite/satellite-networks.data";
+import {
+    SATELLITE_TYPES,
+    type SatelliteType
+} from "../../../../core/models/satellite/satellite-types.data";
 import { SatelliteItem } from "../satellite-item/satellite-item";
 import type { Satellite } from "../../../../core/models/satellite/satellite.model";
 import { SatellitePositionStore } from "../../../map-view/state/satellite-position.store";

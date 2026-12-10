@@ -12,13 +12,13 @@
 }
 
 .loader::after {
-    content: '';
+    content: "";
     position: absolute;
     height: 100%;
     width: calc(70 * var(--size));
 
     background: var(--surface-700);
-    animation: slide 1.2s cubic-bezier(.70, 0.0, 0.30, 1.0) infinite;
+    animation: slide 1.2s cubic-bezier(0.7, 0, 0.3, 1) infinite;
 }
 
 @keyframes slide {

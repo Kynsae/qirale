@@ -7,16 +7,18 @@
     aria-label="Polar sky plot. Zenith is at the center, the horizon is the outer circle, and north is at the top."
     class="polar-plot__canvas"
 >
-
 </canvas>
 
 @if (!location()) {
     <div [style.left.px]="centerX()" [style.top.px]="centerY()" class="location-request">
         <p>
-            SET YOUR LOCATION TO SEE <br> SATELLITES ABOVE HORIZON
+            SET YOUR LOCATION TO SEE <br />
+            SATELLITES ABOVE HORIZON
         </p>
 
-        <app-button (click)="requestLocation()" type="primary" size="compact">SET LOCATION</app-button>
+        <app-button (click)="requestLocation()" type="primary" size="compact"
+            >SET LOCATION</app-button
+        >
     </div>
 }
 

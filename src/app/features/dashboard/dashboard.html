@@ -1,9 +1,9 @@
 <div class="interface">
     <app-menu-bar />
-    
+
     <div class="body">
         <app-search-panel [(isOpen)]="searchPanelOpen"></app-search-panel>
-        
+
         <div class="viewport">
             <app-map-view [viewActive]="mapApi.activeView() !== 'polar'"></app-map-view>
 

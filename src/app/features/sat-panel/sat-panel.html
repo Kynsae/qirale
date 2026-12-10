@@ -8,10 +8,7 @@
                 class="control__icon"
                 type="button"
             >
-                <app-svg-viewer
-                    class="icon-xs"
-                    [icon]="action.icon"
-                />
+                <app-svg-viewer class="icon-xs" [icon]="action.icon" />
             </button>
         }
 
@@ -80,7 +77,10 @@
 
                     @if (!userLocationManager.location()) {
                         <div class="location-warning">
-                            <p>SET YOUR GROUND <br> LOCATION TO REVEAL</p>
+                            <p>
+                                SET YOUR GROUND <br />
+                                LOCATION TO REVEAL
+                            </p>
                             <app-button (click)="requestLocation()" type="primary" size="compact">
                                 SET LOCATION
                             </app-button>

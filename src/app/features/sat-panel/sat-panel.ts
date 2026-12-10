@@ -259,7 +259,8 @@ export class SatPanel {
                     },
                     {
                         name: "eccentricity",
-                        description: "Define the shape of the orbit (0=circular, Less than 1=elliptical)",
+                        description:
+                            "Define the shape of the orbit (0=circular, Less than 1=elliptical)",
                         value: satellite?.eccentricity
                     }
                 ]

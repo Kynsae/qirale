@@ -4,7 +4,10 @@ import {
     SATELLITE_NETWORK_CODE_TO_NAME,
     type SatelliteNetwork
 } from "../../../core/models/satellite/satellite-networks.data";
-import { SATELLITE_TYPES, type SatelliteType } from "../../../core/models/satellite/satellite-types.data";
+import {
+    SATELLITE_TYPES,
+    type SatelliteType
+} from "../../../core/models/satellite/satellite-types.data";
 import { objectTypeLabel } from "../../../core/utils/mapping";
 import { parseCsvRows } from "../../../core/utils/parse-csv-rows";
 

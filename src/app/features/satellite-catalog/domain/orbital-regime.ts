@@ -1,5 +1,8 @@
 import type { Satellite } from "../../../core/models/satellite/satellite.model";
-import { ORBITAL_REGIMES, type OrbitalRegime } from "../../../core/models/satellite/orbital-regimes.data";
+import {
+    ORBITAL_REGIMES,
+    type OrbitalRegime
+} from "../../../core/models/satellite/orbital-regimes.data";
 
 /**
  * Defines the orbital regime input type.

@@ -8,7 +8,7 @@
         <div class="field">
             <p class="field__label">HOUR</p>
 
-            <input 
+            <input
                 [value]="hourInput()"
                 (mousedown)="beginMouseFocus()"
                 (focus)="focusTimePart('hours', $event)"
@@ -19,15 +19,15 @@
                 maxlength="2"
                 inputmode="numeric"
                 aria-label="Hour in UTC"
-                class="field__input" 
+                class="field__input"
                 type="text"
-            >
+            />
         </div>
 
         <div class="field">
             <p class="field__label">MINUTES</p>
 
-            <input 
+            <input
                 [value]="minuteInput()"
                 (mousedown)="beginMouseFocus()"
                 (focus)="focusTimePart('minutes', $event)"
@@ -38,15 +38,15 @@
                 maxlength="2"
                 inputmode="numeric"
                 aria-label="Minutes in UTC"
-                class="field__input" 
+                class="field__input"
                 type="text"
-            >
+            />
         </div>
 
         <div class="field">
             <p class="field__label">SECONDS</p>
 
-            <input 
+            <input
                 [value]="secondInput()"
                 (mousedown)="beginMouseFocus()"
                 (focus)="focusTimePart('seconds', $event)"
@@ -57,9 +57,9 @@
                 maxlength="2"
                 inputmode="numeric"
                 aria-label="Seconds in UTC"
-                class="field__input" 
+                class="field__input"
                 type="text"
-            >
+            />
         </div>
     </div>
 </app-base-context-menu>

@@ -436,15 +436,10 @@ export class MapControls {
     protected openDatePicker(element: HTMLElement, event: MouseEvent): void {
         const parent = element.getBoundingClientRect();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        void this.contextMenuManager.show(
-            DatePickerMenu,
-            rect.left + rect.width / 2,
-            parent.top,
-            {
-                vertical: ContextMenuVerticalAlignment.TOP,
-                horizontal: ContextMenuHorizontalAlignment.CENTER
-            }
-        );
+        void this.contextMenuManager.show(DatePickerMenu, rect.left + rect.width / 2, parent.top, {
+            vertical: ContextMenuVerticalAlignment.TOP,
+            horizontal: ContextMenuHorizontalAlignment.CENTER
+        });
     }
 
     /**
@@ -454,15 +449,10 @@ export class MapControls {
         const parent = element.getBoundingClientRect();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 
-        void this.contextMenuManager.show(
-            TimePickerMenu,
-            rect.left + rect.width / 2,
-            parent.top,
-            {
-                vertical: ContextMenuVerticalAlignment.TOP,
-                horizontal: ContextMenuHorizontalAlignment.CENTER
-            }
-        );
+        void this.contextMenuManager.show(TimePickerMenu, rect.left + rect.width / 2, parent.top, {
+            vertical: ContextMenuVerticalAlignment.TOP,
+            horizontal: ContextMenuHorizontalAlignment.CENTER
+        });
     }
 
     /**
