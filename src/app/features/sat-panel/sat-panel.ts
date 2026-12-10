@@ -1,4 +1,5 @@
 import {
+    AfterViewInit,
     Component,
     computed,
     effect,
@@ -6,6 +7,8 @@ import {
     inject,
     input,
     linkedSignal,
+    OnDestroy,
+    signal,
     viewChild
 } from "@angular/core";
 import { SVGViewer } from "../../shared/components/icon/svg-viewer";
@@ -59,8 +62,12 @@ interface Action {
     styleUrl: "./sat-panel.scss",
     templateUrl: "./sat-panel.html"
 })
-export class SatPanel {
+export class SatPanel implements AfterViewInit, OnDestroy {
     private readonly panel = viewChild.required<ElementRef<HTMLDivElement>>("panel");
+    private readonly satelliteName = viewChild.required<ElementRef<HTMLParagraphElement>>(
+        "satelliteName"
+    );
+    private titleVisibilityObserver: IntersectionObserver | null = null;
 
     /**
      * SERVICES
@@ -90,6 +97,21 @@ export class SatPanel {
         source: this.satellite,
         computation: (satellite) => satellite !== null
     });
+
+    protected readonly satelliteTitleVisible = signal(true);
+
+    public ngAfterViewInit(): void {
+        this.titleVisibilityObserver = new IntersectionObserver(
+            ([entry]) => this.satelliteTitleVisible.set(entry.isIntersecting),
+            { root: this.panel().nativeElement }
+        );
+        this.titleVisibilityObserver.observe(this.satelliteName().nativeElement);
+    }
+
+    public ngOnDestroy(): void {
+        this.titleVisibilityObserver?.disconnect();
+    }
+
     /**
      * Creates a new sat panel instance.
      */

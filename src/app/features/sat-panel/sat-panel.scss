@@ -6,11 +6,17 @@
     width: 0;
     height: 100%;
 
+    border-radius: var(--border-radius);
+    background-color: var(--surface-050);
+    border: 1px solid var(--surface-300);
+
     transition: modal(transform, width, opacity, margin-left);
 
     pointer-events: none;
     transform: translateX(50%);
     opacity: 0;
+
+    overflow: hidden;
 
     &--show {
         width: 240px;
@@ -25,9 +31,7 @@
     width: 240px;
     height: 100%;
 
-    border-radius: var(--border-radius);
-    background-color: var(--surface-050);
-    border: 1px solid var(--surface-300);
+    box-sizing: border-box;
 
     backdrop-filter: blur(var(--blur-interface));
     overflow-y: auto;
@@ -35,19 +39,62 @@
     transition: modal(width);
 }
 
-.control {
+.header {
     position: absolute;
-
-    left: var(--space-sm);
-    right: var(--space-sm);
-    top: var(--space-sm);
+    width: 100%;
 
     display: flex;
+    align-items: center;
     gap: var(--space-xs);
+
+    padding: var(--space-sm);
+    box-sizing: border-box;
 
     z-index: 1;
 
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+
+        background: linear-gradient(0deg, transparent 0%, var(--surface-050) 50%);
+        opacity: 0;
+        pointer-events: none;
+
+        transition: main(opacity);
+    }
+
+    &--scroll {
+        &::before {
+            opacity: 1;
+        }
+
+        .header__name {
+            opacity: 1;
+        }
+    }
+
+    &__name {
+        position: relative;
+        z-index: 1;
+
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        opacity: 0;
+        transition: main(opacity);
+    }
+
     &__icon {
+        position: relative;
+        z-index: 1;
+
+        flex-shrink: 0;
+
         display: flex;
         align-items: center;
         justify-content: center;
@@ -58,37 +105,28 @@
         padding: var(--space-xs);
         backdrop-filter: blur(var(--blur-interface));
         cursor: pointer;
-        color: inherit;
+
+        margin-left: auto;
 
         transition: main(background-color);
 
-        &--close {
-            margin-left: auto;
-        }
-
         &:hover {
             background-color: var(--surface-100);
-        }
-
-        &:focus-visible {
-            outline: 2px solid var(--accent-400);
-            outline-offset: 2px;
         }
     }
 }
 
 .preview {
-    position: relative;
-    height: 200px;
-    overflow: hidden;
+    display: flex;
+
+    &--empty {
+        height: calc(1lh + var(--space-sm) * 3);
+    }
 
     &__model {
-        position: absolute;
         width: 100%;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
-        z-index: -1;
+        height: 200px;
+        object-fit: cover;
     }
 }
 

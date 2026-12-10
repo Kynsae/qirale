@@ -1,33 +1,27 @@
 <div class="container" [class.container--show]="isOpen()">
-    <div class="control">
-        @for (action of actions(); track action.id) {
-            <button
-                (mouseenter)="onMouseEnter($event, action.description)"
-                (mouseleave)="onMouseLeave()"
-                (click)="action.trigger()"
-                class="control__icon"
-                type="button"
-            >
-                <app-svg-viewer class="icon-xs" [icon]="action.icon" />
-            </button>
-        }
+    <div class="header" [class.header--scroll]="!satelliteTitleVisible()">
+        <p 
+            class="header__name" 
+        >
+            {{ satellite()?.name }}
+        </p>
 
         <app-svg-viewer
             (click)="close()"
-            class="icon-xs control__icon control__icon--close"
+            class="icon-xs header__icon"
             icon="close"
         />
     </div>
 
     <div #panel class="panel">
-        <div class="preview">
-            <img class="preview__model" src="assets/images/satellite-model-preview.png" />
+        <div class="preview preview--empty">
+            <!-- <img class="preview__model" src="assets/images/satellite-model-preview.png" /> -->
         </div>
 
         <div class="h-separator"></div>
 
         <div class="section">
-            <p class="sat__name">{{ _satellite()?.name }}</p>
+            <p #satelliteName class="sat__name">{{ _satellite()?.name }}</p>
 
             <app-sat-inline-property
                 [property]="{
