@@ -46,6 +46,26 @@ export const SATELLITE_MODEL_MANIFEST = [
         } 
     },
     {
+        src: "data/tdrs.glb",
+        target: {
+            kind: "cosparIds",
+            ids: [
+                "1983-026B",
+                "1988-091B",
+                "1989-021B",
+                "1991-054B",
+                "1993-003B",
+                "1995-035B",
+                "2000-034A",
+                "2002-011A",
+                "2002-055A",
+                "2013-004A",
+                "2014-004A",
+                "2017-047A"
+            ]
+        }
+    },
+    {
         src: "data/landsat_8.glb",
         target: { kind: "cosparIds", ids: ["2013-008A", "2021-088A"] }
     },
@@ -72,7 +92,8 @@ export const SATELLITE_MODEL_MANIFEST = [
             ]
         }
     },
-    { src: "data/starlink.glb", target: { kind: "constellation", id: "STARLINK" } }
+    { src: "data/starlink.glb", target: { kind: "constellation", id: "STARLINK" } },
+    { src: "data/oneweb.glb", target: { kind: "constellation", id: "ONEWEB" } },
 ] as const satisfies readonly SatelliteModelDefinition[];
 
 interface SatelliteModelIndex {
