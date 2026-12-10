@@ -44,16 +44,6 @@ export interface MenuItem {
 }
 
 /**
- * Describes the action contract.
- */
-interface Action {
-    id: string;
-    icon: AppIconName;
-    description: string;
-    trigger: () => void;
-}
-
-/**
  * Defines the sat panel class.
  */
 @Component({
@@ -99,6 +89,11 @@ export class SatPanel implements AfterViewInit, OnDestroy {
     });
 
     protected readonly satelliteTitleVisible = signal(true);
+
+    protected readonly hasPreviewModel = computed(() => {
+        const satellite = this._satellite();
+        return satellite !== null && resolveSatelliteModelSource(satellite) !== null;
+    });
 
     public ngAfterViewInit(): void {
         this.titleVisibilityObserver = new IntersectionObserver(
@@ -340,20 +335,6 @@ export class SatPanel implements AfterViewInit, OnDestroy {
                 ]
             }
         ];
-    });
-
-    private readonly modelActions: Action[] = [
-        {
-            id: "expand",
-            icon: "expand",
-            description: "Show the satellite 3D model.",
-            trigger: () => this.openSatView()
-        }
-    ];
-
-    protected readonly actions = computed(() => {
-        const satellite = this._satellite();
-        return satellite && resolveSatelliteModelSource(satellite) ? this.modelActions : [];
     });
 
     /**
