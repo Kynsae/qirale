@@ -15,7 +15,7 @@ import { calculateSunDirection } from "../geometry/sun-direction";
 import { latitudeFromMercatorY } from "../geometry/projection";
 import { MapInputController } from "../input/map-input-controller";
 import { createShaderProgram } from "./shader-program";
-import { clamp, MapCamera, type GlobePoint, type MapCameraView } from "./map-camera";
+import { MapCamera, type GlobePoint, type MapCameraView } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { MapGridLayer } from "./map-grid-layer";
 import { SatelliteLayer } from "./satellite-layer";
@@ -42,7 +42,6 @@ export type { MapViewMode } from "../../models/map-view-mode";
  */
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
-const DAY_NIGHT_TRANSITION_DURATION_MS = 700;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
@@ -100,9 +99,6 @@ export class MapRenderer implements MapRendererPort {
     private sceneHeight = 0;
     private baseSceneDirty = true;
     private dayNightEnabled = false;
-    private dayNightAmount = 0;
-    private dayNightTransitionStartAmount = 0;
-    private dayNightTransitionStartTime: number | null = null;
     private sunDirection: Float32Array = DEFAULT_SUN_DIRECTION;
     private animationFrame = 0;
     private isDestroyed = false;
@@ -489,8 +485,6 @@ export class MapRenderer implements MapRendererPort {
         if (this.isDestroyed || this.isFailed) return;
         if (this.dayNightEnabled === enabled) return;
         this.dayNightEnabled = enabled;
-        this.dayNightTransitionStartAmount = this.dayNightAmount;
-        this.dayNightTransitionStartTime = performance.now();
         if (enabled) {
             this.sunDirection = calculateSunDirection(new Date(this.simulationTime));
         }
@@ -813,7 +807,6 @@ export class MapRenderer implements MapRendererPort {
 
         const coverageTransitionActive = this.satelliteCoverageLayer.advanceTransition(time);
         const cameraIsAnimating = this.camera.isZoomAnimating || this.camera.isCenterAnimating;
-        const dayNightTransitionActive = this.advanceDayNightTransition(time);
         const zoomWasActive = this.camera.isZoomAnimating;
         const centerWasActive = this.camera.isCenterAnimating;
         if (centerWasActive && this.centeredSatelliteCatalogIndex !== null) {
@@ -840,7 +833,6 @@ export class MapRenderer implements MapRendererPort {
         const cameraStillAnimating = this.camera.isZoomAnimating || this.camera.isCenterAnimating;
         const shouldContinueRendering =
             cameraStillAnimating ||
-            dayNightTransitionActive ||
             (this.isSimulationPlaying() &&
                 this.followedSatelliteCatalogIndex !== null &&
                 this.followTargetInitialized &&
@@ -872,28 +864,6 @@ export class MapRenderer implements MapRendererPort {
             this.sunDirection = calculateSunDirection(new Date(timestamp));
             this.baseSceneDirty = true;
         }
-    }
-
-    /**
-     * Advances day night transition.
-     */
-    private advanceDayNightTransition(time: number): boolean {
-        const startTime = this.dayNightTransitionStartTime;
-        if (startTime === null) return false;
-
-        const progress = clamp((time - startTime) / DAY_NIGHT_TRANSITION_DURATION_MS, 0, 1);
-        const easedProgress = progress * progress * (3 - 2 * progress);
-        const targetAmount = this.dayNightEnabled ? 1 : 0;
-        this.dayNightAmount =
-            this.dayNightTransitionStartAmount +
-            (targetAmount - this.dayNightTransitionStartAmount) * easedProgress;
-        this.baseSceneDirty = true;
-
-        if (progress < 1) return true;
-
-        this.dayNightAmount = targetAmount;
-        this.dayNightTransitionStartTime = null;
-        return false;
     }
 
     /**
@@ -1004,6 +974,7 @@ export class MapRenderer implements MapRendererPort {
     private draw(time: number): void {
         if (!this.surfaceLayer.isReady || !this.satelliteLayer.isReady) return;
         const view = this.camera.snapshot();
+        const dayNightAmount = this.dayNightEnabled ? 1 : 0;
         this.satelliteLayer.prepareFrame(view, time);
 
         if (this.baseSceneDirty) {
@@ -1015,10 +986,10 @@ export class MapRenderer implements MapRendererPort {
             this.gl.viewport(0, 0, view.width, view.height);
             this.gl.clearColor(...BACKGROUND_COLOR);
             this.gl.clear(this.gl.COLOR_BUFFER_BIT);
-            this.sunLayer.drawBehindEarth(view, this.dayNightAmount, this.sunDirection);
-            this.surfaceLayer.drawMapSurface(view, this.dayNightAmount, this.sunDirection);
+            this.sunLayer.drawBehindEarth(view, dayNightAmount, this.sunDirection);
+            this.surfaceLayer.drawMapSurface(view, dayNightAmount, this.sunDirection);
             if (this.gridEnabled) this.gridLayer.draw(view);
-            this.surfaceLayer.drawAtmosphere(view, this.dayNightAmount, this.sunDirection);
+            this.surfaceLayer.drawAtmosphere(view, dayNightAmount, this.sunDirection);
 
             if (this.sceneSampleCount > 0 && this.multisampleSceneFramebuffer) {
                 this.gl.bindFramebuffer(this.gl.READ_FRAMEBUFFER, this.multisampleSceneFramebuffer);
