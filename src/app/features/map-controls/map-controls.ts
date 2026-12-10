@@ -97,7 +97,6 @@ export class MapControls {
             REAL_TIME_TOLERANCE_MS
         );
     });
-    private readonly testOrbitVisibility = signal(false);
 
     /**
      * Creates a new map controls instance.
