@@ -9,14 +9,12 @@ import math
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CITIES_INPUT = (
-    PROJECT_ROOT / "public" / "map-view" / "data" / "ne_50m_populated_places.dbf"
-)
-DEFAULT_COUNTRIES_INPUT = (
-    PROJECT_ROOT / "public" / "map-view" / "data" / "ne_50m_admin_0_countries.dbf"
-)
-DEFAULT_CITIES_OUTPUT = PROJECT_ROOT / "public" / "map-view" / "data" / "cities.csv"
-DEFAULT_COUNTRIES_OUTPUT = PROJECT_ROOT / "public" / "map-view" / "data" / "countries.csv"
+NATURAL_EARTH_DATA_DIR = PROJECT_ROOT / "data" / "source" / "natural-earth"
+MAP_DATA_DIR = PROJECT_ROOT / "public" / "data" / "map-view"
+DEFAULT_CITIES_INPUT = NATURAL_EARTH_DATA_DIR / "ne_50m_populated_places.dbf"
+DEFAULT_COUNTRIES_INPUT = NATURAL_EARTH_DATA_DIR / "ne_50m_admin_0_countries.dbf"
+DEFAULT_CITIES_OUTPUT = MAP_DATA_DIR / "cities.csv"
+DEFAULT_COUNTRIES_OUTPUT = MAP_DATA_DIR / "countries.csv"
 MAX_INCLUDED_CITY_SCALE_RANK = 5
 
 CITY_OUTPUT_FIELDS = ("RANK", "NAME_EN", "LATITUDE", "LONGITUDE")

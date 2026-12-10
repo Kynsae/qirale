@@ -26,55 +26,55 @@ export interface SatelliteModelDefinition {
 }
 
 /**
- * Model catalog. Add GLBs under `public/data/` and map them here.
+ * Model catalog. Add GLBs under `public/data/satellites/models/` and map them here.
  * COSPAR IDs should use the expanded form stored in `Satellite.id`.
  * Exact COSPAR matches take precedence over constellation matches.
  */
 export const SATELLITE_MODEL_MANIFEST = [
     {
-        src: "data/iss.glb",
+        src: "data/satellites/models/iss.glb",
         target: {
             kind: "cosparIds",
             ids: ["1998-067A"]
         }
     },
     {
-        src: "data/suomi_npp.glb",
+        src: "data/satellites/models/suomi_npp.glb",
         target: {
             kind: "cosparIds",
             ids: ["2011-061A"]
         }
     },
     {
-        src: "data/swot.glb",
+        src: "data/satellites/models/swot.glb",
         target: {
             kind: "cosparIds",
             ids: ["2022-173A"]
         }
     },
     {
-        src: "data/landsat_1_2_3.glb",
+        src: "data/satellites/models/landsat_1_2_3.glb",
         target: {
             kind: "cosparIds",
             ids: ["1972-058A", "1975-004A", "1978-026A"]
         }
     },
     {
-        src: "data/landsat_7.glb",
+        src: "data/satellites/models/landsat_7.glb",
         target: {
             kind: "cosparIds",
             ids: ["1999-020A", "1984-021A"]
         }
     },
     {
-        src: "data/landsat_8.glb",
+        src: "data/satellites/models/landsat_8.glb",
         target: {
             kind: "cosparIds",
             ids: ["2013-008A", "2021-088A"]
         }
     },
     {
-        src: "data/tdrs.glb",
+        src: "data/satellites/models/tdrs.glb",
         target: {
             kind: "cosparIds",
             ids: [
@@ -94,14 +94,14 @@ export const SATELLITE_MODEL_MANIFEST = [
         }
     },
     {
-        src: "data/hubble.glb",
+        src: "data/satellites/models/hubble.glb",
         target: {
             kind: "cosparIds",
             ids: ["1990-037B"]
         }
     },
     {
-        src: "data/cygnss.glb",
+        src: "data/satellites/models/cygnss.glb",
         target: {
             kind: "cosparIds",
             ids: [
@@ -116,6 +116,12 @@ export const SATELLITE_MODEL_MANIFEST = [
             ]
         }
     },
-    { src: "data/starlink.glb", target: { kind: "constellation", id: "STARLINK" } },
-    { src: "data/oneweb.glb", target: { kind: "constellation", id: "ONEWEB" } }
+    {
+        src: "data/satellites/models/starlink.glb",
+        target: { kind: "constellation", id: "STARLINK" }
+    },
+    {
+        src: "data/satellites/models/oneweb.glb",
+        target: { kind: "constellation", id: "ONEWEB" }
+    }
 ] as const satisfies readonly SatelliteModelDefinition[];

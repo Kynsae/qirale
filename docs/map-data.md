@@ -8,10 +8,10 @@ This document describes how the country-label dataset is created, how the app us
 
 The conversion script reads two independent DBF inputs:
 
-- `public/map-view/data/ne_50m_admin_0_countries.dbf` provides country and territory features, their English names, label ranks, and label-point coordinates. It is the DBF table that accompanies the Natural Earth 1:50m Admin 0 Countries shapefile. The companion `.shp` file is used by the map geometry loader for land and borders; this CSV conversion reads the `.dbf` only.
-- `public/map-view/data/ne_50m_populated_places.dbf` provides city names, scale ranks, and coordinates. The city conversion reads `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`, ignoring the other fields.
+- `data/source/natural-earth/ne_50m_admin_0_countries.dbf` provides country and territory features, their English names, label ranks, and label-point coordinates. It is the DBF table that accompanies the Natural Earth 1:50m Admin 0 Countries shapefile. The sibling `.shp` file is copied into the production assets and used by the map geometry loader; this CSV conversion reads the `.dbf` only.
+- `data/source/natural-earth/ne_50m_populated_places.dbf` provides city names, scale ranks, and coordinates. The city conversion reads `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`, ignoring the other fields.
 
-The checked-in source DBFs are the reproducible inputs for this repository snapshot. Natural Earth can revise its downloads, so downloading a replacement archive may produce different rows. To recreate the checked-in outputs exactly, use the checked-in inputs; when updating the data, record which Natural Earth release/archive was used and update the source files together.
+The checked-in source files under `data/source/natural-earth/` are the reproducible inputs for this repository snapshot. Natural Earth can revise its downloads, so downloading a replacement archive may produce different rows. To recreate the checked-in outputs exactly, use the checked-in inputs; when updating the data, record which Natural Earth release/archive was used and update the source files together.
 
 ### DBF extraction
 
@@ -34,12 +34,12 @@ RANK,NAME_EN,LATITUDE,LONGITUDE
 
 The generated fields have these meanings:
 
-| Column | Meaning |
-| --- | --- |
-| `RANK` | Natural Earth's `LABELRANK` value; lower values are considered first by the renderer. |
-| `NAME_EN` | English feature name from `NAME_EN`, falling back to `ADMIN` as described above. |
-| `LATITUDE` | Natural Earth label-point latitude, rounded to five decimal places at most. |
-| `LONGITUDE` | Natural Earth label-point longitude, rounded to five decimal places at most. |
+| Column      | Meaning                                                                               |
+| ----------- | ------------------------------------------------------------------------------------- |
+| `RANK`      | Natural Earth's `LABELRANK` value; lower values are considered first by the renderer. |
+| `NAME_EN`   | English feature name from `NAME_EN`, falling back to `ADMIN` as described above.      |
+| `LATITUDE`  | Natural Earth label-point latitude, rounded to five decimal places at most.           |
+| `LONGITUDE` | Natural Earth label-point longitude, rounded to five decimal places at most.          |
 
 ### Companion city dataset
 
@@ -47,7 +47,7 @@ The same command also builds `cities.csv` directly from `ne_50m_populated_places
 
 ### Browser loading and rendering
 
-The app fetches `public/map-view/data/countries.csv` as a static asset; running the Python generator is a developer data-preparation step, not part of the Angular build or app startup. `parseCountriesCsv` checks that the four columns above exist, then validates non-empty names, numeric coordinates, and geographic ranges. An empty or non-numeric rank value is treated as the lowest rendering priority (infinite rank).
+The app fetches `public/data/map-view/countries.csv` as a static asset; running the Python generator is a developer data-preparation step, not part of the Angular build or app startup. `parseCountriesCsv` checks that the four columns above exist, then validates non-empty names, numeric coordinates, and geographic ranges. An empty or non-numeric rank value is treated as the lowest rendering priority (infinite rank).
 
 The map layer uppercases the displayed name, sorts country features by `RANK`, and draws their labels before city labels. An empty, negative, non-integer, or non-numeric rank is assigned the lowest priority. Country labels become eligible at zoom 2 (ranks 0–3), zoom 4 (through rank 4), zoom 6 (through rank 5), and zoom 8.5 (all ranks). The renderer skips labels outside the view and labels that collide with already placed labels, so not every eligible label is visible at once.
 
@@ -64,8 +64,8 @@ python3 scripts/generate_map_labels.py
 
 With no arguments, the script reads the checked-in populated-places and countries DBFs, then overwrites these generated outputs:
 
-- `public/map-view/data/cities.csv`
-- `public/map-view/data/countries.csv`
+- `public/data/map-view/cities.csv`
+- `public/data/map-view/countries.csv`
 
 The script prints the number of city and country rows written. It checks required DBF fields and table structure, and reports malformed included city records or skips unusable country records while processing the inputs.
 
@@ -78,12 +78,12 @@ trap 'rm -r "$tmp_dir"' EXIT
 python3 scripts/generate_map_labels.py \
   --cities-output "$tmp_dir/cities.csv" \
   --countries-output "$tmp_dir/countries.csv"
-cmp "$tmp_dir/cities.csv" public/map-view/data/cities.csv
-cmp "$tmp_dir/countries.csv" public/map-view/data/countries.csv
+cmp "$tmp_dir/cities.csv" public/data/map-view/cities.csv
+cmp "$tmp_dir/countries.csv" public/data/map-view/countries.csv
 ```
 
-The script accepts `--cities-input` (also `--input`) for the populated-places DBF and `--countries-input` for the Admin 0 Countries DBF. `--output` remains an alias for `--cities-output`. To use a newer Natural Earth source, provide its populated-places and Admin 0 Countries DBFs through those options, then review both generated CSV diffs before committing the updated data. Keep the countries DBF's sibling shapefile in sync if the map geometry is updated too.
+The script accepts `--cities-input` (also `--input`) for the populated-places DBF and `--countries-input` for the Admin 0 Countries DBF. `--output` remains an alias for `--cities-output`. To use a newer Natural Earth source, provide its populated-places and Admin 0 Countries DBFs through those options, then review both generated CSV diffs before committing the updated data. Keep the countries DBF's sibling shapefile in `data/source/natural-earth/` in sync if the map geometry is updated too; the Angular build copies that `.shp` file into the runtime asset directory.
 
 ## Refreshing the source data
 
-The source links are listed in the repository [README](../README.md#data-sources). Download a matching Natural Earth release for populated places and Admin 0 Countries. The populated-places DBF must include `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`; the country DBF needs `NAME_EN` (or `ADMIN`), `LABEL_X`, `LABEL_Y`, and ideally `LABELRANK`. Keep the countries DBF's sibling `.shp`, `.shx`, and `.dbf` files together for the map geometry asset. Replace the input DBFs, run the generator, inspect the diffs and counts, and commit the source and generated files together.
+The source links are listed in the repository [README](../README.md#data-sources). Download a matching Natural Earth release for populated places and Admin 0 Countries. The populated-places DBF must include `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`; the country DBF needs `NAME_EN` (or `ADMIN`), `LABEL_X`, `LABEL_Y`, and ideally `LABELRANK`. Keep the countries DBF's sibling `.shp`, `.shx`, and `.dbf` files together under `data/source/natural-earth/`. Replace the inputs, run the generator, inspect the diffs and counts, and commit the source and generated files together.

@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = PROJECT_ROOT / "public" / "data"
+SPACE_TRACK_DATA_DIR = PROJECT_ROOT / "data" / "source" / "space-track"
+SATELLITE_DATA_DIR = PROJECT_ROOT / "public" / "data" / "satellites"
 LOGGER = logging.getLogger(__name__)
 COSPAR_ID_PATTERN = re.compile(r"^(?P<year>\d{4})-(?P<launch_piece>\d{3}[A-Z]{1,3})$")
 # Keep these CSV codes aligned with objectTypeLabel in the live app.
@@ -315,9 +316,21 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Merge GP orbital elements with SATCAT metadata, keeping Earth-centered rows."
     )
-    parser.add_argument("--gp", type=Path, default=DATA_DIR / "gp.csv", help="Input GP CSV")
-    parser.add_argument("--satcat", type=Path, default=DATA_DIR / "satcat.csv", help="Input SATCAT CSV")
-    parser.add_argument("--output", type=Path, default=DATA_DIR / "satellites.csv", help="Output CSV")
+    parser.add_argument(
+        "--gp", type=Path, default=SPACE_TRACK_DATA_DIR / "gp.csv", help="Input GP CSV"
+    )
+    parser.add_argument(
+        "--satcat",
+        type=Path,
+        default=SPACE_TRACK_DATA_DIR / "satcat.csv",
+        help="Input SATCAT CSV",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=SATELLITE_DATA_DIR / "catalog.csv",
+        help="Output CSV",
+    )
     return parser.parse_args(argv)
 
 

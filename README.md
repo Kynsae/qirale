@@ -9,11 +9,14 @@ A small Angular map viewer using a native WebGL2 renderer.
 - `src/app/shared/ui/` contains reusable UI controls and display components.
 - `packages/line-art/` is the private, framework independent WebGL2 mesh line-art workspace package.
 - `packages/glb-loader/` is the private, framework independent GLB 2.0 and Draco mesh loader package.
-- `public/data/satellites.csv` contains the generated satellite catalog.
-- `public/map-view/data/` contains the Natural Earth source DBFs and country shapefile, populated places in `cities.csv`, and country labels in `countries.csv`.
-- `public/map-view/shaders/` contains the GLSL vertex and fragment shaders.
-- `scripts/merge_satellite_data.py` generates the satellite catalog from Space-Track GP and SATCAT CSV files.
-- `scripts/generate_map_labels.py` generates `cities.csv` and `countries.csv` from the Natural Earth populated-places and country DBFs.
+- `public/assets/` contains the branding, fonts, and preview images served by the app.
+- `public/data/satellites/` contains the generated catalog and the satellite GLB models loaded by the app.
+- `public/data/map-view/` contains the generated map-label CSVs. The Angular build copies the runtime country shapefile here from `data/source/natural-earth/`.
+- `public/shaders/` contains the GLSL vertex and fragment shaders.
+- `data/source/space-track/` contains the GP and SATCAT inputs used to generate the app's compact satellite catalog; these source files are not copied into production builds.
+- `data/source/natural-earth/` contains the Natural Earth source DBFs and country shapefile. The DBFs are generator inputs and are not copied into production builds.
+- `scripts/merge_satellite_data.py` generates the satellite catalog from the Space-Track GP and SATCAT CSV files.
+- `scripts/generate_map_labels.py` generates the map-label CSVs from the Natural Earth populated-places and country DBFs.
 - [`docs/map-data.md`](docs/map-data.md) describes the map-label conversion pipeline and how to reproduce its datasets.
 
 ## Development

@@ -40,7 +40,7 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
 
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
     private readonly loader = new GlbLoader({
-        decoderBaseUrl: publicAssetUrl("data/draco/")
+        decoderBaseUrl: publicAssetUrl("assets/draco/")
     });
     private controls?: OrbitControls;
     private renderer?: WebGLModelRenderer;

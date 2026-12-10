@@ -7,7 +7,7 @@ import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 /**
  * CONSTANTS
  */
-const SATELLITE_CSV_PATH = "data/satellites.csv";
+const SATELLITE_CSV_PATH = "data/satellites/catalog.csv";
 
 /**
  * Loads and validates the published satellite catalog.

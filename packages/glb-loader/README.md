@@ -81,8 +81,8 @@ unsupported-primitive, decoder, and validation failures reject with descriptive 
 
 ## Angular asset setup
 
-The satellite viewer copies the package's Draco assets into `/data/draco/` through the Angular
-assets configuration and passes `new URL("data/draco/", document.baseURI)` as `decoderBaseUrl`.
+The satellite viewer copies the package's Draco assets into `/assets/draco/` through the Angular
+assets configuration and passes `new URL("assets/draco/", document.baseURI)` as `decoderBaseUrl`.
 Other projects should use their bundler's static-asset copy feature to copy
 `node_modules/@satview/glb-loader/assets/draco/` to a public directory, then pass that directory URL
 to `GlbLoader`. This keeps asset routing under the host application's control.
