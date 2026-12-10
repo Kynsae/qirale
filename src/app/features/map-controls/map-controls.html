@@ -42,6 +42,7 @@
                 (click)="openOrbitPrediction(tools, $event)"
                 (mouseenter)="onMapToolMouseEnter($event, 'Predict satellite orbit.')"
                 (mouseleave)="onTimeControlMouseLeave()"
+                [class.box__el--tracking]="isOrbitPredictionActive()"
                 class="icon-xs box__el"
                 icon="orbit_predict"
             />

@@ -1,5 +1,8 @@
 import { constants, eciToEcf, eciToGeodetic, gstime } from "satellite.js";
 import {
+    ORBIT_PREDICTION_DEFAULT_REVOLUTIONS,
+    ORBIT_PREDICTION_MAX_REVOLUTIONS,
+    ORBIT_PREDICTION_MIN_REVOLUTIONS,
     SATELLITE_ORBIT_POSITION_STRIDE,
     SATELLITE_POSITION_SAMPLE_COUNT,
     SATELLITE_POSITION_STRIDE,
@@ -61,6 +64,7 @@ interface OrbitMesh {
     sampleTime: number;
     durationMs: number;
     periodMs: number;
+    revolutions: number;
     positions: Float32Array<ArrayBufferLike>;
     pathPositions: Float32Array<ArrayBufferLike>;
     mode: MapCameraView["mode"];
@@ -137,6 +141,7 @@ export class SatelliteLayer {
     private satelliteSampleTimings: Float32Array<ArrayBufferLike> = new Float32Array(0);
     private satellitePositionBatchId = -1;
     private simulationTime = Date.now();
+    private predictionRevolutions = ORBIT_PREDICTION_DEFAULT_REVOLUTIONS;
 
     /**
      * HOVER STATE
@@ -221,8 +226,41 @@ export class SatelliteLayer {
         this.simulationTime = timestamp;
         if (!orbit) return;
 
-        const pathPositions = createOrbitPathPositions(orbit, timestamp, mode, orbit.pathPositions);
+        const pathPositions = createOrbitPathPositions(
+            orbit,
+            timestamp,
+            mode,
+            this.predictionRevolutions,
+            orbit.pathPositions
+        );
         this.updateOrbitPath(orbit, pathPositions, mode);
+    }
+
+    /**
+     * Sets the visible future orbit horizon without requesting new propagation samples.
+     */
+    setOrbitRevolutions(revolutions: number): void {
+        if (!Number.isFinite(revolutions)) return;
+
+        const boundedRevolutions = Math.min(
+            ORBIT_PREDICTION_MAX_REVOLUTIONS,
+            Math.max(ORBIT_PREDICTION_MIN_REVOLUTIONS, revolutions)
+        );
+        if (boundedRevolutions === this.predictionRevolutions) return;
+
+        this.predictionRevolutions = boundedRevolutions;
+        const orbit = this.selectedOrbit;
+        if (!orbit) return;
+
+        const pathPositions = createOrbitPathPositions(
+            orbit,
+            this.simulationTime,
+            orbit.mode,
+            boundedRevolutions,
+            orbit.pathPositions
+        );
+        this.updateOrbitPath(orbit, pathPositions, orbit.mode);
+        this.onInvalidate();
     }
 
     /**
@@ -244,7 +282,8 @@ export class SatelliteLayer {
         }
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
         orbit.vertexCount = segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE;
-        orbit.progressStep = 1 / (pathPositions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1);
+        const pathSegmentCount = pathPositions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1;
+        orbit.progressStep = pathSegmentCount > 0 ? 1 / pathSegmentCount : 1;
         orbit.pathPositions = pathPositions;
         orbit.mode = mode;
     }
@@ -725,6 +764,7 @@ export class SatelliteLayer {
             orbit,
             this.simulationTime,
             mode,
+            this.predictionRevolutions,
             isSameSatellite ? currentOrbit?.pathPositions : undefined
         );
 
@@ -735,6 +775,7 @@ export class SatelliteLayer {
             currentOrbit.sampleTime = orbit.sampleTime;
             currentOrbit.durationMs = orbit.durationMs;
             currentOrbit.periodMs = orbit.periodMs;
+            currentOrbit.revolutions = orbit.revolutions;
             currentOrbit.positions = orbit.positions;
             this.cachedOrbitPositionTime = Number.NaN;
             this.cachedOrbitPosition = null;
@@ -744,7 +785,8 @@ export class SatelliteLayer {
 
         const segmentVertices = createOrbitSegmentVertices(pathPositions);
         const vertexCount = segmentVertices.length / ORBIT_SEGMENT_VERTEX_STRIDE;
-        const progressStep = 1 / (pathPositions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1);
+        const pathSegmentCount = pathPositions.length / SATELLITE_ORBIT_POSITION_STRIDE - 1;
+        const progressStep = pathSegmentCount > 0 ? 1 / pathSegmentCount : 1;
         const buffer = this.gl.createBuffer();
         const vertexArray = this.gl.createVertexArray();
         if (!buffer || !vertexArray) {
@@ -793,6 +835,7 @@ export class SatelliteLayer {
             sampleTime: orbit.sampleTime,
             durationMs: orbit.durationMs,
             periodMs: orbit.periodMs,
+            revolutions: orbit.revolutions,
             positions: orbit.positions,
             pathPositions,
             mode
@@ -974,6 +1017,7 @@ export class SatelliteLayer {
                     orbit,
                     this.simulationTime,
                     view.mode,
+                    this.predictionRevolutions,
                     orbit.pathPositions
                 ),
                 view.mode
@@ -1811,23 +1855,33 @@ function createOrbitPathPositions(
     orbit: SatelliteOrbit,
     simulationTime: number,
     mode: MapCameraView["mode"],
+    revolutions: number,
     reuse?: Float32Array
 ): Float32Array {
     const pointCount = orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
     const intervalCount = pointCount - 1;
     const revolutionIntervalCount = (intervalCount * orbit.periodMs) / orbit.durationMs;
-    const revolutionPointCount = Math.max(2, Math.round(revolutionIntervalCount) + 1);
-    const pathPointCount = mode === "globe" ? revolutionPointCount : revolutionPointCount + 1;
-    const requiredLength = pathPointCount * SATELLITE_ORBIT_POSITION_STRIDE;
-    const positions = reuse?.length === requiredLength ? reuse : new Float32Array(requiredLength);
     const startProgress = clamp((simulationTime - orbit.sampleTime) / orbit.durationMs, 0, 1);
     const startSampleProgress = startProgress * intervalCount;
-    const sampleProgressStep = revolutionIntervalCount / revolutionPointCount;
+    const futureSampleProgress = Math.min(
+        Math.min(orbit.revolutions, revolutions) * revolutionIntervalCount,
+        intervalCount - startSampleProgress
+    );
+    const pathSegmentCount = Math.ceil(futureSampleProgress);
+    const extraMapSegment = futureSampleProgress > 0 && mode !== "globe" ? 1 : 0;
+    const pathPointCount = pathSegmentCount + extraMapSegment + 1;
+    const requiredLength = pathPointCount * SATELLITE_ORBIT_POSITION_STRIDE;
+    const positions = reuse?.length === requiredLength ? reuse : new Float32Array(requiredLength);
+    const outputSegmentCount = pathPointCount - 1;
+    const sampleProgressStep =
+        outputSegmentCount > 0 ? futureSampleProgress / outputSegmentCount : 0;
+    const futureRevolutions =
+        revolutionIntervalCount > 0 ? futureSampleProgress / revolutionIntervalCount : 0;
     let previousLongitude: number | null = null;
     const sampleDate = new Date(0);
 
     for (let point = 0; point < pathPointCount; point += 1) {
-        // The two-revolution source window lets this path advance without wrapping its samples.
+        // The buffered source window lets this path advance without wrapping its samples.
         const sampleProgress = Math.min(
             intervalCount,
             startSampleProgress + point * sampleProgressStep
@@ -1879,7 +1933,8 @@ function createOrbitPathPositions(
                 interpolation
             );
         } else if (mode === "globe") {
-            const sampleTime = simulationTime + (orbit.periodMs * point) / revolutionPointCount;
+            const sampleTime =
+                simulationTime + (orbit.periodMs * futureRevolutions * point) / outputSegmentCount;
             sampleDate.setTime(sampleTime);
             const geodetic = eciToGeodetic(
                 {
@@ -1892,7 +1947,8 @@ function createOrbitPathPositions(
             longitude = geodetic.longitude;
             projectedLatitude = mercatorY((geodetic.latitude * 180) / Math.PI);
         } else {
-            const sampleTime = simulationTime + (orbit.periodMs * point) / revolutionPointCount;
+            const sampleTime =
+                simulationTime + (orbit.periodMs * futureRevolutions * point) / outputSegmentCount;
             sampleDate.setTime(sampleTime);
             const earthFixed = eciToEcf(
                 {

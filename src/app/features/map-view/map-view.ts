@@ -74,6 +74,10 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer?.setSatellitePositions(positions);
         });
         effect(() => {
+            const revolutions = this.satellitePositions.orbitRevolutions();
+            this.renderer?.setOrbitRevolutions(revolutions);
+        });
+        effect(() => {
             const selectedOrbit = this.satellitePositions.selectedOrbit();
             this.renderer?.setSelectedOrbit(selectedOrbit);
         });
@@ -133,6 +137,7 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setViewActive(this.viewActive());
             this.renderer.setUserLocation(this.userLocation.location());
             this.renderer.setSimulationTime(this.simulationClockManager.currentTime());
+            this.renderer.setOrbitRevolutions(this.satellitePositions.orbitRevolutions());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setSelectedSatelliteCatalogIndex(

@@ -20,6 +20,8 @@ import type {
     SatellitePropagationResponse
 } from "./satellite-position.model";
 import {
+    ORBIT_PREDICTION_MAX_REVOLUTIONS,
+    ORBIT_PREDICTION_MIN_REVOLUTIONS,
     SATELLITE_ORBIT_POSITION_STRIDE,
     SATELLITE_POSITION_SAMPLE_COUNT,
     SATELLITE_POSITION_STRIDE
@@ -43,7 +45,6 @@ const POSITION_PROPAGATION_TARGET_CHUNK_DURATION_MS = 8;
 const POSITION_PROPAGATION_FALLBACK_SAMPLE_BUDGET = 4096;
 const POSITION_PROPAGATION_MAX_CHUNK_SIZE = 1024;
 const ORBIT_SAMPLES_PER_REVOLUTION = 721;
-const ORBIT_SAMPLE_COUNT = (ORBIT_SAMPLES_PER_REVOLUTION - 1) * 2 + 1;
 const TWO_PI = 2 * Math.PI;
 
 /**
@@ -68,6 +69,7 @@ let catalogRecords: SatRec[] = [];
 let catalogRecordIndices: number[] = [];
 let selectedOrbitCatalogIndex: number | null = null;
 let selectedOrbitRequestId = 0;
+let selectedOrbitRevolutions = ORBIT_PREDICTION_MAX_REVOLUTIONS;
 let lastOrbitCenterTime = 0;
 let lastOrbitDurationMs = 0;
 let activeSatellitesRevision = 0;
@@ -174,6 +176,7 @@ workerScope.onmessage = ({ data }): void => {
                 publishOrbit(
                     selectedOrbitCatalogIndex,
                     selectedOrbitRequestId,
+                    selectedOrbitRevolutions,
                     correctedSimulationTime
                 );
             }
@@ -207,9 +210,15 @@ workerScope.onmessage = ({ data }): void => {
     if (data.type === "orbit") {
         selectedOrbitCatalogIndex = data.catalogIndex;
         selectedOrbitRequestId = data.requestId;
+        selectedOrbitRevolutions = Number.isFinite(data.revolutions)
+            ? Math.min(
+                  ORBIT_PREDICTION_MAX_REVOLUTIONS,
+                  Math.max(ORBIT_PREDICTION_MIN_REVOLUTIONS, data.revolutions)
+              )
+            : ORBIT_PREDICTION_MAX_REVOLUTIONS;
         lastOrbitCenterTime = 0;
         lastOrbitDurationMs = 0;
-        publishOrbit(data.catalogIndex, data.requestId);
+        publishOrbit(data.catalogIndex, data.requestId, selectedOrbitRevolutions);
         return;
     }
     if (data.type === "clearOrbit") {
@@ -481,7 +490,12 @@ async function initializeCatalog(
                                 POSITION_SAMPLE_LATENCY_MARGIN
                         ))
         ) {
-            publishOrbit(selectedOrbitCatalogIndex, selectedOrbitRequestId, propagationTime);
+            publishOrbit(
+                selectedOrbitCatalogIndex,
+                selectedOrbitRequestId,
+                selectedOrbitRevolutions,
+                propagationTime
+            );
         }
     };
 
@@ -524,6 +538,7 @@ function postEmptySnapshot(): void {
 function publishOrbit(
     catalogIndex: number,
     requestId: number,
+    revolutions: number,
     sampleTime = getCurrentSimulationTime()
 ): void {
     const record = satelliteRecords[catalogIndex];
@@ -533,14 +548,16 @@ function publishOrbit(
     const orbitRecord: SatRec = { ...record };
     const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
     const orbitPathStartTime = sampleTime - periodMs / 2;
-    const orbitPathDurationMs = periodMs * 2;
-    const positions = new Float32Array(ORBIT_SAMPLE_COUNT * SATELLITE_ORBIT_POSITION_STRIDE);
+    const orbitPathDurationMs = periodMs * (revolutions + 1);
+    const orbitSampleCount =
+        Math.ceil((revolutions + 1) * (ORBIT_SAMPLES_PER_REVOLUTION - 1)) + 1;
+    const positions = new Float32Array(orbitSampleCount * SATELLITE_ORBIT_POSITION_STRIDE);
     let sampleCount = 0;
     let previousLongitude: number | null = null;
 
-    for (let sample = 0; sample < ORBIT_SAMPLE_COUNT; sample += 1) {
+    for (let sample = 0; sample < orbitSampleCount; sample += 1) {
         const date = new Date(
-            orbitPathStartTime + (orbitPathDurationMs * sample) / (ORBIT_SAMPLE_COUNT - 1)
+            orbitPathStartTime + (orbitPathDurationMs * sample) / (orbitSampleCount - 1)
         );
         const propagated = propagate(orbitRecord, date, { communityDecayCheckEnabled: true });
         if (!propagated?.position) break;
@@ -581,7 +598,7 @@ function publishOrbit(
 
     if (sampleCount < 2) return;
     const orbitPositions = positions.slice(0, sampleCount * SATELLITE_ORBIT_POSITION_STRIDE);
-    const orbitDurationMs = (orbitPathDurationMs * (sampleCount - 1)) / (ORBIT_SAMPLE_COUNT - 1);
+    const orbitDurationMs = (orbitPathDurationMs * (sampleCount - 1)) / (orbitSampleCount - 1);
     lastOrbitCenterTime = sampleTime;
     lastOrbitDurationMs = periodMs;
     workerScope.postMessage(
@@ -591,6 +608,7 @@ function publishOrbit(
             requestId,
             orbit: {
                 catalogIndex,
+                revolutions,
                 sampleTime: orbitPathStartTime,
                 durationMs: orbitDurationMs,
                 periodMs,
@@ -845,6 +863,7 @@ function stopRuntime(): void {
     catalogRecordIndices = [];
     selectedOrbitCatalogIndex = null;
     selectedOrbitRequestId = 0;
+    selectedOrbitRevolutions = ORBIT_PREDICTION_MAX_REVOLUTIONS;
     lastOrbitCenterTime = 0;
     lastOrbitDurationMs = 0;
     lastPositionSampleTime = undefined;

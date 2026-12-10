@@ -84,6 +84,10 @@ export type SatellitePositionStreamEvent =
 export interface SatelliteOrbit {
     catalogIndex: number;
     /**
+     * Maximum future revolutions available in the prediction sample buffer.
+     */
+    revolutions: number;
+    /**
      * Unix timestamp in simulated UTC when these orbit samples begin.
      */
     sampleTime: number;
@@ -100,6 +104,13 @@ export interface SatelliteOrbit {
      */
     positions: Float32Array;
 }
+
+/**
+ * Default and supported future orbit prediction horizon.
+ */
+export const ORBIT_PREDICTION_MIN_REVOLUTIONS = 1.0;
+export const ORBIT_PREDICTION_MAX_REVOLUTIONS = 9;
+export const ORBIT_PREDICTION_DEFAULT_REVOLUTIONS = 1;
 
 /**
  * CONSTANTS
@@ -123,6 +134,7 @@ export type SatellitePropagationRequest =
           catalogRevision: number;
           requestId: number;
           catalogIndex: number;
+          revolutions: number;
       }
     | {
           type: "clearOrbit";

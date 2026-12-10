@@ -31,6 +31,7 @@ import { TimePickerMenu } from "../../shared/context-menu/time-picker-menu/time-
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
 import { OrbitPredictionMenu } from "../../shared/context-menu/orbit-prediction-menu/orbit-prediction-menu";
+import { ORBIT_PREDICTION_DEFAULT_REVOLUTIONS } from "../map-view/engine/orbit/satellite-position.model";
 
 /**
  * Defines the map control view type.
@@ -84,6 +85,10 @@ export class MapControls {
             this.satellitePositions.followedSatelliteCatalogIndex() === selectedCatalogIndex
         );
     });
+    protected readonly isOrbitPredictionActive = computed(
+        () =>
+            this.satellitePositions.orbitRevolutions() !== ORBIT_PREDICTION_DEFAULT_REVOLUTIONS
+    );
     protected readonly resetTimeDisabled = computed(() => {
         if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1)
             return false;

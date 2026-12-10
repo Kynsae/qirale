@@ -10,16 +10,36 @@
 .description {
     color: var(--surface-500);
     font-size: 12px;
-    margin-bottom: var(--space-xs);
+    margin-bottom: var(--space-sm);
+}
+
+.field {
+    padding: var(--space-xs) var(--space-sm);
+    background-color: var(--surface-200);
+    border: 1px solid var(--surface-100);
+    border-radius: var(--border-radius-md);
 }
 
 .slider {
     display: flex;
     align-items: center;
     gap: var(--space-sm);
+}
 
-    padding: var(--space-xs) var(--space-sm);
-    background-color: var(--surface-200);
+.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
 
-    border-radius: var(--border-radius-md);
+    color: var(--surface-500);
+    cursor: pointer;
+    padding-block: calc(var(--space-xs) + 3px);
+
+    transition: main(border-color, color);
+
+    &:hover {
+        border-color: var(--surface-200);
+        color: var(--surface-800);
+    }
 }

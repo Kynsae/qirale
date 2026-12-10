@@ -9,7 +9,12 @@ import type {
     SatellitePropagationRequest,
     SatellitePropagationResponse
 } from "../engine/orbit/satellite-position.model";
-import { SATELLITE_POSITION_STRIDE } from "../engine/orbit/satellite-position.model";
+import {
+    ORBIT_PREDICTION_DEFAULT_REVOLUTIONS,
+    ORBIT_PREDICTION_MAX_REVOLUTIONS,
+    ORBIT_PREDICTION_MIN_REVOLUTIONS,
+    SATELLITE_POSITION_STRIDE
+} from "../engine/orbit/satellite-position.model";
 
 const WORKER_CLOCK_SYNC_INTERVAL_MS = 1000;
 
@@ -43,6 +48,8 @@ export class SatellitePositionStore implements OnDestroy {
     readonly isTracking = computed(() => this.followedSatelliteCatalogIndexState() !== null);
     private readonly selectedOrbitState = signal<SatelliteOrbit | null>(null);
     readonly selectedOrbit = this.selectedOrbitState.asReadonly();
+    private readonly orbitRevolutionsState = signal(ORBIT_PREDICTION_DEFAULT_REVOLUTIONS);
+    readonly orbitRevolutions = this.orbitRevolutionsState.asReadonly();
     /**
      * WORKER STATE
      */
@@ -217,6 +224,21 @@ export class SatellitePositionStore implements OnDestroy {
     }
 
     /**
+     * Sets the selected satellite's future orbit horizon.
+     */
+    setOrbitRevolutions(revolutions: number): void {
+        if (!Number.isFinite(revolutions)) return;
+
+        const boundedRevolutions = Math.min(
+            ORBIT_PREDICTION_MAX_REVOLUTIONS,
+            Math.max(ORBIT_PREDICTION_MIN_REVOLUTIONS, revolutions)
+        );
+        if (boundedRevolutions === this.orbitRevolutionsState()) return;
+
+        this.orbitRevolutionsState.set(boundedRevolutions);
+    }
+
+    /**
      * Selects satellite.
      * @param catalogIndex - Index of the item to process.
      */
@@ -229,16 +251,7 @@ export class SatellitePositionStore implements OnDestroy {
         this.selectedSatelliteState.set(satellite);
         this.selectedSatelliteCatalogIndexState.set(catalogIndex);
         this.selectedOrbitState.set(null);
-        const requestId = ++this.orbitRequestId;
-        if (this.worker && this.catalogReady) {
-            const request: SatellitePropagationRequest = {
-                type: "orbit",
-                catalogRevision: this.catalogRevision,
-                requestId,
-                catalogIndex
-            };
-            this.worker.postMessage(request);
-        }
+        this.requestSelectedOrbit();
         return satellite;
     }
 
@@ -297,6 +310,7 @@ export class SatellitePositionStore implements OnDestroy {
         if (response.type === "initialized") {
             this.catalogReady = true;
             this.sendActiveSatellites();
+            this.requestSelectedOrbit();
             return;
         }
 
@@ -418,6 +432,23 @@ export class SatellitePositionStore implements OnDestroy {
             hasPositionSnapshot: (this.positions()?.positions.length ?? 0) > 0
         };
         this.worker.postMessage(request, [activeSatelliteIndices.buffer]);
+    }
+
+    /**
+     * Requests the maximum supported orbit buffer for the selected satellite.
+     */
+    private requestSelectedOrbit(): void {
+        const catalogIndex = this.selectedSatelliteCatalogIndexState();
+        if (!this.worker || !this.catalogReady || catalogIndex === null) return;
+
+        const request: SatellitePropagationRequest = {
+            type: "orbit",
+            catalogRevision: this.catalogRevision,
+            requestId: ++this.orbitRequestId,
+            catalogIndex,
+            revolutions: ORBIT_PREDICTION_MAX_REVOLUTIONS
+        };
+        this.worker.postMessage(request);
     }
 }
 

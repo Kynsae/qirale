@@ -447,6 +447,14 @@ export class MapRenderer implements MapRendererPort {
     }
 
     /**
+     * Sets the visible future orbit horizon.
+     */
+    setOrbitRevolutions(revolutions: number): void {
+        if (this.isDestroyed || this.isFailed) return;
+        this.satelliteLayer.setOrbitRevolutions(revolutions);
+    }
+
+    /**
      * Sets simulation time.
      */
     setSimulationTime(timestamp: number): void {
