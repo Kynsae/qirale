@@ -58,7 +58,7 @@ export class StatusPill {
      * @param event PointerEvent.
      */
     @HostListener("window:pointerup", ["$event"])
-    onPointerDown(event: PointerEvent): void {
+    protected onPointerDown(event: PointerEvent): void {
         const menu = this.pillElement()?.nativeElement;
 
         if (this.status() && menu && !event.composedPath().includes(menu)) {

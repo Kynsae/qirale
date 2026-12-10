@@ -30,6 +30,8 @@ export class SVGViewer {
     protected readonly paths = computed<SVGPath[]>(() => APP_ICONS[this.icon()]);
     protected readonly fillColor = computed(() => {
         const fill = this.fill();
-        return fill === true ? "inherit" : typeof fill === "string" ? fill : null;
+        if (fill === true) return "inherit";
+        if (typeof fill === "string") return fill;
+        return null;
     });
 }

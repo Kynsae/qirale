@@ -2,6 +2,12 @@
  * Parse CSV records, including escaped quotes and line breaks inside quoted fields.
  */
 export function parseCsvRows(csv: string): string[][] {
+    if (!csv.includes('"')) {
+        const lines = csv.split(/\r\n|\n|\r/);
+        if (lines[lines.length - 1] === "") lines.pop();
+        return lines.map((line) => line.split(","));
+    }
+
     const rows: string[][] = [];
     let row: string[] = [];
     let field = "";

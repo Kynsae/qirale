@@ -157,7 +157,10 @@ function parseDecimalCoordinate(
     if (!direction) return numericValue;
 
     const directionSign = direction === "S" || direction === "W" ? -1 : 1;
-    const explicitSign = match[1].startsWith("-") ? -1 : match[1].startsWith("+") ? 1 : null;
+    let explicitSign: -1 | 1 | null = null;
+    if (match[1].startsWith("-")) explicitSign = -1;
+    else if (match[1].startsWith("+")) explicitSign = 1;
+
     if (explicitSign !== null && explicitSign !== directionSign) {
         throw new TypeError("The coordinate sign conflicts with its hemisphere.");
     }
