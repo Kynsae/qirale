@@ -1,6 +1,6 @@
 # `@satview/line-art`
 
-A private, framework independent WebGL2 effect for drawing mesh boundaries, view silhouettes and
+A private, framework-independent WebGL2 effect for drawing mesh boundaries, view silhouettes, and
 crease strokes. It has no runtime dependencies and does not create or own a WebGL context. The
 effect owns its shaders, vertex arrays and GPU buffers; the caller owns the context, scene, and depth
 texture.
@@ -61,13 +61,13 @@ shared edges with two adjacent faces.
 
 ### Options
 
-| Option                   |              Default | Meaning                                                                           |
-| ------------------------ | -------------------: | --------------------------------------------------------------------------------- |
-| `creaseThresholdDegrees` |                 `90` | Draw a shared edge when its face-normal angle is at least this value (`0`–`180`). |
-| `color`                  | `[0.52, 0.52, 0.52]` | Normalized RGB stroke color.                                                      |
-| `lineWidth`              |                `1.5` | Fixed stroke width in CSS pixels.                                                 |
-| `visibleOpacity`         |                  `1` | Opacity for strokes visible against the scene depth.                              |
-| `occludedOpacity`        |                `0.3` | Opacity for strokes behind scene geometry.                                        |
+| Option                   |           Default | Meaning                                                                           |
+| ------------------------ | ----------------: | --------------------------------------------------------------------------------- |
+| `creaseThresholdDegrees` |             `180` | Draw a shared edge when its face-normal angle is at least this value (`0`–`180`). |
+| `color`                  | `[0.5, 0.5, 0.5]` | Normalized RGB stroke color.                                                      |
+| `lineWidth`              |             `0.9` | Fixed stroke width in CSS pixels.                                                 |
+| `visibleOpacity`         |             `0.9` | Opacity for strokes visible against the scene depth.                              |
+| `occludedOpacity`        |             `0.3` | Opacity for strokes behind scene geometry.                                        |
 
 `setOptions()` accepts any subset of these settings and validates the full resulting option set.
 Invalid values throw a `TypeError` or `RangeError` with a descriptive message.

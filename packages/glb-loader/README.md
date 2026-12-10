@@ -34,15 +34,16 @@ import { GlbLoader } from "@satview/glb-loader";
 import type { MeshGeometry } from "@satview/glb-loader";
 
 const loader = new GlbLoader({
-    decoderBaseUrl: new URL("/assets/draco/", document.baseURI)
+    decoderBaseUrl: new URL("assets/draco/", document.baseURI)
 });
 
-// Fetch a URL, including relative URLs resolved by the host page.
-const meshes: MeshGeometry[] = await loader.load("/models/satellite.glb", {
-    signal: abortController.signal
-});
+// Fetch a URL relative to the host page.
+const meshes: MeshGeometry[] = await loader.load("models/satellite.glb");
+```
 
-// Or decode bytes already held by the caller.
+```ts
+// If the caller already has GLB bytes, pass them as an ArrayBuffer.
+declare const glbArrayBuffer: ArrayBuffer;
 const parsedMeshes = await loader.parse(glbArrayBuffer);
 ```
 

@@ -43,13 +43,13 @@ The generated fields have these meanings:
 
 ### Companion city dataset
 
-The same command also builds `cities.csv` directly from `ne_50m_populated_places.dbf`. It checks for `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`, keeps records whose numeric `SCALERANK` is 5 or less, and writes `SCALERANK` to the output column `RANK` alongside the name and coordinates. Its output header is `RANK,NAME_EN,LATITUDE,LONGITUDE`. Invalid ranks, empty names, or invalid/out-of-range coordinates in included records stop generation with the DBF record number. City coordinates use the same five-decimal formatting as country coordinates. Input record order is preserved. The current checked-in `cities.csv` has 1,128 data rows. The app uses these rows for text labels only; it does not draw city point symbols.
+The same command builds `cities.csv` from `ne_50m_populated_places.dbf`. It requires `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`, then writes rows with a scale rank of 5 or less, using `SCALERANK` as output column `RANK`. Invalid scale ranks stop generation; empty names or invalid coordinates in included rows also stop it, with the DBF record number. Coordinates use the same five-decimal formatting as country coordinates, and input order is preserved. The checked-in `cities.csv` has 1,128 data rows. The app uses these rows for text labels only.
 
 ### Browser loading and rendering
 
-The app fetches `public/data/map-view/countries.csv` as a static asset; running the Python generator is a developer data-preparation step, not part of the Angular build or app startup. `parseCountriesCsv` checks that the four columns above exist, then validates non-empty names, numeric coordinates, and geographic ranges. An empty or non-numeric rank value is treated as the lowest rendering priority (infinite rank).
+The source file `public/data/map-view/countries.csv` is served at the runtime URL `data/map-view/countries.csv`. Running the generator is a data-preparation step; it is not part of the Angular build or app startup. `parseCountriesCsv` checks the four columns, then validates nonempty names and numeric coordinates within geographic ranges. Blank, nonnumeric, negative, and noninteger ranks are assigned `Infinity`, placing those labels last.
 
-The map layer uppercases the displayed name, sorts country features by `RANK`, and draws their labels before city labels. An empty, negative, non-integer, or non-numeric rank is assigned the lowest priority. Country labels become eligible at zoom 2 (ranks 0–3), zoom 4 (through rank 4), zoom 6 (through rank 5), and zoom 8.5 (all ranks). The renderer skips labels outside the view and labels that collide with already placed labels, so not every eligible label is visible at once.
+The map layer uppercases country names, sorts them by rank, and draws country labels before city labels. Country labels become eligible at zoom 2 (ranks 0–3), zoom 4 (through rank 4), zoom 6 (through rank 5), and zoom 8.5 (all ranks). Labels outside the view or colliding with an already placed label are skipped.
 
 ## Reproduce dataset creation
 
