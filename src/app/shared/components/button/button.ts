@@ -36,21 +36,14 @@ export class Button {
     // Makes the button non-clickable.
     public readonly disabled = input<boolean>(false);
 
-    // The direction where the label disappear when loading.
-    public readonly slideOrientation = input<"top" | "bottom" | "left" | "right">("top");
-
     // Behaviour of the button.
     public readonly behaviour = input<"activable" | null>();
     public readonly active = input<boolean>(false);
-
-    // Define the depth the button. Change the border radius.
-    public readonly depth = input<"0" | "1" | "2">("0");
 
     protected readonly buttonClasses = computed(() => ({
         button: true,
         [`button--${this.type()}`]: true,
         [`button--size-${this.size()}`]: true,
-        [`button--depth-${this.depth()}`]: true,
         "button--loading": this.loading(),
         "button--disabled": this.disabled(),
         "button--activable": this.behaviour() === "activable" && !this.active()

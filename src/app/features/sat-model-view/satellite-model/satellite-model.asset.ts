@@ -5,8 +5,7 @@ import type {
     SatelliteModelDefinition
 } from "../../../core/constants/satellite-model-manifest";
 import {
-    SATELLITE_NETWORKS,
-    type SatelliteNetwork
+    SATELLITE_NETWORKS
 } from "../../../core/models/satellite/satellite-networks.data";
 
 export { SATELLITE_MODEL_MANIFEST } from "../../../core/constants/satellite-model-manifest";

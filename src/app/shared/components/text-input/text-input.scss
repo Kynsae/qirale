@@ -11,10 +11,6 @@
 
     // ELEMENTS
 
-    &__submit-button {
-        padding: var(--space-sm);
-    }
-
     &__field {
         all: unset;
         width: 100%;
@@ -56,16 +52,9 @@
     }
 
     &__error-message {
-        display: flex;
-        align-items: center;
-        gap: 5px;
         color: var(--danger-400);
         font-size: 12px;
         margin-top: 6px;
-    }
-
-    &__error-icon {
-        width: 16px;
     }
 
     // STATES

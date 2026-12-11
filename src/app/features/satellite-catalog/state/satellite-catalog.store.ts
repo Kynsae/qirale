@@ -219,10 +219,7 @@ export class SatelliteCatalogStore {
             if (status === "resolved") {
                 this.appLoaderManager.completeTask(APP_LOAD_TASK_IDS.satelliteCatalog);
             } else if (status === "error") {
-                this.appLoaderManager.failTask(
-                    APP_LOAD_TASK_IDS.satelliteCatalog,
-                    this.loadError()
-                );
+                this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.satelliteCatalog);
             }
         });
         effect(() => {

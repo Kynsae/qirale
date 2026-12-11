@@ -16,29 +16,13 @@
         [disabled]="disabled()"
         [attr.maxlength]="maxLength()"
         (input)="onInput(inputField)"
-        (keydown.enter)="onSubmit()"
     />
 
     <p class="text-input__placeholder">{{ placeholder() }}</p>
-
-    @if (submitButton()) {
-        <!-- <app-button
-			class="text-input__submit-button"
-			size="compact"
-			type="primary"
-			icon="arrow_right"
-			depth="1"
-			slideOrientation="right"
-			[loading]="loading()"
-			(click)="onSubmit()"
-		/> -->
-    }
 </div>
 
 @if (isError() && errorMessage()) {
     <p class="text-input__error-message">
-        <!-- <app-svg-viewer class="text-input__error-icon" icon="warning"></app-svg-viewer> -->
-
         {{ errorMessage() }}
     </p>
 }

@@ -159,7 +159,7 @@ export class MapView implements AfterViewInit, OnDestroy {
                 .catch((error: unknown) => {
                     if (this.renderer !== renderer || !this.mapApi.ready()) return;
                     console.error("Could not load the local map assets.", error);
-                    this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
+                    this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets);
                     renderer.fail(error);
                     this.mapApi.fail(error);
                     this.status.set("Map data or shaders could not be loaded.");
@@ -173,7 +173,7 @@ export class MapView implements AfterViewInit, OnDestroy {
                 this.renderer = undefined;
             }
             console.error("Could not start the WebGL2 map viewer.", error);
-            this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
+            this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets);
             this.mapApi.fail(error);
             this.status.set("WebGL2 is unavailable.");
         }

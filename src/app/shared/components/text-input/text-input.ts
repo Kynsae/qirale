@@ -4,7 +4,6 @@ import {
     ElementRef,
     input,
     model,
-    output,
     signal,
     viewChild
 } from "@angular/core";
@@ -28,13 +27,6 @@ export class TextInput {
     public readonly maxLength = input<number>();
     public readonly disabled = input<boolean>(false);
     public readonly autocomplete = input<string>();
-    public readonly submitButton = input<boolean>(false);
-    public readonly loading = input<boolean>(false);
-
-    /**
-     * OUTPUTS
-     */
-    public readonly submit = output<void>();
 
     /**
      * MODELS
@@ -67,15 +59,6 @@ export class TextInput {
                 requestAnimationFrame(() => this.isInitializing.set(false));
             }
         });
-    }
-
-    /**
-     * Handles submit events.
-     */
-    protected onSubmit(): void {
-        if (this.loading()) return;
-
-        this.submit.emit();
     }
 
     /**

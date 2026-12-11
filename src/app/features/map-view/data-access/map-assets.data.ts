@@ -12,9 +12,6 @@ import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../../core/services/app-
 type MapWorkerResponse =
     { kind: "success"; landMeshes: LandMeshes } | { kind: "error"; message: string };
 
-// Nineteen map resources plus the renderer setup performed after they finish loading.
-const MAP_ASSET_LOAD_STEPS = 20;
-
 /**
  * Defines the map assets data class.
  */
@@ -27,19 +24,6 @@ export class MapAssetsData {
      */
     async load(): Promise<MapAssets> {
         const shapefileUrl = publicAssetUrl("data/map-view/ne_50m_admin_0_countries.shp");
-        let completedLoads = 0;
-        /**
-         * Tracks an in-flight map asset request for cleanup.
-         */
-        const track = <T>(promise: Promise<T>): Promise<T> =>
-            promise.then((value) => {
-                completedLoads += 1;
-                this.appLoaderManager.reportProgress(
-                    APP_LOAD_TASK_IDS.mapAssets,
-                    completedLoads / MAP_ASSET_LOAD_STEPS
-                );
-                return value;
-            });
 
         try {
             const [
@@ -63,25 +47,25 @@ export class MapAssetsData {
                 orbitVertex,
                 orbitFragment
             ] = await Promise.all([
-                track(this.buildLandMeshesInWorker(shapefileUrl)),
-                track(loadCities()),
-                track(loadCountryLabels()),
-                track(loadShaderSource("mercator-land.vert.glsl")),
-                track(loadShaderSource("mercator-land.frag.glsl")),
-                track(loadShaderSource("mercator-ocean.vert.glsl")),
-                track(loadShaderSource("mercator-ocean.frag.glsl")),
-                track(loadShaderSource("mercator-sunlight.vert.glsl")),
-                track(loadShaderSource("mercator-sunlight.frag.glsl")),
-                track(loadShaderSource("mercator-borders.vert.glsl")),
-                track(loadShaderSource("mercator-borders.frag.glsl")),
-                track(loadShaderSource("globe-geometry.vert.glsl")),
-                track(loadShaderSource("globe-geometry.frag.glsl")),
-                track(loadShaderSource("atmosphere.vert.glsl")),
-                track(loadShaderSource("atmosphere.frag.glsl")),
-                track(loadShaderSource("satellite-points.vert.glsl")),
-                track(loadShaderSource("satellite-points.frag.glsl")),
-                track(loadShaderSource("satellite-orbit.vert.glsl")),
-                track(loadShaderSource("satellite-orbit.frag.glsl"))
+                this.buildLandMeshesInWorker(shapefileUrl),
+                loadCities(),
+                loadCountryLabels(),
+                loadShaderSource("mercator-land.vert.glsl"),
+                loadShaderSource("mercator-land.frag.glsl"),
+                loadShaderSource("mercator-ocean.vert.glsl"),
+                loadShaderSource("mercator-ocean.frag.glsl"),
+                loadShaderSource("mercator-sunlight.vert.glsl"),
+                loadShaderSource("mercator-sunlight.frag.glsl"),
+                loadShaderSource("mercator-borders.vert.glsl"),
+                loadShaderSource("mercator-borders.frag.glsl"),
+                loadShaderSource("globe-geometry.vert.glsl"),
+                loadShaderSource("globe-geometry.frag.glsl"),
+                loadShaderSource("atmosphere.vert.glsl"),
+                loadShaderSource("atmosphere.frag.glsl"),
+                loadShaderSource("satellite-points.vert.glsl"),
+                loadShaderSource("satellite-points.frag.glsl"),
+                loadShaderSource("satellite-orbit.vert.glsl"),
+                loadShaderSource("satellite-orbit.frag.glsl")
             ]);
 
             return {
@@ -108,7 +92,7 @@ export class MapAssetsData {
                 }
             };
         } catch (error) {
-            this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets, error);
+            this.appLoaderManager.failTask(APP_LOAD_TASK_IDS.mapAssets);
             throw error;
         }
     }

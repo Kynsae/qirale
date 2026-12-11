@@ -43,21 +43,6 @@ export interface PlotPoint {
 }
 
 /**
- * Convert the map renderer's (Y, Z, X) Earth-fixed coordinates to local azimuth/elevation.
- */
-export function earthFixedGlobeToPolar(
-    globeX: number,
-    globeY: number,
-    globeZ: number,
-    observer: GPSCoordinates
-): PolarCoordinates | null {
-    const topocentric = createTopocentricCoordinates();
-    return createTopocentricProjector(observer)(globeX, globeY, globeZ, topocentric)
-        ? topocentricToPolar(topocentric)
-        : null;
-}
-
-/**
  * Precomputes the observer's local tangent frame for projecting many satellite positions.
  */
 export function createTopocentricProjector(observer: GPSCoordinates): TopocentricProjector {
@@ -144,24 +129,6 @@ export function topocentricToPlotPoint(
     point.x = centerX + (coordinates.east / coordinates.horizontalRange) * radius;
     point.y = centerY - (coordinates.north / coordinates.horizontalRange) * radius;
     return point;
-}
-
-/**
- * Project zenith distance linearly so the horizon stays on the outer circle.
- */
-export function polarToPlotPoint(
-    azimuthDegrees: number,
-    elevationDegrees: number,
-    centerX: number,
-    centerY: number,
-    horizonRadius: number
-): PlotPoint {
-    const radius = horizonRadius * (1 - Math.max(0, Math.min(90, elevationDegrees)) / 90);
-    const azimuth = (azimuthDegrees * Math.PI) / 180;
-    return {
-        x: centerX + Math.sin(azimuth) * radius,
-        y: centerY - Math.cos(azimuth) * radius
-    };
 }
 
 /**

@@ -374,7 +374,6 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         if (!context) return;
 
         this.drawFrame += 1;
-        const canvas = this.canvas().nativeElement;
         context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
         context.clearRect(0, 0, this.width, this.height);
         this.centerX.set(this.width / 2 + this.centerOffsetX);

@@ -3,7 +3,7 @@
         <app-circular-loader class="button__loader"></app-circular-loader>
     }
 
-    <div class="button__label" [class]="'button__label--anim-' + slideOrientation()">
+    <div class="button__label button__label--anim-top">
         @if (icon() && iconAlign() == "left") {
             <app-svg-viewer class="button__icon" [icon]="icon()!"></app-svg-viewer>
         }

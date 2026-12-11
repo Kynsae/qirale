@@ -260,13 +260,6 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
     }
 
     /**
-     * Handles search input events.
-     */
-    protected onSearchInput(event: Event): void {
-        this.catalog.setSearchQuery((event.target as HTMLInputElement).value);
-    }
-
-    /**
      * Handles satellite selected events.
      */
     protected onSatelliteSelected(satellite: Satellite): void {
@@ -280,20 +273,6 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
         }
 
         this.mapApi.focusSatellite(satellite.id);
-    }
-
-    /**
-     * Opens panel.
-     */
-    protected openPanel(): void {
-        this.isOpen.set(true);
-    }
-
-    /**
-     * Closes panel.
-     */
-    protected closePanel(): void {
-        this.isOpen.set(false);
     }
 
     /**

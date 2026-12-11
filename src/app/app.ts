@@ -33,8 +33,8 @@ export class App {
      */
     constructor() {
         this.appLoaderManager.configure([
-            { id: APP_LOAD_TASK_IDS.satelliteCatalog, label: "Satellite catalog", weight: 1 },
-            { id: APP_LOAD_TASK_IDS.mapAssets, label: "Map assets", weight: 3 }
+            APP_LOAD_TASK_IDS.satelliteCatalog,
+            APP_LOAD_TASK_IDS.mapAssets
         ]);
     }
 

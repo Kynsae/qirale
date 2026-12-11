@@ -1,26 +1,4 @@
 <div class="container" [class.container--close]="!isOpen()">
-    <!-- SEARCH BOX -->
-    <!-- <div class="container--inline">
-        <div (click)="openPanel()" class="panel panel--top search">
-            <app-svg-viewer icon="search" class="icon-xs search__icon"></app-svg-viewer>
-
-            <input
-                (focus)="openPanel()"
-                (input)="onSearchInput($event)"
-                [value]="catalog.searchQuery()"
-                class="search__input"
-                type="search"
-                placeholder="SEARCH"
-            />
-        </div>
-
-        <app-svg-viewer
-            (click)="closePanel()"
-            icon="panel"
-            class="icon-xs search__icon-close"
-        ></app-svg-viewer>
-    </div> -->
-
     <!-- CONTENT -->
     <div #panelScroll class="panel panel--bottom">
         <details class="box">

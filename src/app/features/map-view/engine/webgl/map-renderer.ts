@@ -15,7 +15,7 @@ import { calculateSunDirection } from "../geometry/sun-direction";
 import { latitudeFromMercatorY } from "../geometry/projection";
 import { MapInputController } from "../input/map-input-controller";
 import { createShaderProgram } from "./shader-program";
-import { MapCamera, type GlobePoint, type MapCameraView } from "./map-camera";
+import { MapCamera, type GlobePoint } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { MapGridLayer } from "./map-grid-layer";
 import { SatelliteLayer } from "./satellite-layer";
@@ -151,7 +151,7 @@ export class MapRenderer implements MapRendererPort {
         mapLabelsCanvas: HTMLCanvasElement,
         private readonly viewport: HTMLElement | null,
         private readonly onError: (message: string) => void,
-        private readonly onSatelliteClick: (catalogIndex: number | null) => void,
+        onSatelliteClick: (catalogIndex: number | null) => void,
         private readonly onSatelliteDoubleClick: (catalogIndex: number) => void,
         private readonly onFollowCancelled: () => void,
         private readonly getCurrentSimulationTime: () => number,
@@ -814,7 +814,6 @@ export class MapRenderer implements MapRendererPort {
         this.updateSimulationTimeForFrame();
 
         const coverageTransitionActive = this.satelliteCoverageLayer.advanceTransition(time);
-        const cameraIsAnimating = this.camera.isZoomAnimating || this.camera.isCenterAnimating;
         const zoomWasActive = this.camera.isZoomAnimating;
         const centerWasActive = this.camera.isCenterAnimating;
         if (centerWasActive && this.centeredSatelliteCatalogIndex !== null) {
