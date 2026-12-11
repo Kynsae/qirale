@@ -29,39 +29,50 @@ uniform vec2 u_centerOffset;
 uniform vec2 u_viewportSize;
 uniform vec3 u_centerDirection;
 uniform vec3 u_segmentEndDirection;
-uniform float u_startCoverageCosine;
-uniform float u_endCoverageCosine;
-uniform float u_startInnerCoverageCosine;
-uniform float u_endInnerCoverageCosine;
+uniform float u_startRadiusKm;
+uniform float u_endRadiusKm;
+uniform float u_startInnerRadiusKm;
+uniform float u_endInnerRadiusKm;
 uniform vec4 u_color;
 uniform float u_strokeOpacity;
 uniform float u_strokeWidthPixels;
 uniform float u_transitionOpacity;
 out vec4 outColor;
+const float EARTH_MEAN_RADIUS_KM = 6371.0088;
 
-float cosineDistanceToSegment(vec3 point, out float segmentProgress) {
-  float endpointCosine = clamp(dot(u_centerDirection, u_segmentEndDirection), -1.0, 1.0);
-  if (endpointCosine > 0.9999999) {
-    segmentProgress = 0.0;
-    return dot(point, u_centerDirection);
+float roundConeDistance(vec3 point, vec3 startCenter, vec3 endCenter, float startRadius, float endRadius) {
+  vec3 ba = endCenter - startCenter;
+  float baLengthSquared = dot(ba, ba);
+  float radiusDifference = startRadius - endRadius;
+  if (baLengthSquared <= 0.000001) {
+    return length(point - startCenter) - max(startRadius, endRadius);
+  }
+  if (baLengthSquared <= radiusDifference * radiusDifference) {
+    return startRadius >= endRadius
+      ? length(point - startCenter) - startRadius
+      : length(point - endCenter) - endRadius;
   }
 
-  float segmentAngle = acos(endpointCosine);
-  vec3 segmentTangent = normalize(u_segmentEndDirection - endpointCosine * u_centerDirection);
-  float alongAngle = atan(dot(point, segmentTangent), dot(point, u_centerDirection));
-  if (alongAngle <= 0.0) {
-    segmentProgress = 0.0;
-    return dot(point, u_centerDirection);
-  }
-  if (alongAngle >= segmentAngle) {
-    segmentProgress = 1.0;
-    return dot(point, u_segmentEndDirection);
-  }
+  float coneSlopeSquared = baLengthSquared - radiusDifference * radiusDifference;
+  float inverseLengthSquared = 1.0 / baLengthSquared;
+  vec3 pa = point - startCenter;
+  float y = dot(pa, ba);
+  float z = y - baLengthSquared;
+  vec3 x = pa * baLengthSquared - ba * y;
+  float xSquared = dot(x, x);
+  float ySquared = y * y * baLengthSquared;
+  float zSquared = z * z * baLengthSquared;
+  float tangentTest = sign(radiusDifference) * radiusDifference * radiusDifference * xSquared;
 
-  segmentProgress = alongAngle / segmentAngle;
-  vec3 closestPoint =
-    cos(alongAngle) * u_centerDirection + sin(alongAngle) * segmentTangent;
-  return dot(point, closestPoint);
+  if (sign(z) * coneSlopeSquared * zSquared > tangentTest) {
+    return sqrt(xSquared + zSquared) * inverseLengthSquared - endRadius;
+  }
+  if (sign(y) * coneSlopeSquared * ySquared < tangentTest) {
+    return sqrt(xSquared + ySquared) * inverseLengthSquared - startRadius;
+  }
+  return (
+    sqrt(max(xSquared * coneSlopeSquared * inverseLengthSquared, 0.0)) + y * radiusDifference
+  ) * inverseLengthSquared - startRadius;
 }
 
 void main() {
@@ -72,34 +83,41 @@ void main() {
 
   vec3 viewSurfacePosition = vec3(viewPosition, sqrt(max(0.0, 1.0 - radiusSquared)));
   vec3 worldSurfacePosition = transpose(u_rotation) * viewSurfacePosition;
-  float segmentProgress;
-  float cosineDistance = cosineDistanceToSegment(worldSurfacePosition, segmentProgress);
-  float coverageCosine = mix(
-    u_startCoverageCosine,
-    u_endCoverageCosine,
-    segmentProgress
+  vec3 earthSurfacePosition = worldSurfacePosition * EARTH_MEAN_RADIUS_KM;
+  vec3 startCenter = u_centerDirection * EARTH_MEAN_RADIUS_KM;
+  vec3 endCenter = u_segmentEndDirection * EARTH_MEAN_RADIUS_KM;
+  float signedDistance = roundConeDistance(
+    earthSurfacePosition,
+    startCenter,
+    endCenter,
+    u_startRadiusKm,
+    u_endRadiusKm
   );
-  float innerCoverageCosine = mix(
-    u_startInnerCoverageCosine,
-    u_endInnerCoverageCosine,
-    segmentProgress
-  );
-  float edgeWidth = max(fwidth(cosineDistance), 0.000001);
-  float fillCoverage = smoothstep(
-    coverageCosine - edgeWidth,
-    coverageCosine + edgeWidth,
-    cosineDistance
-  );
+  float innerSignedDistance = signedDistance;
+  if (
+    u_startInnerRadiusKm != u_startRadiusKm ||
+    u_endInnerRadiusKm != u_endRadiusKm
+  ) {
+    innerSignedDistance = roundConeDistance(
+      earthSurfacePosition,
+      startCenter,
+      endCenter,
+      u_startInnerRadiusKm,
+      u_endInnerRadiusKm
+    );
+  }
+  float edgeWidth = max(fwidth(signedDistance), 0.001);
+  float fillCoverage = 1.0 - smoothstep(-edgeWidth, edgeWidth, signedDistance);
   float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
   float boundaryStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - coverageCosine)
+    abs(signedDistance)
   );
   float innerStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - innerCoverageCosine)
+    abs(innerSignedDistance)
   );
   float strokeCoverage = max(boundaryStrokeCoverage, innerStrokeCoverage);
   float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage)
@@ -118,10 +136,10 @@ uniform float u_centerMercatorY;
 uniform vec2 u_viewportSize;
 uniform vec3 u_centerDirection;
 uniform vec3 u_segmentEndDirection;
-uniform float u_startCoverageCosine;
-uniform float u_endCoverageCosine;
-uniform float u_startInnerCoverageCosine;
-uniform float u_endInnerCoverageCosine;
+uniform float u_startRadiusKm;
+uniform float u_endRadiusKm;
+uniform float u_startInnerRadiusKm;
+uniform float u_endInnerRadiusKm;
 uniform vec4 u_color;
 uniform float u_strokeOpacity;
 uniform float u_strokeWidthPixels;
@@ -129,30 +147,41 @@ uniform float u_transitionOpacity;
 out vec4 outColor;
 
 const float PI = 3.1415926535897932384626433832795;
+const float EARTH_MEAN_RADIUS_KM = 6371.0088;
 
-float cosineDistanceToSegment(vec3 point, out float segmentProgress) {
-  float endpointCosine = clamp(dot(u_centerDirection, u_segmentEndDirection), -1.0, 1.0);
-  if (endpointCosine > 0.9999999) {
-    segmentProgress = 0.0;
-    return dot(point, u_centerDirection);
+float roundConeDistance(vec3 point, vec3 startCenter, vec3 endCenter, float startRadius, float endRadius) {
+  vec3 ba = endCenter - startCenter;
+  float baLengthSquared = dot(ba, ba);
+  float radiusDifference = startRadius - endRadius;
+  if (baLengthSquared <= 0.000001) {
+    return length(point - startCenter) - max(startRadius, endRadius);
+  }
+  if (baLengthSquared <= radiusDifference * radiusDifference) {
+    return startRadius >= endRadius
+      ? length(point - startCenter) - startRadius
+      : length(point - endCenter) - endRadius;
   }
 
-  float segmentAngle = acos(endpointCosine);
-  vec3 segmentTangent = normalize(u_segmentEndDirection - endpointCosine * u_centerDirection);
-  float alongAngle = atan(dot(point, segmentTangent), dot(point, u_centerDirection));
-  if (alongAngle <= 0.0) {
-    segmentProgress = 0.0;
-    return dot(point, u_centerDirection);
-  }
-  if (alongAngle >= segmentAngle) {
-    segmentProgress = 1.0;
-    return dot(point, u_segmentEndDirection);
-  }
+  float coneSlopeSquared = baLengthSquared - radiusDifference * radiusDifference;
+  float inverseLengthSquared = 1.0 / baLengthSquared;
+  vec3 pa = point - startCenter;
+  float y = dot(pa, ba);
+  float z = y - baLengthSquared;
+  vec3 x = pa * baLengthSquared - ba * y;
+  float xSquared = dot(x, x);
+  float ySquared = y * y * baLengthSquared;
+  float zSquared = z * z * baLengthSquared;
+  float tangentTest = sign(radiusDifference) * radiusDifference * radiusDifference * xSquared;
 
-  segmentProgress = alongAngle / segmentAngle;
-  vec3 closestPoint =
-    cos(alongAngle) * u_centerDirection + sin(alongAngle) * segmentTangent;
-  return dot(point, closestPoint);
+  if (sign(z) * coneSlopeSquared * zSquared > tangentTest) {
+    return sqrt(xSquared + zSquared) * inverseLengthSquared - endRadius;
+  }
+  if (sign(y) * coneSlopeSquared * ySquared < tangentTest) {
+    return sqrt(xSquared + ySquared) * inverseLengthSquared - startRadius;
+  }
+  return (
+    sqrt(max(xSquared * coneSlopeSquared * inverseLengthSquared, 0.0)) + y * radiusDifference
+  ) * inverseLengthSquared - startRadius;
 }
 
 void main() {
@@ -169,34 +198,41 @@ void main() {
     sin(latitude),
     cos(latitude) * cos(longitude)
   );
-  float segmentProgress;
-  float cosineDistance = cosineDistanceToSegment(surfacePosition, segmentProgress);
-  float coverageCosine = mix(
-    u_startCoverageCosine,
-    u_endCoverageCosine,
-    segmentProgress
+  vec3 earthSurfacePosition = surfacePosition * EARTH_MEAN_RADIUS_KM;
+  vec3 startCenter = u_centerDirection * EARTH_MEAN_RADIUS_KM;
+  vec3 endCenter = u_segmentEndDirection * EARTH_MEAN_RADIUS_KM;
+  float signedDistance = roundConeDistance(
+    earthSurfacePosition,
+    startCenter,
+    endCenter,
+    u_startRadiusKm,
+    u_endRadiusKm
   );
-  float innerCoverageCosine = mix(
-    u_startInnerCoverageCosine,
-    u_endInnerCoverageCosine,
-    segmentProgress
-  );
-  float edgeWidth = max(fwidth(cosineDistance), 0.000001);
-  float fillCoverage = smoothstep(
-    coverageCosine - edgeWidth,
-    coverageCosine + edgeWidth,
-    cosineDistance
-  );
+  float innerSignedDistance = signedDistance;
+  if (
+    u_startInnerRadiusKm != u_startRadiusKm ||
+    u_endInnerRadiusKm != u_endRadiusKm
+  ) {
+    innerSignedDistance = roundConeDistance(
+      earthSurfacePosition,
+      startCenter,
+      endCenter,
+      u_startInnerRadiusKm,
+      u_endInnerRadiusKm
+    );
+  }
+  float edgeWidth = max(fwidth(signedDistance), 0.001);
+  float fillCoverage = 1.0 - smoothstep(-edgeWidth, edgeWidth, signedDistance);
   float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
   float boundaryStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - coverageCosine)
+    abs(signedDistance)
   );
   float innerStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - innerCoverageCosine)
+    abs(innerSignedDistance)
   );
   float strokeCoverage = max(boundaryStrokeCoverage, innerStrokeCoverage);
   float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage)
@@ -363,7 +399,7 @@ export class SatelliteCoverageLayer {
         );
     }
 
-    /** Draws one continuous corridor with linearly varying radius along its centerline. */
+    /** Draws a rounded hull joining two endpoint circles with tangent sides. */
     drawVariableRadiusCorridor(
         view: MapCameraView,
         start: SatelliteCoveragePosition | null,
@@ -400,7 +436,7 @@ export class SatelliteCoverageLayer {
         );
     }
 
-    /** Draws only the outer boundary of a variable-radius Earth surface corridor. */
+    /** Draws only the outer boundary of a rounded hull joining two endpoint circles. */
     drawVariableRadiusCorridorOutline(
         view: MapCameraView,
         start: SatelliteCoveragePosition | null,
@@ -474,6 +510,10 @@ export class SatelliteCoverageLayer {
     ): void {
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        const startRadiusKm = chordRadiusKmFromCoverageCosine(startCoverageCosine);
+        const endRadiusKm = chordRadiusKmFromCoverageCosine(endCoverageCosine);
+        const startInnerRadiusKm = chordRadiusKmFromCoverageCosine(startInnerCoverageCosine);
+        const endInnerRadiusKm = chordRadiusKmFromCoverageCosine(endInnerCoverageCosine);
         if (view.mode === "globe") {
             const radius = Math.hypot(
                 start.globePosition.x,
@@ -498,10 +538,10 @@ export class SatelliteCoverageLayer {
                 view,
                 start,
                 end,
-                startCoverageCosine,
-                endCoverageCosine,
-                startInnerCoverageCosine,
-                endInnerCoverageCosine,
+                startRadiusKm,
+                endRadiusKm,
+                startInnerRadiusKm,
+                endInnerRadiusKm,
                 radius,
                 endRadius,
                 opacity,
@@ -513,10 +553,10 @@ export class SatelliteCoverageLayer {
                 view,
                 start,
                 end,
-                startCoverageCosine,
-                endCoverageCosine,
-                startInnerCoverageCosine,
-                endInnerCoverageCosine,
+                startRadiusKm,
+                endRadiusKm,
+                startInnerRadiusKm,
+                endInnerRadiusKm,
                 opacity,
                 color,
                 strokeOpacity
@@ -557,10 +597,10 @@ export class SatelliteCoverageLayer {
         view: MapCameraView,
         start: SatelliteCoveragePosition,
         end: SatelliteCoveragePosition,
-        startCoverageCosine: number,
-        endCoverageCosine: number,
-        startInnerCoverageCosine: number,
-        endInnerCoverageCosine: number,
+        startRadiusKm: number,
+        endRadiusKm: number,
+        startInnerRadiusKm: number,
+        endInnerRadiusKm: number,
         startRadius: number,
         endRadius: number,
         opacity: number,
@@ -592,10 +632,10 @@ export class SatelliteCoverageLayer {
             end.globePosition.y / endRadius,
             end.globePosition.z / endRadius
         );
-        this.bindings.setUniform1f(program, "u_startCoverageCosine", startCoverageCosine);
-        this.bindings.setUniform1f(program, "u_endCoverageCosine", endCoverageCosine);
-        this.bindings.setUniform1f(program, "u_startInnerCoverageCosine", startInnerCoverageCosine);
-        this.bindings.setUniform1f(program, "u_endInnerCoverageCosine", endInnerCoverageCosine);
+        this.bindings.setUniform1f(program, "u_startRadiusKm", startRadiusKm);
+        this.bindings.setUniform1f(program, "u_endRadiusKm", endRadiusKm);
+        this.bindings.setUniform1f(program, "u_startInnerRadiusKm", startInnerRadiusKm);
+        this.bindings.setUniform1f(program, "u_endInnerRadiusKm", endInnerRadiusKm);
         this.bindings.setUniform4f(program, "u_color", color);
         this.bindings.setUniform1f(program, "u_strokeOpacity", strokeOpacity);
         this.bindings.setUniform1f(program, "u_transitionOpacity", opacity);
@@ -615,10 +655,10 @@ export class SatelliteCoverageLayer {
         view: MapCameraView,
         start: SatelliteCoveragePosition,
         end: SatelliteCoveragePosition,
-        startCoverageCosine: number,
-        endCoverageCosine: number,
-        startInnerCoverageCosine: number,
-        endInnerCoverageCosine: number,
+        startRadiusKm: number,
+        endRadiusKm: number,
+        startInnerRadiusKm: number,
+        endInnerRadiusKm: number,
         opacity: number,
         color: CoverageColor,
         strokeOpacity: number
@@ -649,10 +689,10 @@ export class SatelliteCoverageLayer {
             Math.sin(end.latitudeRadians),
             Math.cos(end.latitudeRadians) * Math.cos(end.longitudeRadians)
         );
-        this.bindings.setUniform1f(program, "u_startCoverageCosine", startCoverageCosine);
-        this.bindings.setUniform1f(program, "u_endCoverageCosine", endCoverageCosine);
-        this.bindings.setUniform1f(program, "u_startInnerCoverageCosine", startInnerCoverageCosine);
-        this.bindings.setUniform1f(program, "u_endInnerCoverageCosine", endInnerCoverageCosine);
+        this.bindings.setUniform1f(program, "u_startRadiusKm", startRadiusKm);
+        this.bindings.setUniform1f(program, "u_endRadiusKm", endRadiusKm);
+        this.bindings.setUniform1f(program, "u_startInnerRadiusKm", startInnerRadiusKm);
+        this.bindings.setUniform1f(program, "u_endInnerRadiusKm", endInnerRadiusKm);
         this.bindings.setUniform4f(program, "u_color", color);
         this.bindings.setUniform1f(program, "u_strokeOpacity", strokeOpacity);
         this.bindings.setUniform1f(program, "u_transitionOpacity", opacity);
@@ -664,4 +704,10 @@ export class SatelliteCoverageLayer {
         this.bindings.bindMesh(program, this.screenQuadBuffer, "a_position", 2);
         this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
     }
+}
+
+function chordRadiusKmFromCoverageCosine(coverageCosine: number): number {
+    // Convert a geodesic cap radius to its equivalent chord radius in Earth-centered space.
+    const coverageAngle = Math.acos(Math.min(1, Math.max(-1, coverageCosine)));
+    return 2 * EARTH_MEAN_RADIUS_KM * Math.sin(coverageAngle * 0.5);
 }
