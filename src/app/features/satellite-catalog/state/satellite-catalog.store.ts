@@ -34,13 +34,79 @@ const EMPTY_FILTERS: SatelliteFilters = {
 };
 const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
+function normalizeSearchText(value: string): string {
+    return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function compactSearchText(value: string): string {
+    return normalizeSearchText(value).replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function tokenizeSearchText(value: string): string[] {
+    return normalizeSearchText(value).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function indexSearchText(value: string): IndexedSearchText {
+    const normalized = normalizeSearchText(value);
+    const words: string[] = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+    const compact = normalized.replace(/[^\p{L}\p{N}]/gu, "");
+
+    return {
+        compact,
+        terms: compact && !words.includes(compact) ? [...words, compact] : words
+    };
+}
+
+function scoreSearchMatch(
+    entry: IndexedSatellite,
+    compactQuery: string,
+    queryTerms: readonly string[]
+): number {
+    if (!compactQuery) return 0;
+
+    const { nameSearch, identifierSearches } = entry;
+    if (nameSearch.compact === compactQuery) return 1000;
+    if (identifierSearches.some((field) => field.compact === compactQuery)) return 950;
+    if (nameSearch.compact.startsWith(compactQuery)) return 700;
+    if (identifierSearches.some((field) => field.compact.startsWith(compactQuery))) return 600;
+    if (nameSearch.compact.includes(compactQuery)) return 500;
+    if (identifierSearches.some((field) => field.compact.includes(compactQuery))) return 400;
+
+    let score = 100;
+    for (const queryTerm of queryTerms) {
+        let bestTermScore = scoreSearchTerm(nameSearch, queryTerm, 30);
+        for (const field of identifierSearches) {
+            bestTermScore = Math.max(bestTermScore, scoreSearchTerm(field, queryTerm, 20));
+        }
+        if (bestTermScore === 0) return 0;
+        score += bestTermScore;
+    }
+
+    return score;
+}
+
+function scoreSearchTerm(field: IndexedSearchText, queryTerm: string, weight: number): number {
+    let score = 0;
+    for (const term of field.terms) {
+        if (term === queryTerm) score = Math.max(score, weight + 3);
+        else if (term.startsWith(queryTerm)) score = Math.max(score, weight + 2);
+        else if (term.includes(queryTerm)) score = Math.max(score, weight + 1);
+    }
+    return score;
+}
+
+interface IndexedSearchText {
+    compact: string;
+    terms: readonly string[];
+}
+
 /**
  * Describes the indexed satellite contract.
  */
 interface IndexedSatellite {
     satellite: Satellite;
-    normalizedName: string;
-    normalizedId: string;
+    nameSearch: IndexedSearchText;
+    identifierSearches: readonly IndexedSearchText[];
 }
 
 /**
@@ -78,8 +144,13 @@ export class SatelliteCatalogStore {
     private readonly indexedCatalog = computed(() =>
         this.satellites().map((satellite): IndexedSatellite => ({
             satellite,
-            normalizedName: satellite.name.toLowerCase(),
-            normalizedId: satellite.id.toLowerCase()
+            nameSearch: indexSearchText(satellite.name),
+            identifierSearches: [
+                indexSearchText(satellite.id),
+                ...(satellite.noradId === null
+                    ? []
+                    : [indexSearchText(String(satellite.noradId))])
+            ]
         }))
     );
     private readonly launchTimestamps = computed(() => {
@@ -111,28 +182,32 @@ export class SatelliteCatalogStore {
     });
 
     readonly activeSatellites = computed(() => {
-        const query = this._searchQuery().trim().toLowerCase();
+        const query = this._searchQuery().trim();
+        const compactQuery = compactSearchText(query);
+        const queryTerms = [...new Set(tokenizeSearchText(query))];
         const filters = this._filters();
         const networks = new Set(filters.networks);
         const objectTypes = new Set(filters.objectTypes);
         const orbitalRegimes = new Set(filters.orbitalRegimes);
 
-        const results: Satellite[] = [];
+        const rankedResults: { satellite: Satellite; score: number }[] = [];
         for (const entry of this.orderedCatalog()) {
-            const { satellite, normalizedName, normalizedId } = entry;
-            const matchesQuery =
-                !query || normalizedName.includes(query) || normalizedId.includes(query);
+            const { satellite } = entry;
+            const score = query ? scoreSearchMatch(entry, compactQuery, queryTerms) : 0;
+            const matchesQuery = !query || score > 0;
             const matchesNetwork = networks.size === 0 || networks.has(satellite.network);
             const matchesObjectType = objectTypes.size === 0 || objectTypes.has(satellite.type);
             const matchesOrbitalRegime =
                 orbitalRegimes.size === 0 || orbitalRegimes.has(satellite.orbitalRegime);
 
             if (matchesQuery && matchesNetwork && matchesObjectType && matchesOrbitalRegime) {
-                results.push(satellite);
+                rankedResults.push({ satellite, score });
             }
         }
 
-        return results;
+        return rankedResults
+            .sort((left, right) => right.score - left.score)
+            .map(({ satellite }) => satellite);
     });
 
     /**
