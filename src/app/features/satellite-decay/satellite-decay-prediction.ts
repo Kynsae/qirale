@@ -26,7 +26,7 @@ interface PropagatedSample {
 }
 
 /**
- * Finds the first descending 120 km crossing on a trajectory anchored to the element epoch.
+ * Finds the first descending 100 km crossing on a trajectory anchored to the element epoch.
  * The result is independent of simulation time, and the record is copied because SGP4 updates
  * its internal propagation cache.
  */

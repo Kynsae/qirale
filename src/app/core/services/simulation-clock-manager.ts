@@ -26,6 +26,7 @@ export class SimulationClockManager {
     private anchorSimulationTime = this.currentTimeState();
     private anchorMonotonicTime = monotonicNow();
     private upcomingImpactTime: number | null = null;
+    private impactSlowdownStarted = false;
     private impactSlowdownDisabled = false;
 
     /**
@@ -83,6 +84,7 @@ export class SimulationClockManager {
         const nextImpactTime = timestamp !== null && Number.isFinite(timestamp) ? timestamp : null;
         if (this.upcomingImpactTime === nextImpactTime) return;
         this.upcomingImpactTime = nextImpactTime;
+        this.impactSlowdownStarted = false;
         this.impactSlowdownDisabled = false;
     }
 
@@ -119,6 +121,7 @@ export class SimulationClockManager {
         this.currentTimeState.set(simulationTime);
 
         if (targetRateIndex < rateIndex) {
+            this.impactSlowdownStarted = true;
             this.rateIndexState.set(targetRateIndex);
             this.resetAnchor();
         }
@@ -131,9 +134,28 @@ export class SimulationClockManager {
         this.synchronizeClock();
         const nextIndex = this.rateIndexState() + direction;
         if (nextIndex < 0 || nextIndex >= PLAYBACK_RATES.length) return;
-        this.impactSlowdownDisabled = true;
+        if (
+            this.isImpactSlowdownActive(this.currentTimeState(), this.rateIndexState(), nextIndex)
+        ) {
+            this.impactSlowdownDisabled = true;
+        }
         this.rateIndexState.set(nextIndex);
         this.resetAnchor();
+    }
+
+    /** Returns whether a manual rate change would override an active slowdown. */
+    private isImpactSlowdownActive(
+        simulationTime: number,
+        currentRateIndex: number,
+        nextRateIndex: number
+    ): boolean {
+        if (this.impactSlowdownStarted) return true;
+        if (this.upcomingImpactTime === null) return false;
+
+        const timeUntilImpact = this.upcomingImpactTime - simulationTime;
+        const highestRateIndex = Math.max(currentRateIndex, nextRateIndex);
+        const slowdownStartsAt = (highestRateIndex - 1) * IMPACT_SLOWDOWN_STEP_MS;
+        return timeUntilImpact <= slowdownStartsAt;
     }
 
     /**
