@@ -26,6 +26,7 @@ import type { SatelliteCoveragePosition } from "./satellite-coverage-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
 import { SATELLITE_APPEARANCE, getSatelliteParticleAppearance } from "../satellite-appearance";
+import type { SatelliteDecayPrediction } from "../../../satellite-decay/satellite-decay.model";
 
 /**
  * CONSTANTS
@@ -104,6 +105,7 @@ export class SatelliteLayer {
      * SATELLITE STATE
      */
     private selectedOrbit?: OrbitMesh;
+    private decayPrediction: SatelliteDecayPrediction | null = null;
     private readonly interpolatedOrbitPositionScratch: InterpolatedSatellitePosition = {
         globeX: 0,
         globeY: 0,
@@ -124,6 +126,7 @@ export class SatelliteLayer {
     private activeSatelliteMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteValidPositionMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteCatalogIndices: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
+    private hiddenSatelliteCatalogIndices: ReadonlySet<number> = new Set();
     private satelliteDrawOrderPositions = new Uint32Array(0);
     private selectedSatelliteCatalogIndex: number | null = null;
     private lastSatelliteAppearanceFrameTime = 0;
@@ -206,7 +209,10 @@ export class SatelliteLayer {
      * @returns `true` when the condition holds; otherwise, `false`.
      */
     get hasSelectedOrbit(): boolean {
-        return this.selectedOrbit !== undefined;
+        return (
+            this.selectedOrbit !== undefined &&
+            !this.hiddenSatelliteCatalogIndices.has(this.selectedOrbit.catalogIndex)
+        );
     }
 
     /**
@@ -231,9 +237,30 @@ export class SatelliteLayer {
             timestamp,
             mode,
             this.predictionRevolutions,
+            this.decayPrediction,
             orbit.pathPositions
         );
         this.updateOrbitPath(orbit, pathPositions, mode);
+    }
+
+    /** Sets the predicted decay point used to clip the selected orbit path. */
+    setDecayPrediction(prediction: SatelliteDecayPrediction | null): void {
+        if (this.decayPrediction === prediction) return;
+        this.decayPrediction = prediction;
+
+        const orbit = this.selectedOrbit;
+        if (!orbit) return;
+
+        const pathPositions = createOrbitPathPositions(
+            orbit,
+            this.simulationTime,
+            orbit.mode,
+            this.predictionRevolutions,
+            prediction,
+            orbit.pathPositions
+        );
+        this.updateOrbitPath(orbit, pathPositions, orbit.mode);
+        this.onInvalidate();
     }
 
     /**
@@ -257,6 +284,7 @@ export class SatelliteLayer {
             this.simulationTime,
             orbit.mode,
             boundedRevolutions,
+            this.decayPrediction,
             orbit.pathPositions
         );
         this.updateOrbitPath(orbit, pathPositions, orbit.mode);
@@ -293,6 +321,7 @@ export class SatelliteLayer {
      * @param catalogIndex - Index of the item to process.
      */
     getOrbitPosition(catalogIndex: number): ReturnType<typeof interpolateSatelliteOrbitPosition> {
+        if (this.hiddenSatelliteCatalogIndices.has(catalogIndex)) return null;
         const orbit = this.selectedOrbit;
         if (!orbit || orbit.catalogIndex !== catalogIndex) return null;
         if (
@@ -449,7 +478,11 @@ export class SatelliteLayer {
                     opacities[satellite] = targetOpacity;
                 }
             }
-            const validPosition = snapshot.validPositionMask[satellite] ? 1 : 0;
+            const validPosition =
+                snapshot.validPositionMask[satellite] &&
+                !this.hiddenSatelliteCatalogIndices.has(snapshot.catalogIndices[satellite])
+                    ? 1
+                    : 0;
             if (satelliteState[stateOffset + 3] !== validPosition) {
                 satelliteState[stateOffset + 3] = validPosition;
                 satelliteStateChanged = true;
@@ -571,7 +604,11 @@ export class SatelliteLayer {
         let stateChanged = false;
         for (let satellite = 0; satellite < satelliteCount; satellite += 1) {
             const stateOffset = (chunk.start + satellite) * SATELLITE_STATE_STRIDE + 3;
-            const validPosition = chunk.validPositionMask[satellite] ? 1 : 0;
+            const validPosition =
+                chunk.validPositionMask[satellite] &&
+                !this.hiddenSatelliteCatalogIndices.has(chunk.catalogIndices[satellite])
+                    ? 1
+                    : 0;
             if (this.satelliteState[stateOffset] !== validPosition) {
                 this.satelliteState[stateOffset] = validPosition;
                 stateChanged = true;
@@ -630,6 +667,42 @@ export class SatelliteLayer {
         this.hoverCheckPending = true;
 
         this.updateSatelliteAppearanceTargets();
+    }
+
+    /** Updates which catalog entries are hidden after a simulated decay crossing. */
+    setHiddenSatelliteCatalogIndices(catalogIndices: ReadonlySet<number>): void {
+        if (sameNumberSet(this.hiddenSatelliteCatalogIndices, catalogIndices)) return;
+
+        this.hiddenSatelliteCatalogIndices = new Set(catalogIndices);
+        let stateChanged = false;
+        for (let satellite = 0; satellite < this.satelliteCount; satellite += 1) {
+            const stateOffset = satellite * SATELLITE_STATE_STRIDE + 3;
+            const validPosition =
+                this.satelliteValidPositionMask[satellite] &&
+                !this.hiddenSatelliteCatalogIndices.has(this.satelliteCatalogIndices[satellite])
+                    ? 1
+                    : 0;
+            if (this.satelliteState[stateOffset] === validPosition) continue;
+            this.satelliteState[stateOffset] = validPosition;
+            stateChanged = true;
+        }
+
+        if (stateChanged) {
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteStateBuffer);
+            this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, this.satelliteState);
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
+        }
+
+        if (
+            this.hoveredSatelliteIndex >= 0 &&
+            this.hiddenSatelliteCatalogIndices.has(
+                this.satelliteCatalogIndices[this.hoveredSatelliteIndex]
+            )
+        ) {
+            this.resetHover();
+        }
+        this.hoverCheckPending = true;
+        this.onInvalidate();
     }
 
     /**
@@ -765,6 +838,7 @@ export class SatelliteLayer {
             this.simulationTime,
             mode,
             this.predictionRevolutions,
+            this.decayPrediction,
             isSameSatellite ? currentOrbit?.pathPositions : undefined
         );
 
@@ -865,7 +939,12 @@ export class SatelliteLayer {
      * Returns selected screen position.
      */
     getSelectedScreenPosition(view: MapCameraView): { x: number; y: number } | null {
-        if (this.selectedSatelliteCatalogIndex === null) return null;
+        if (
+            this.selectedSatelliteCatalogIndex === null ||
+            this.hiddenSatelliteCatalogIndices.has(this.selectedSatelliteCatalogIndex)
+        ) {
+            return null;
+        }
         const satelliteIndex = findSatellitePositionIndex(
             this.satelliteCatalogIndices,
             this.selectedSatelliteCatalogIndex
@@ -952,7 +1031,12 @@ export class SatelliteLayer {
      * Returns selected coverage position.
      */
     getSelectedCoveragePosition(): SatelliteCoveragePosition | null {
-        if (this.selectedSatelliteCatalogIndex === null) return null;
+        if (
+            this.selectedSatelliteCatalogIndex === null ||
+            this.hiddenSatelliteCatalogIndices.has(this.selectedSatelliteCatalogIndex)
+        ) {
+            return null;
+        }
         const satelliteIndex = findSatellitePositionIndex(
             this.satelliteCatalogIndices,
             this.selectedSatelliteCatalogIndex
@@ -1008,7 +1092,9 @@ export class SatelliteLayer {
     drawOrbit(view: MapCameraView, time: number): void {
         const orbit = this.selectedOrbit;
         const program = this.orbitProgram;
-        if (!orbit || !program) return;
+        if (!orbit || !program || this.hiddenSatelliteCatalogIndices.has(orbit.catalogIndex)) {
+            return;
+        }
 
         if (orbit.mode !== view.mode) {
             this.updateOrbitPath(
@@ -1018,6 +1104,7 @@ export class SatelliteLayer {
                     this.simulationTime,
                     view.mode,
                     this.predictionRevolutions,
+                    this.decayPrediction,
                     orbit.pathPositions
                 ),
                 view.mode
@@ -1106,7 +1193,7 @@ export class SatelliteLayer {
      */
     drawSelectedMarker(view: MapCameraView): void {
         const catalogIndex = this.selectedSatelliteCatalogIndex;
-        if (catalogIndex === null) return;
+        if (catalogIndex === null || this.hiddenSatelliteCatalogIndices.has(catalogIndex)) return;
 
         const satelliteIndex = findSatellitePositionIndex(
             this.satelliteCatalogIndices,
@@ -1326,6 +1413,7 @@ export class SatelliteLayer {
         for (let index = 0; index < this.satelliteCount; index += 1) {
             const offset = index * SATELLITE_POSITION_STRIDE;
             const catalogIndex = this.satelliteCatalogIndices[index];
+            if (this.hiddenSatelliteCatalogIndices.has(catalogIndex)) continue;
             const orbitPosition =
                 catalogIndex === this.selectedSatelliteCatalogIndex
                     ? this.getOrbitPosition(catalogIndex)
@@ -1856,6 +1944,7 @@ function createOrbitPathPositions(
     simulationTime: number,
     mode: MapCameraView["mode"],
     revolutions: number,
+    decayPrediction: SatelliteDecayPrediction | null,
     reuse?: Float32Array
 ): Float32Array {
     const pointCount = orbit.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
@@ -1863,10 +1952,22 @@ function createOrbitPathPositions(
     const revolutionIntervalCount = (intervalCount * orbit.periodMs) / orbit.durationMs;
     const startProgress = clamp((simulationTime - orbit.sampleTime) / orbit.durationMs, 0, 1);
     const startSampleProgress = startProgress * intervalCount;
-    const futureSampleProgress = Math.min(
+    const availableFutureSampleProgress = Math.min(
         Math.min(orbit.revolutions, revolutions) * revolutionIntervalCount,
         intervalCount - startSampleProgress
     );
+    const decayEndSampleProgress = decayPrediction
+        ? ((decayPrediction.crossingTime - orbit.sampleTime) / orbit.durationMs) * intervalCount
+        : Number.POSITIVE_INFINITY;
+    const decayFutureSampleProgress = decayEndSampleProgress - startSampleProgress;
+    const futureSampleProgress = Math.min(
+        availableFutureSampleProgress,
+        Math.max(0, decayFutureSampleProgress)
+    );
+    const pathEndsAtDecay =
+        decayPrediction !== null &&
+        decayFutureSampleProgress >= 0 &&
+        decayFutureSampleProgress <= availableFutureSampleProgress;
     const pathSegmentCount = Math.ceil(futureSampleProgress);
     const extraMapSegment = futureSampleProgress > 0 && mode !== "globe" ? 1 : 0;
     const pathPointCount = pathSegmentCount + extraMapSegment + 1;
@@ -1892,21 +1993,21 @@ function createOrbitPathPositions(
         const startOffset = startSample * SATELLITE_ORBIT_POSITION_STRIDE;
         const endOffset = endSample * SATELLITE_ORBIT_POSITION_STRIDE;
         const outputOffset = point * SATELLITE_ORBIT_POSITION_STRIDE;
-        const eciX = interpolateOrbitComponent(
+        let eciX = interpolateOrbitComponent(
             orbit.positions,
             startOffset,
             endOffset,
             0,
             interpolation
         );
-        const eciY = interpolateOrbitComponent(
+        let eciY = interpolateOrbitComponent(
             orbit.positions,
             startOffset,
             endOffset,
             1,
             interpolation
         );
-        const eciZ = interpolateOrbitComponent(
+        let eciZ = interpolateOrbitComponent(
             orbit.positions,
             startOffset,
             endOffset,
@@ -1916,7 +2017,13 @@ function createOrbitPathPositions(
         let longitude: number;
         let projectedLatitude: number;
 
-        if (point === 0) {
+        if (pathEndsAtDecay && point === pathPointCount - 1 && decayPrediction) {
+            eciX = decayPrediction.impactPositionEciKm[0] / constants.earthRadius;
+            eciY = decayPrediction.impactPositionEciKm[1] / constants.earthRadius;
+            eciZ = decayPrediction.impactPositionEciKm[2] / constants.earthRadius;
+            longitude = (decayPrediction.impactCenter[1] * Math.PI) / 180;
+            projectedLatitude = mercatorY(decayPrediction.impactCenter[0]);
+        } else if (point === 0) {
             // Match the marker's current interpolated map coordinates exactly.
             longitude = interpolateOrbitComponent(
                 orbit.positions,
@@ -2030,4 +2137,12 @@ function interpolateOrbitComponent(
 function smoothstep(value: number): number {
     const clampedValue = clamp(value, 0, 1);
     return clampedValue * clampedValue * (3 - 2 * clampedValue);
+}
+
+function sameNumberSet(first: ReadonlySet<number>, second: ReadonlySet<number>): boolean {
+    if (first.size !== second.size) return false;
+    for (const value of first) {
+        if (!second.has(value)) return false;
+    }
+    return true;
 }

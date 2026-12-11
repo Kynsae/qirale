@@ -284,26 +284,18 @@ export class MapApi {
     /**
      * Focuses satellite.
      */
-    focusSatellite(satelliteId: string): void {
+    focusSatellite(satelliteId: string): boolean {
         const catalogIndex = this.catalogIndexFor(satelliteId);
         if (this.activeViewState() === "polar") {
             this.satellitePositions.stopFollowingSatellite();
-            return;
+            return false;
         }
 
         const renderer = this.requireRenderer();
         const snapshot = this.satellitePositions.positions();
-        if (!snapshot) {
-            throw new MapTargetUnavailableError(
-                `Satellite ${satelliteId} has no current map position.`
-            );
-        }
-        if (!renderer.centerOnSatellite(catalogIndex, snapshot)) {
-            throw new MapTargetUnavailableError(
-                `Satellite ${satelliteId} has no current map position.`
-            );
-        }
+        if (!snapshot || !renderer.centerOnSatellite(catalogIndex, snapshot)) return false;
         this.satellitePositions.stopFollowingSatellite();
+        return true;
     }
 
     /**

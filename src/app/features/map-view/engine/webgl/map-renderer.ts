@@ -19,7 +19,12 @@ import { MapCamera, type GlobePoint } from "./map-camera";
 import { MapSurfaceLayer } from "./map-surface-layer";
 import { MapGridLayer } from "./map-grid-layer";
 import { SatelliteLayer } from "./satellite-layer";
-import { SatelliteCoverageLayer } from "./satellite-coverage-layer";
+import { SatelliteCoverageLayer, type SatelliteCoveragePosition } from "./satellite-coverage-layer";
+import type { SatelliteDecayPrediction } from "../../../satellite-decay/satellite-decay.model";
+import {
+    SATELLITE_DECAY_AREA_RADIUS_KM,
+    SATELLITE_DECAY_OUTLINE_OFFSET_KM
+} from "../../../satellite-decay/satellite-decay.model";
 import { SelectedSatelliteLabelLayer } from "./selected-satellite-label-layer";
 import { MapLabelLayer } from "./map-label-layer";
 import { UserLocationLayer } from "./user-location-layer";
@@ -34,6 +39,7 @@ import type {
     MapCoordinate,
     MapRendererPort
 } from "../../state/map-api";
+import { constants, eciToEcf, gstime } from "satellite.js";
 
 export type { MapViewMode } from "../../models/map-view-mode";
 
@@ -41,6 +47,10 @@ export type { MapViewMode } from "../../models/map-view-mode";
  * CONSTANTS
  */
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
+const SATELLITE_DECAY_AREA_COLOR: [number, number, number, number] = [1, 74 / 255, 33 / 255, 0.3];
+const SATELLITE_DECAY_OUTLINE_COLOR: [number, number, number, number] = [1, 74 / 255, 33 / 255, 0];
+const SATELLITE_DECAY_OUTLINE_OPACITY = 0.5;
+const SATELLITE_DECAY_OUTLINE_TEXT_COLOR = "rgba(255, 74, 33, 0.5)";
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 
@@ -106,6 +116,8 @@ export class MapRenderer implements MapRendererPort {
     private isViewActive = true;
     private satellitePositionSnapshot: SatellitePositionSnapshot | null = null;
     private selectedSatelliteCatalogIndex: number | null = null;
+    private decayPrediction: SatelliteDecayPrediction | null = null;
+    private decayedCatalogIndices: ReadonlySet<number> = new Set();
     private centeredSatelliteCatalogIndex: number | null = null;
     private followedSatelliteCatalogIndex: number | null = null;
     private followTargetInitialized = false;
@@ -250,6 +262,43 @@ export class MapRenderer implements MapRendererPort {
         if (this.isDestroyed || this.isFailed) return;
         this.satellitePositionSnapshot = snapshot;
         this.satelliteLayer.setPositions(snapshot);
+    }
+
+    /** Sets the selected satellite decay estimate and the catalog rows hidden after decay. */
+    setDecayState(
+        prediction: SatelliteDecayPrediction | null,
+        decayedCatalogIndices: ReadonlySet<number>
+    ): void {
+        if (this.isDestroyed || this.isFailed) return;
+        const predictionChanged = this.decayPrediction !== prediction;
+        const hiddenSetChanged = !sameNumberSet(this.decayedCatalogIndices, decayedCatalogIndices);
+        if (!predictionChanged && !hiddenSetChanged) return;
+
+        this.decayPrediction = prediction;
+        if (predictionChanged) {
+            this.satelliteLayer.setDecayPrediction(prediction);
+        }
+        if (hiddenSetChanged) {
+            this.decayedCatalogIndices = new Set(decayedCatalogIndices);
+            this.satelliteLayer.setHiddenSatelliteCatalogIndices(this.decayedCatalogIndices);
+            if (
+                this.followedSatelliteCatalogIndex !== null &&
+                this.decayedCatalogIndices.has(this.followedSatelliteCatalogIndex) &&
+                !(
+                    this.decayPrediction !== null &&
+                    this.followedSatelliteCatalogIndex === this.selectedSatelliteCatalogIndex
+                )
+            ) {
+                this.stopFollowingFromManualPan();
+            }
+            if (
+                this.centeredSatelliteCatalogIndex !== null &&
+                this.decayedCatalogIndices.has(this.centeredSatelliteCatalogIndex)
+            ) {
+                this.centeredSatelliteCatalogIndex = null;
+            }
+        }
+        this.invalidateMarkers();
     }
 
     /**
@@ -878,24 +927,46 @@ export class MapRenderer implements MapRendererPort {
      */
     private updateFollowTarget(): void {
         const catalogIndex = this.followedSatelliteCatalogIndex;
+        if (catalogIndex === null) return;
+
+        if (this.decayedCatalogIndices.has(catalogIndex)) {
+            const prediction = this.decayPrediction;
+            if (!prediction || catalogIndex !== this.selectedSatelliteCatalogIndex) return;
+
+            const impactPosition = coveragePositionFor(prediction, this.simulationTime);
+            this.applyFollowTarget(
+                impactPosition.longitudeRadians,
+                prediction.impactCenter[0],
+                impactPosition.globePosition
+            );
+            return;
+        }
+
         const snapshot = this.satellitePositionSnapshot;
-        if (catalogIndex === null || !snapshot) return;
+        if (!snapshot) return;
 
         const position = this.getSatelliteCenterPosition(catalogIndex, snapshot);
         if (!position) return;
 
-        const latitude = latitudeFromMercatorY(position.mercatorY);
+        this.applyFollowTarget(
+            position.longitude,
+            latitudeFromMercatorY(position.mercatorY),
+            position.globePosition
+        );
+    }
+
+    private applyFollowTarget(
+        longitude: number,
+        latitude: number,
+        globePosition: GlobePoint
+    ): void {
         if (!this.followTargetInitialized) {
-            this.camera.startFollowingLocation(
-                position.longitude,
-                latitude,
-                position.globePosition
-            );
+            this.camera.startFollowingLocation(longitude, latitude, globePosition);
             this.followTargetInitialized = true;
             return;
         }
 
-        this.camera.updateFollowLocation(position.longitude, latitude, position.globePosition);
+        this.camera.updateFollowLocation(longitude, latitude, globePosition);
     }
 
     /**
@@ -919,6 +990,8 @@ export class MapRenderer implements MapRendererPort {
         mercatorY: number;
         globePosition: GlobePoint;
     } | null {
+        if (this.decayedCatalogIndices.has(catalogIndex)) return null;
+
         const orbitPosition = this.satelliteLayer.getOrbitPosition(catalogIndex);
         if (orbitPosition) {
             return {
@@ -1026,6 +1099,26 @@ export class MapRenderer implements MapRendererPort {
                 this.satelliteLayer.getSelectedCoveragePosition()
             );
         }
+        const impactPosition = this.decayPrediction
+            ? coveragePositionFor(this.decayPrediction, this.simulationTime)
+            : null;
+        this.labelLayer.setImpactAreaLabel(impactPosition, SATELLITE_DECAY_OUTLINE_TEXT_COLOR);
+        if (impactPosition) {
+            this.satelliteCoverageLayer.drawFixedRadius(
+                view,
+                impactPosition,
+                SATELLITE_DECAY_AREA_RADIUS_KM,
+                SATELLITE_DECAY_AREA_COLOR,
+                SATELLITE_DECAY_OUTLINE_OPACITY
+            );
+            this.satelliteCoverageLayer.drawFixedRadiusOutline(
+                view,
+                impactPosition,
+                SATELLITE_DECAY_AREA_RADIUS_KM + SATELLITE_DECAY_OUTLINE_OFFSET_KM,
+                SATELLITE_DECAY_OUTLINE_COLOR,
+                SATELLITE_DECAY_OUTLINE_OPACITY
+            );
+        }
         this.labelLayer.drawLabels(view);
         this.userLocationLayer.draw(view);
         this.satelliteLayer.drawMarkers(view);
@@ -1052,4 +1145,39 @@ export class MapRenderer implements MapRendererPort {
         this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
         this.gl.bindTexture(this.gl.TEXTURE_2D, null);
     }
+}
+
+function coveragePositionFor(
+    prediction: SatelliteDecayPrediction,
+    simulationTime: number
+): SatelliteCoveragePosition {
+    const latitudeRadians = (prediction.impactCenter[0] * Math.PI) / 180;
+    const longitudeRadians = (prediction.impactCenter[1] * Math.PI) / 180;
+    const globePositionTime = Math.min(simulationTime, prediction.crossingTime);
+    const earthFixedPosition = eciToEcf(
+        {
+            x: prediction.impactPositionEciKm[0],
+            y: prediction.impactPositionEciKm[1],
+            z: prediction.impactPositionEciKm[2]
+        },
+        gstime(new Date(globePositionTime))
+    );
+
+    return {
+        globePosition: {
+            x: earthFixedPosition.y / constants.earthRadius,
+            y: earthFixedPosition.z / constants.earthRadius,
+            z: earthFixedPosition.x / constants.earthRadius
+        },
+        latitudeRadians,
+        longitudeRadians
+    };
+}
+
+function sameNumberSet(first: ReadonlySet<number>, second: ReadonlySet<number>): boolean {
+    if (first.size !== second.size) return false;
+    for (const value of first) {
+        if (!second.has(value)) return false;
+    }
+    return true;
 }

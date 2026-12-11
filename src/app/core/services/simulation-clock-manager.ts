@@ -3,6 +3,7 @@ import { computed, DestroyRef, inject, Service, signal } from "@angular/core";
 const PLAYBACK_RATES = [0.5, 1, 10, 50, 100, 500, 1000] as const;
 // UI signal cadence; the renderer reads precise time each frame and worker sync is throttled.
 const CLOCK_UPDATE_INTERVAL_MS = 1000 / 30;
+const IMPACT_SLOWDOWN_STEP_MS = 2 * 60 * 1000;
 
 /**
  * Shared simulated UTC clock for map rendering and satellite pass information.
@@ -24,6 +25,8 @@ export class SimulationClockManager {
 
     private anchorSimulationTime = this.currentTimeState();
     private anchorMonotonicTime = monotonicNow();
+    private upcomingImpactTime: number | null = null;
+    private impactSlowdownDisabled = false;
 
     /**
      * Creates a new simulation clock manager instance.
@@ -75,6 +78,14 @@ export class SimulationClockManager {
         return this.readCurrentTime();
     }
 
+    /** Sets the next predicted satellite impact used to pace playback toward real time. */
+    setUpcomingImpactTime(timestamp: number | null): void {
+        const nextImpactTime = timestamp !== null && Number.isFinite(timestamp) ? timestamp : null;
+        if (this.upcomingImpactTime === nextImpactTime) return;
+        this.upcomingImpactTime = nextImpactTime;
+        this.impactSlowdownDisabled = false;
+    }
+
     /**
      * Sets the simulated UTC date while preserving the current time of day.
      */
@@ -102,7 +113,15 @@ export class SimulationClockManager {
      */
     private readonly updateClock = (): void => {
         if (!this.playingState()) return;
-        this.currentTimeState.set(this.readCurrentTime());
+        const simulationTime = this.readCurrentTime();
+        const rateIndex = this.rateIndexState();
+        const targetRateIndex = this.getRateIndexForImpact(simulationTime, rateIndex);
+        this.currentTimeState.set(simulationTime);
+
+        if (targetRateIndex < rateIndex) {
+            this.rateIndexState.set(targetRateIndex);
+            this.resetAnchor();
+        }
     };
 
     /**
@@ -112,6 +131,7 @@ export class SimulationClockManager {
         this.synchronizeClock();
         const nextIndex = this.rateIndexState() + direction;
         if (nextIndex < 0 || nextIndex >= PLAYBACK_RATES.length) return;
+        this.impactSlowdownDisabled = true;
         this.rateIndexState.set(nextIndex);
         this.resetAnchor();
     }
@@ -132,6 +152,27 @@ export class SimulationClockManager {
         return (
             this.anchorSimulationTime + (monotonicNow() - this.anchorMonotonicTime) * this.rate()
         );
+    }
+
+    /** Returns a progressively slower rate index as the predicted impact approaches. */
+    private getRateIndexForImpact(simulationTime: number, currentRateIndex: number): number {
+        if (
+            this.impactSlowdownDisabled ||
+            this.upcomingImpactTime === null ||
+            currentRateIndex <= 1
+        ) {
+            return currentRateIndex;
+        }
+
+        const timeUntilImpact = this.upcomingImpactTime - simulationTime;
+        const remainingRateSteps = currentRateIndex - 1;
+        const slowdownStartTimeUntilImpact = remainingRateSteps * IMPACT_SLOWDOWN_STEP_MS;
+        if (timeUntilImpact > slowdownStartTimeUntilImpact) return currentRateIndex;
+
+        const elapsedSlowdownSteps =
+            1 +
+            Math.floor((slowdownStartTimeUntilImpact - timeUntilImpact) / IMPACT_SLOWDOWN_STEP_MS);
+        return Math.max(1, currentRateIndex - elapsedSlowdownSteps);
     }
 
     /**

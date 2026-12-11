@@ -2,6 +2,7 @@ import { MAX_CITY_SCALE_RANK, type MapCity } from "../../models/map-city.model";
 import type { MapCountryLabel } from "../../models/map-country-label.model";
 import { mercatorY } from "../geometry/projection";
 import type { MapCameraView } from "./map-camera";
+import type { SatelliteCoveragePosition } from "./satellite-coverage-layer";
 
 const CITY_LABEL_FONT_SIZE = 10;
 const CITY_LABEL_OPACITY = 0.8;
@@ -9,6 +10,8 @@ const CITY_LABEL_OFFSET_Y = 6;
 const CITY_LABEL_COLLISION_CELL_SIZE = 64;
 const CITY_LABEL_COLLISION_PADDING = 5;
 const LABEL_SPRITE_CACHE_LIMIT = 2048;
+const IMPACT_AREA_LABEL_FONT_SIZE = 12;
+const IMPACT_AREA_LABEL_LINE_SPACING = 13;
 const COUNTRY_LABEL_FONT_SIZE = 11;
 const COUNTRY_LABEL_COLLISION_PADDING = 5;
 const CITY_LABEL_ZOOM = {
@@ -85,6 +88,7 @@ export class MapLabelLayer {
     private readonly labelColor: string;
     private cities: RenderCity[] = [];
     private countryLabels: RenderCountryLabel[] = [];
+    private impactAreaLabel: { location: RenderLocation; color: string } | null = null;
     private readonly labelSprites = new Map<string, LabelSprite>();
     private spritePixelRatio = 0;
     private labelsEnabled = true;
@@ -150,6 +154,44 @@ export class MapLabelLayer {
         this.onInvalidate();
     }
 
+    /** Sets the label center to the impact area's current projected position. */
+    setImpactAreaLabel(position: SatelliteCoveragePosition | null, color: string): void {
+        const globeRadius = position
+            ? Math.hypot(
+                  position.globePosition.x,
+                  position.globePosition.y,
+                  position.globePosition.z
+              )
+            : 0;
+        const nextLabel =
+            position && Number.isFinite(globeRadius) && globeRadius > 0
+                ? {
+                      location: {
+                          name: "impact area",
+                          globeX: position.globePosition.x / globeRadius,
+                          globeY: position.globePosition.y / globeRadius,
+                          globeZ: position.globePosition.z / globeRadius,
+                          longitude: position.longitudeRadians,
+                          mercatorY: mercatorY((position.latitudeRadians * 180) / Math.PI)
+                      },
+                      color
+                  }
+                : null;
+        if (
+            this.impactAreaLabel?.location.globeX === nextLabel?.location.globeX &&
+            this.impactAreaLabel?.location.globeY === nextLabel?.location.globeY &&
+            this.impactAreaLabel?.location.globeZ === nextLabel?.location.globeZ &&
+            this.impactAreaLabel?.location.longitude === nextLabel?.location.longitude &&
+            this.impactAreaLabel?.location.mercatorY === nextLabel?.location.mercatorY &&
+            this.impactAreaLabel?.color === nextLabel?.color
+        ) {
+            return;
+        }
+
+        this.impactAreaLabel = nextLabel;
+        this.lastLabelView = undefined;
+    }
+
     /**
      * Draws labels.
      */
@@ -167,7 +209,7 @@ export class MapLabelLayer {
             this.labelCanvasHasContent = false;
         }
 
-        if (!this.labelsEnabled) {
+        if (!this.labelsEnabled && !this.impactAreaLabel) {
             if (this.labelCanvasHasContent) {
                 context.clearRect(0, 0, view.width, view.height);
                 this.labelCanvasHasContent = false;
@@ -175,10 +217,12 @@ export class MapLabelLayer {
             return;
         }
 
-        const maximumCountryRank = maximumVisibleCountryRank(view.zoom);
-        const maximumCityRank = maximumVisibleCityRank(view.zoom);
-        const countryLabelsVisible = this.countryLabels.length > 0 && maximumCountryRank >= 0;
-        if (!countryLabelsVisible && this.cities.length === 0) {
+        const maximumCountryRank = this.labelsEnabled ? maximumVisibleCountryRank(view.zoom) : -1;
+        const maximumCityRank = this.labelsEnabled ? maximumVisibleCityRank(view.zoom) : -1;
+        const countryLabelsVisible =
+            this.labelsEnabled && this.countryLabels.length > 0 && maximumCountryRank >= 0;
+        const cityLabelsVisible = this.labelsEnabled && this.cities.length > 0;
+        if (!countryLabelsVisible && !cityLabelsVisible && !this.impactAreaLabel) {
             if (this.labelCanvasHasContent) {
                 context.clearRect(0, 0, view.width, view.height);
                 this.labelCanvasHasContent = false;
@@ -250,31 +294,33 @@ export class MapLabelLayer {
         const padding = view.pixelRatio * CITY_LABEL_COLLISION_PADDING;
         const offsetY = CITY_LABEL_OFFSET_Y * view.pixelRatio;
         const labelHeight = (CITY_LABEL_FONT_SIZE + 2) * view.pixelRatio;
-        for (const city of this.cities) {
-            if (city.scaleRank > maximumCityRank) break;
-            const point = this.project(city, view);
-            if (!point) continue;
+        if (cityLabelsVisible) {
+            for (const city of this.cities) {
+                if (city.scaleRank > maximumCityRank) break;
+                const point = this.project(city, view);
+                if (!point) continue;
 
-            const textWidth = context.measureText(city.name).width;
-            const labelY = point.y - offsetY;
-            const bounds: LabelBounds = {
-                left: point.x - textWidth / 2 - padding,
-                top: labelY - labelHeight - padding,
-                right: point.x + textWidth / 2 + padding,
-                bottom: labelY + padding
-            };
-            if (
-                bounds.left < 0 ||
-                bounds.top < 0 ||
-                bounds.right > view.width ||
-                bounds.bottom > view.height ||
-                hasCollision(bounds, collisionCells, view.pixelRatio)
-            ) {
-                continue;
+                const textWidth = context.measureText(city.name).width;
+                const labelY = point.y - offsetY;
+                const bounds: LabelBounds = {
+                    left: point.x - textWidth / 2 - padding,
+                    top: labelY - labelHeight - padding,
+                    right: point.x + textWidth / 2 + padding,
+                    bottom: labelY + padding
+                };
+                if (
+                    bounds.left < 0 ||
+                    bounds.top < 0 ||
+                    bounds.right > view.width ||
+                    bounds.bottom > view.height ||
+                    hasCollision(bounds, collisionCells, view.pixelRatio)
+                ) {
+                    continue;
+                }
+
+                addToCollisionCells(bounds, collisionCells, view.pixelRatio);
+                placedCityLabels.push({ city, point, textWidth });
             }
-
-            addToCollisionCells(bounds, collisionCells, view.pixelRatio);
-            placedCityLabels.push({ city, point, textWidth });
         }
 
         for (const { city, point, textWidth } of placedCityLabels) {
@@ -291,7 +337,35 @@ export class MapLabelLayer {
             );
         }
 
-        this.labelCanvasHasContent = placedCountryLabels.length > 0 || placedCityLabels.length > 0;
+        let impactAreaLabelDrawn = false;
+        if (this.impactAreaLabel) {
+            const point = this.project(this.impactAreaLabel.location, view);
+            if (point) {
+                context.save();
+                context.font = `600 ${IMPACT_AREA_LABEL_FONT_SIZE * view.pixelRatio}px ${this.fontFamily}`;
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                context.fillStyle = this.impactAreaLabel.color;
+                context.shadowColor = "rgba(0, 0, 0, 0.9)";
+                context.shadowBlur = 2 * view.pixelRatio;
+                context.shadowOffsetY = view.pixelRatio;
+                context.fillText(
+                    "PREDICTED",
+                    point.x,
+                    point.y - (IMPACT_AREA_LABEL_LINE_SPACING * view.pixelRatio) / 2
+                );
+                context.fillText(
+                    "IMPACT AREA",
+                    point.x,
+                    point.y + (IMPACT_AREA_LABEL_LINE_SPACING * view.pixelRatio) / 2
+                );
+                context.restore();
+                impactAreaLabelDrawn = true;
+            }
+        }
+
+        this.labelCanvasHasContent =
+            placedCountryLabels.length > 0 || placedCityLabels.length > 0 || impactAreaLabelDrawn;
         this.lastLabelView = view;
     }
 

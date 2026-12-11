@@ -17,6 +17,7 @@ import { UserLocationManager } from "../../core/services/user-location-manager";
 import { MapApi } from "./state/map-api";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../core/services/app-loader-manager";
+import { SatelliteDecayStore } from "../satellite-decay/satellite-decay.store";
 
 /**
  * Provides the map view.
@@ -42,6 +43,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly mapApi = inject(MapApi);
     private readonly simulationClockManager = inject(SimulationClockManager);
     private readonly appLoaderManager = inject(AppLoaderManager);
+    private readonly satelliteDecay = inject(SatelliteDecayStore);
 
     /**
      * SIGNALS
@@ -60,6 +62,7 @@ export class MapView implements AfterViewInit, OnDestroy {
      * RENDERER STATE
      */
     private renderer?: MapRenderer;
+    private lastDecayFocusKey: string | null = null;
 
     /**
      * Creates a new map view instance.
@@ -96,6 +99,37 @@ export class MapView implements AfterViewInit, OnDestroy {
         effect(() => {
             const simulationTime = this.simulationClockManager.currentTime();
             this.renderer?.setSimulationTime(simulationTime);
+        });
+        effect(() => {
+            const prediction = this.satelliteDecay.selectedPrediction();
+            const decayedCatalogIndices = this.satelliteDecay.decayedCatalogIndices();
+            this.renderer?.setDecayState(prediction, decayedCatalogIndices);
+
+            if (!prediction) {
+                this.lastDecayFocusKey = null;
+                return;
+            }
+
+            if (!this.mapApi.ready()) return;
+            const focusKey = [
+                prediction.satelliteId,
+                prediction.crossingTime,
+                prediction.impactCenter[0],
+                prediction.impactCenter[1]
+            ].join(":");
+            if (focusKey === this.lastDecayFocusKey) return;
+
+            const followedCatalogIndex = this.satellitePositions.followedSatelliteCatalogIndex();
+            if (followedCatalogIndex !== null) {
+                this.lastDecayFocusKey = focusKey;
+                return;
+            }
+
+            this.mapApi.camera.goTo({
+                latitude: prediction.impactCenter[0],
+                longitude: prediction.impactCenter[1]
+            });
+            this.lastDecayFocusKey = focusKey;
         });
         effect(() => {
             const location = this.userLocation.location();
@@ -138,6 +172,10 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setSimulationTime(this.simulationClockManager.currentTime());
             this.renderer.setOrbitRevolutions(this.satellitePositions.orbitRevolutions());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
+            this.renderer.setDecayState(
+                this.satelliteDecay.selectedPrediction(),
+                this.satelliteDecay.decayedCatalogIndices()
+            );
             this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setSelectedSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()

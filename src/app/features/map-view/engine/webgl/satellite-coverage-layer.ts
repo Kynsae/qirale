@@ -2,11 +2,14 @@ import type { MapCameraView } from "./map-camera";
 import { createShaderProgram } from "./shader-program";
 import { WebGLBindings } from "./webgl-bindings";
 
-const COVERAGE_COLOR: [number, number, number, number] = [0.25, 0.72, 1, 0.2];
+type CoverageColor = [number, number, number, number];
+
+const COVERAGE_COLOR: CoverageColor = [0.25, 0.72, 1, 0.2];
 const COVERAGE_STROKE_OPACITY = 0.3;
 const COVERAGE_STROKE_WIDTH_CSS_PIXELS = 1.5;
 const COVERAGE_TRANSITION_DURATION_MS = 220;
 const COVERAGE_MIN_SCALE = 0.8;
+const EARTH_MEAN_RADIUS_KM = 6371.0088;
 
 const COVERAGE_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -241,12 +244,84 @@ export class SatelliteCoverageLayer {
         const scale = COVERAGE_MIN_SCALE + (1 - COVERAGE_MIN_SCALE) * this.opacity;
         const coverageCosine = Math.cos(coverageAngle * scale);
         const innerCoverageCosine = Math.cos(Math.acos(coverageCosine) * 0.1);
+        this.drawCircle(view, position, coverageCosine, innerCoverageCosine, this.opacity);
+    }
+
+    /** Draws a fixed-radius Earth surface circle with the coverage layer's appearance. */
+    drawFixedRadius(
+        view: MapCameraView,
+        position: SatelliteCoveragePosition | null,
+        radiusKm: number,
+        color: CoverageColor = COVERAGE_COLOR,
+        strokeOpacity = COVERAGE_STROKE_OPACITY
+    ): void {
+        if (!position || !Number.isFinite(radiusKm) || radiusKm <= 0) return;
+
+        const angle = Math.min(Math.PI, radiusKm / EARTH_MEAN_RADIUS_KM);
+        const coverageCosine = Math.cos(angle);
+        this.drawCircle(view, position, coverageCosine, coverageCosine, 1, color, strokeOpacity);
+    }
+
+    /** Draws only the outline of a fixed-radius Earth surface circle. */
+    drawFixedRadiusOutline(
+        view: MapCameraView,
+        position: SatelliteCoveragePosition | null,
+        radiusKm: number,
+        color: CoverageColor,
+        strokeOpacity = COVERAGE_STROKE_OPACITY
+    ): void {
+        if (!position || !Number.isFinite(radiusKm) || radiusKm <= 0) return;
+
+        const angle = Math.min(Math.PI, radiusKm / EARTH_MEAN_RADIUS_KM);
+        const coverageCosine = Math.cos(angle);
+        this.drawCircle(
+            view,
+            position,
+            coverageCosine,
+            coverageCosine,
+            1,
+            [color[0], color[1], color[2], 0],
+            strokeOpacity
+        );
+    }
+
+    private drawCircle(
+        view: MapCameraView,
+        position: SatelliteCoveragePosition,
+        coverageCosine: number,
+        innerCoverageCosine: number,
+        opacity: number,
+        color: CoverageColor = COVERAGE_COLOR,
+        strokeOpacity = COVERAGE_STROKE_OPACITY
+    ): void {
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         if (view.mode === "globe") {
-            this.drawGlobe(view, position, coverageCosine, innerCoverageCosine, radius);
+            const radius = Math.hypot(
+                position.globePosition.x,
+                position.globePosition.y,
+                position.globePosition.z
+            );
+            this.drawGlobe(
+                view,
+                position,
+                coverageCosine,
+                innerCoverageCosine,
+                radius,
+                opacity,
+                color,
+                strokeOpacity
+            );
         } else {
-            this.drawMercator(view, position, coverageCosine, innerCoverageCosine);
+            this.drawMercator(
+                view,
+                position,
+                coverageCosine,
+                innerCoverageCosine,
+                opacity,
+                color,
+                strokeOpacity
+            );
         }
         this.gl.disable(this.gl.BLEND);
     }
@@ -284,7 +359,10 @@ export class SatelliteCoverageLayer {
         position: SatelliteCoveragePosition,
         coverageCosine: number,
         innerCoverageCosine: number,
-        radius: number
+        radius: number,
+        opacity: number,
+        color: CoverageColor,
+        strokeOpacity: number
     ): void {
         const program = this.globeProgram;
         this.gl.useProgram(program);
@@ -306,9 +384,9 @@ export class SatelliteCoverageLayer {
         );
         this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
         this.bindings.setUniform1f(program, "u_innerCoverageCosine", innerCoverageCosine);
-        this.bindings.setUniform4f(program, "u_color", COVERAGE_COLOR);
-        this.bindings.setUniform1f(program, "u_strokeOpacity", COVERAGE_STROKE_OPACITY);
-        this.bindings.setUniform1f(program, "u_transitionOpacity", this.opacity);
+        this.bindings.setUniform4f(program, "u_color", color);
+        this.bindings.setUniform1f(program, "u_strokeOpacity", strokeOpacity);
+        this.bindings.setUniform1f(program, "u_transitionOpacity", opacity);
         this.bindings.setUniform1f(
             program,
             "u_strokeWidthPixels",
@@ -325,7 +403,10 @@ export class SatelliteCoverageLayer {
         view: MapCameraView,
         position: SatelliteCoveragePosition,
         coverageCosine: number,
-        innerCoverageCosine: number
+        innerCoverageCosine: number,
+        opacity: number,
+        color: CoverageColor,
+        strokeOpacity: number
     ): void {
         const program = this.mercatorProgram;
         this.gl.useProgram(program);
@@ -348,9 +429,9 @@ export class SatelliteCoverageLayer {
         );
         this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
         this.bindings.setUniform1f(program, "u_innerCoverageCosine", innerCoverageCosine);
-        this.bindings.setUniform4f(program, "u_color", COVERAGE_COLOR);
-        this.bindings.setUniform1f(program, "u_strokeOpacity", COVERAGE_STROKE_OPACITY);
-        this.bindings.setUniform1f(program, "u_transitionOpacity", this.opacity);
+        this.bindings.setUniform4f(program, "u_color", color);
+        this.bindings.setUniform1f(program, "u_strokeOpacity", strokeOpacity);
+        this.bindings.setUniform1f(program, "u_transitionOpacity", opacity);
         this.bindings.setUniform1f(
             program,
             "u_strokeWidthPixels",

@@ -48,6 +48,7 @@ import {
     getSatelliteParticleAppearance
 } from "../map-view/engine/satellite-appearance";
 import { Button } from "../../shared/components/button/button";
+import { SatelliteDecayStore } from "../satellite-decay/satellite-decay.store";
 
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const HIT_RADIUS = 12;
@@ -156,6 +157,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private readonly userLocationManager = inject(UserLocationManager);
     private readonly simulationClockManager = inject(SimulationClockManager);
     private readonly polarCamera = inject(PolarPlotCamera);
+    private readonly satelliteDecay = inject(SatelliteDecayStore);
 
     protected readonly location = this.userLocationManager.location;
     protected readonly hoveredMarker = signal<HoveredMarker | null>(null);
@@ -225,6 +227,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             this.satellitePositions.followedSatelliteCatalogIndex();
             this.satellitePositions.selectedOrbit();
             this.satelliteCatalog.satellites();
+            this.satelliteDecay.decayedCatalogIndices();
             this.location();
             this.simulationClockManager.currentTime();
             this.simulationClockManager.isPlaying();
@@ -395,6 +398,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const snapshot = this.satellitePositions.positions();
         const satellites = this.satelliteCatalog.satellites();
         const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
+        const decayedCatalogIndices = this.satelliteDecay.decayedCatalogIndices();
         this.positionsReady.set(snapshot !== null);
         const observerProjector = this.getObserverProjector(observer);
         let markers: PlotMarker[];
@@ -403,6 +407,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 snapshot,
                 satellites,
                 selectedCatalogIndex,
+                decayedCatalogIndices,
                 observerProjector,
                 this.centerX(),
                 this.centerY(),
@@ -420,6 +425,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             horizonRadius
         );
         const markerAppearanceAnimating = this.drawMarkers(context, markers, selectedCatalogIndex);
+        const selectedOrbit = this.satellitePositions.selectedOrbit();
+        const selectedOrbitIsVisible =
+            selectedOrbit !== null && !decayedCatalogIndices.has(selectedOrbit.catalogIndex);
 
         this.hitTargets = markers;
         let activeMarkerCount = 0;
@@ -432,7 +440,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             orbitRevealActive ||
             markerAppearanceAnimating ||
             (this.simulationClockManager.isPlaying() &&
-                (markers.length > 0 || this.satellitePositions.selectedOrbit() !== null))
+                (markers.length > 0 || selectedOrbitIsVisible))
         ) {
             this.requestDraw();
         }
@@ -699,6 +707,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         snapshot: SatellitePositionSnapshot,
         satellites: readonly Satellite[],
         selectedCatalogIndex: number | null,
+        decayedCatalogIndices: ReadonlySet<number>,
         observerProjector: TopocentricProjector,
         centerX: number,
         centerY: number,
@@ -715,7 +724,9 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const simulationTime = this.simulationClockManager.getCurrentTime();
         const selectedOrbit = this.satellitePositions.selectedOrbit();
         const selectedOrbitPosition =
-            selectedCatalogIndex !== null && selectedOrbit?.catalogIndex === selectedCatalogIndex
+            selectedCatalogIndex !== null &&
+            !decayedCatalogIndices.has(selectedCatalogIndex) &&
+            selectedOrbit?.catalogIndex === selectedCatalogIndex
                 ? interpolateSatelliteOrbitPosition(
                       selectedOrbit,
                       simulationTime,
@@ -728,6 +739,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         if (hasValidSnapshot) {
             for (let positionIndex = 0; positionIndex < satelliteCount; positionIndex += 1) {
                 const catalogIndex = snapshot.catalogIndices[positionIndex];
+                if (decayedCatalogIndices.has(catalogIndex)) continue;
                 const isSelected = catalogIndex === selectedCatalogIndex;
                 const isActive = snapshot.activeSatelliteMask[positionIndex] !== 0;
                 if (isSelected) selectedSatelliteRowFound = true;
@@ -812,7 +824,12 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             }
         }
 
-        if (selectedOrbitPosition && !selectedSatelliteRowFound && selectedCatalogIndex !== null) {
+        if (
+            selectedOrbitPosition &&
+            !selectedSatelliteRowFound &&
+            selectedCatalogIndex !== null &&
+            !decayedCatalogIndices.has(selectedCatalogIndex)
+        ) {
             const selectedSatellite = satellites[selectedCatalogIndex];
             if (selectedSatellite) {
                 const topocentric = this.topocentricScratch;
@@ -1147,6 +1164,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             this.orbitRevealStartedAt = 0;
             return false;
         }
+        if (this.satelliteDecay.decayedCatalogIndices().has(orbit.catalogIndex)) return false;
 
         const orbitCache = this.getOrbitCache(orbit);
         if (!orbitCache) return false;
