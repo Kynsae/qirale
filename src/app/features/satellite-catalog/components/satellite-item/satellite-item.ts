@@ -15,6 +15,7 @@ export class SatelliteItem {
      * INPUTS
      */
     public readonly satellite = input.required<Satellite>();
+    public readonly isSelected = input(false);
 
     /**
      * OUTPUTS

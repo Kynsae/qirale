@@ -1,4 +1,9 @@
-<button (click)="selected.emit(satellite())" class="container" type="button">
+<button
+    (click)="selected.emit(satellite())"
+    [class.container--selected]="isSelected()"
+    class="container"
+    type="button"
+>
     <span class="container__name">{{ satellite().name }}</span>
 
     <span class="container__property">

@@ -8,7 +8,6 @@
     width: 100%;
     padding: var(--space-sm);
     border: 0;
-    border-bottom: 1px solid var(--surface-200);
     color: inherit;
     font: inherit;
     text-align: left;
@@ -19,6 +18,10 @@
     transition: main(backdrop-color);
 
     &:hover {
+        background-color: var(--surface-200);
+    }
+
+    &.container--selected {
         background-color: var(--surface-200);
     }
 

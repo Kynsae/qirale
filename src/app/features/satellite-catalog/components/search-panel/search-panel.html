@@ -129,8 +129,11 @@
                 <ng-template let-satellite>
                     <app-satellite-item
                         (selected)="onSatelliteSelected($event)"
+                        [isSelected]="selectedSatellite()?.id === satellite.id"
                         [satellite]="satellite"
                     />
+                    
+                    <div class="h-separator"></div>
                 </ng-template>
             </app-virtual-scroll>
         </div>

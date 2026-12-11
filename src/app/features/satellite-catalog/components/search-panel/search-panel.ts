@@ -113,6 +113,7 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
      */
     protected readonly catalog = inject(SatelliteCatalogStore);
     private readonly satellitePositions = inject(SatellitePositionStore);
+    protected readonly selectedSatellite = this.satellitePositions.selectedSatellite;
     private readonly mapApi = inject(MapApi);
 
     /**
