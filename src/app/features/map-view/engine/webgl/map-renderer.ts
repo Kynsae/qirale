@@ -1122,8 +1122,8 @@ export class MapRenderer implements MapRendererPort {
                 impactPosition,
                 corridorEnd,
                 SATELLITE_DECAY_AREA_RADIUS_KM + SATELLITE_DECAY_OUTLINE_OFFSET_KM,
-                (SATELLITE_DECAY_AREA_RADIUS_KM + SATELLITE_DECAY_OUTLINE_OFFSET_KM) *
-                    SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER,
+                SATELLITE_DECAY_AREA_RADIUS_KM * SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER +
+                    SATELLITE_DECAY_OUTLINE_OFFSET_KM,
                 SATELLITE_DECAY_OUTLINE_COLOR,
                 SATELLITE_DECAY_OUTLINE_OPACITY
             );

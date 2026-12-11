@@ -353,7 +353,9 @@ function createPrediction(
               )
             : null;
     const outerStartRadiusKm = SATELLITE_DECAY_AREA_RADIUS_KM + SATELLITE_DECAY_OUTLINE_OFFSET_KM;
-    const outerEndRadiusKm = outerStartRadiusKm * SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER;
+    const outerEndRadiusKm =
+        SATELLITE_DECAY_AREA_RADIUS_KM * SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER +
+        SATELLITE_DECAY_OUTLINE_OFFSET_KM;
     const labelCenterDistanceKm =
         (SATELLITE_DECAY_CORRIDOR_CENTER_OFFSET_KM + outerEndRadiusKm - outerStartRadiusKm) / 2;
     const impactCorridorLabelCenter =
