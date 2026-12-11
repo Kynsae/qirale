@@ -1,11 +1,20 @@
 import { eciToGeodetic, gstime, propagate, SatRecError, type SatRec } from "satellite.js";
+import type { GPSCoordinates } from "../../core/models/geo/gps-coordinates.model";
 import type { SatelliteDecayPrediction } from "./satellite-decay.model";
-import { SATELLITE_DECAY_ALTITUDE_KM } from "./satellite-decay.model";
+import {
+    SATELLITE_DECAY_ALTITUDE_KM,
+    SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER,
+    SATELLITE_DECAY_AREA_RADIUS_KM,
+    SATELLITE_DECAY_CORRIDOR_CENTER_OFFSET_KM,
+    SATELLITE_DECAY_OUTLINE_OFFSET_KM
+} from "./satellite-decay.model";
 
 const TWO_PI = Math.PI * 2;
 const PROPAGATION_SAMPLE_TOLERANCE_MS = 1000;
 const MAX_SAMPLES_PER_ORBIT = 12;
 const MIN_SAMPLE_INTERVAL_MS = 5000;
+const EARTH_MEAN_RADIUS_KM = 6371.0088;
+const TRACK_DIRECTION_SAMPLE_INTERVAL_MS = MIN_SAMPLE_INTERVAL_MS;
 
 interface PropagatedSample {
     readonly time: number;
@@ -51,7 +60,7 @@ export function predictSatelliteDecay(
     if (previousCrossing) return previousCrossing;
     if (!epochSample) return null;
     if (epochSample.altitudeKm <= SATELLITE_DECAY_ALTITUDE_KM) {
-        return createPrediction(satelliteId, epochSample);
+        return createPrediction(record, satelliteId, epochSample);
     }
 
     return findFirstCrossingAfterEpoch(
@@ -169,7 +178,7 @@ function findFirstCrossingAfterEpoch(
     let earlierTime = epochTime;
     let earlierSample = epochSample;
     if (earlierSample.altitudeKm <= SATELLITE_DECAY_ALTITUDE_KM) {
-        return createPrediction(satelliteId, earlierSample);
+        return createPrediction(record, satelliteId, earlierSample);
     }
 
     const finalTime = epochTime + calculationHorizonMs;
@@ -286,7 +295,7 @@ function refineAltitudeCrossing(
 
     // Keep the nearest usable point if SGP4 stops returning positions at the crossing.
     const crossing = crossingSample ?? sampleAt(record, lowerTime);
-    return crossing ? createPrediction(satelliteId, crossing) : null;
+    return crossing ? createPrediction(record, satelliteId, crossing) : null;
 }
 
 function hasPropagationFailure(sample: PropagatedSample | null, record: SatRec): boolean {
@@ -329,13 +338,104 @@ function sampleAt(record: SatRec, timestamp: number): PropagatedSample | null {
     };
 }
 
-function createPrediction(satelliteId: string, sample: PropagatedSample): SatelliteDecayPrediction {
+function createPrediction(
+    record: SatRec,
+    satelliteId: string,
+    sample: PropagatedSample
+): SatelliteDecayPrediction {
+    const trackDirection = forwardGroundTrackDirection(record, sample);
+    const impactCorridorEnd =
+        trackDirection !== null
+            ? destinationPoint(
+                  [sample.latitude, sample.longitude],
+                  trackDirection,
+                  SATELLITE_DECAY_CORRIDOR_CENTER_OFFSET_KM
+              )
+            : null;
+    const outerStartRadiusKm = SATELLITE_DECAY_AREA_RADIUS_KM + SATELLITE_DECAY_OUTLINE_OFFSET_KM;
+    const outerEndRadiusKm = outerStartRadiusKm * SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER;
+    const labelCenterDistanceKm =
+        (SATELLITE_DECAY_CORRIDOR_CENTER_OFFSET_KM + outerEndRadiusKm - outerStartRadiusKm) / 2;
+    const impactCorridorLabelCenter =
+        trackDirection !== null && impactCorridorEnd
+            ? destinationPoint(
+                  [sample.latitude, sample.longitude],
+                  trackDirection,
+                  labelCenterDistanceKm
+              )
+            : null;
+
     return {
         satelliteId,
         crossingTime: sample.time,
         impactCenter: [sample.latitude, sample.longitude],
-        impactPositionEciKm: sample.eciPositionKm
+        impactPositionEciKm: sample.eciPositionKm,
+        impactCorridorEnd,
+        impactCorridorLabelCenter
     };
+}
+
+function forwardGroundTrackDirection(record: SatRec, crossing: PropagatedSample): number | null {
+    if (
+        crossing.altitudeKm > SATELLITE_DECAY_ALTITUDE_KM ||
+        crossing.radialVelocityKmPerSecond >= 0
+    ) {
+        return null;
+    }
+
+    const previousSample = sampleAt(record, crossing.time - 2 * TRACK_DIRECTION_SAMPLE_INTERVAL_MS);
+    const recentSample = sampleAt(record, crossing.time - TRACK_DIRECTION_SAMPLE_INTERVAL_MS);
+    if (!previousSample || !recentSample) return null;
+
+    return initialBearing(
+        [previousSample.latitude, previousSample.longitude],
+        [recentSample.latitude, recentSample.longitude]
+    );
+}
+
+function initialBearing(start: GPSCoordinates, end: GPSCoordinates): number | null {
+    const startLatitude = degreesToRadians(start[0]);
+    const endLatitude = degreesToRadians(end[0]);
+    const longitudeDifference = degreesToRadians(wrapLongitude(end[1] - start[1]));
+    const y = Math.sin(longitudeDifference) * Math.cos(endLatitude);
+    const x =
+        Math.cos(startLatitude) * Math.sin(endLatitude) -
+        Math.sin(startLatitude) * Math.cos(endLatitude) * Math.cos(longitudeDifference);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return null;
+    return Math.atan2(y, x);
+}
+
+function destinationPoint(
+    start: GPSCoordinates,
+    bearingRadians: number,
+    distanceKm: number
+): GPSCoordinates | null {
+    if (!Number.isFinite(bearingRadians) || !Number.isFinite(distanceKm) || distanceKm < 0) {
+        return null;
+    }
+
+    const latitude = degreesToRadians(start[0]);
+    const longitude = degreesToRadians(start[1]);
+    const angularDistance = distanceKm / EARTH_MEAN_RADIUS_KM;
+    const destinationLatitudeSine =
+        Math.sin(latitude) * Math.cos(angularDistance) +
+        Math.cos(latitude) * Math.sin(angularDistance) * Math.cos(bearingRadians);
+    const destinationLatitude = Math.asin(Math.min(1, Math.max(-1, destinationLatitudeSine)));
+    const destinationLongitude =
+        longitude +
+        Math.atan2(
+            Math.sin(bearingRadians) * Math.sin(angularDistance) * Math.cos(latitude),
+            Math.cos(angularDistance) - Math.sin(latitude) * Math.sin(destinationLatitude)
+        );
+    const coordinates: GPSCoordinates = [
+        (destinationLatitude * 180) / Math.PI,
+        wrapLongitude((destinationLongitude * 180) / Math.PI)
+    ];
+    return coordinates.every(Number.isFinite) ? coordinates : null;
+}
+
+function degreesToRadians(degrees: number): number {
+    return (degrees * Math.PI) / 180;
 }
 
 function wrapLongitude(longitude: number): number {

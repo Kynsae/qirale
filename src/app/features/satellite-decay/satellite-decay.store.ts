@@ -216,6 +216,18 @@ function samePrediction(
         first.impactCenter[1] === second.impactCenter[1] &&
         first.impactPositionEciKm[0] === second.impactPositionEciKm[0] &&
         first.impactPositionEciKm[1] === second.impactPositionEciKm[1] &&
-        first.impactPositionEciKm[2] === second.impactPositionEciKm[2]
+        first.impactPositionEciKm[2] === second.impactPositionEciKm[2] &&
+        sameCoordinates(first.impactCorridorEnd, second.impactCorridorEnd) &&
+        sameCoordinates(first.impactCorridorLabelCenter, second.impactCorridorLabelCenter)
+    );
+}
+
+function sameCoordinates(
+    first: readonly [number, number] | null,
+    second: readonly [number, number] | null
+): boolean {
+    return (
+        first === second ||
+        (!!first && !!second && first[0] === second[0] && first[1] === second[1])
     );
 }

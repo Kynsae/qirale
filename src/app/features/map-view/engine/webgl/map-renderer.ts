@@ -22,6 +22,7 @@ import { SatelliteLayer } from "./satellite-layer";
 import { SatelliteCoverageLayer, type SatelliteCoveragePosition } from "./satellite-coverage-layer";
 import type { SatelliteDecayPrediction } from "../../../satellite-decay/satellite-decay.model";
 import {
+    SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER,
     SATELLITE_DECAY_AREA_RADIUS_KM,
     SATELLITE_DECAY_OUTLINE_OFFSET_KM
 } from "../../../satellite-decay/satellite-decay.model";
@@ -39,8 +40,6 @@ import type {
     MapCoordinate,
     MapRendererPort
 } from "../../state/map-api";
-import { constants, eciToEcf, gstime } from "satellite.js";
-
 export type { MapViewMode } from "../../models/map-view-mode";
 
 /**
@@ -933,7 +932,7 @@ export class MapRenderer implements MapRendererPort {
             const prediction = this.decayPrediction;
             if (!prediction || catalogIndex !== this.selectedSatelliteCatalogIndex) return;
 
-            const impactPosition = coveragePositionFor(prediction, this.simulationTime);
+            const impactPosition = coveragePositionFor(prediction.impactCenter);
             this.applyFollowTarget(
                 impactPosition.longitudeRadians,
                 prediction.impactCenter[0],
@@ -1099,11 +1098,36 @@ export class MapRenderer implements MapRendererPort {
                 this.satelliteLayer.getSelectedCoveragePosition()
             );
         }
-        const impactPosition = this.decayPrediction
-            ? coveragePositionFor(this.decayPrediction, this.simulationTime)
+        const prediction = this.decayPrediction;
+        const impactPosition = prediction ? coveragePositionFor(prediction.impactCenter) : null;
+        const corridorEnd = prediction?.impactCorridorEnd
+            ? coveragePositionFor(prediction.impactCorridorEnd)
             : null;
-        this.labelLayer.setImpactAreaLabel(impactPosition, SATELLITE_DECAY_OUTLINE_TEXT_COLOR);
-        if (impactPosition) {
+        const labelPosition = prediction?.impactCorridorLabelCenter
+            ? coveragePositionFor(prediction.impactCorridorLabelCenter)
+            : impactPosition;
+        this.labelLayer.setImpactAreaLabel(labelPosition, SATELLITE_DECAY_OUTLINE_TEXT_COLOR);
+        if (impactPosition && corridorEnd) {
+            this.satelliteCoverageLayer.drawVariableRadiusCorridor(
+                view,
+                impactPosition,
+                corridorEnd,
+                SATELLITE_DECAY_AREA_RADIUS_KM,
+                SATELLITE_DECAY_AREA_RADIUS_KM * SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER,
+                SATELLITE_DECAY_AREA_COLOR,
+                SATELLITE_DECAY_OUTLINE_OPACITY
+            );
+            this.satelliteCoverageLayer.drawVariableRadiusCorridorOutline(
+                view,
+                impactPosition,
+                corridorEnd,
+                SATELLITE_DECAY_AREA_RADIUS_KM + SATELLITE_DECAY_OUTLINE_OFFSET_KM,
+                (SATELLITE_DECAY_AREA_RADIUS_KM + SATELLITE_DECAY_OUTLINE_OFFSET_KM) *
+                    SATELLITE_DECAY_AREA_END_RADIUS_MULTIPLIER,
+                SATELLITE_DECAY_OUTLINE_COLOR,
+                SATELLITE_DECAY_OUTLINE_OPACITY
+            );
+        } else if (impactPosition) {
             this.satelliteCoverageLayer.drawFixedRadius(
                 view,
                 impactPosition,
@@ -1147,27 +1171,16 @@ export class MapRenderer implements MapRendererPort {
     }
 }
 
-function coveragePositionFor(
-    prediction: SatelliteDecayPrediction,
-    simulationTime: number
-): SatelliteCoveragePosition {
-    const latitudeRadians = (prediction.impactCenter[0] * Math.PI) / 180;
-    const longitudeRadians = (prediction.impactCenter[1] * Math.PI) / 180;
-    const globePositionTime = Math.min(simulationTime, prediction.crossingTime);
-    const earthFixedPosition = eciToEcf(
-        {
-            x: prediction.impactPositionEciKm[0],
-            y: prediction.impactPositionEciKm[1],
-            z: prediction.impactPositionEciKm[2]
-        },
-        gstime(new Date(globePositionTime))
-    );
+function coveragePositionFor(coordinates: GPSCoordinates): SatelliteCoveragePosition {
+    const latitudeRadians = (coordinates[0] * Math.PI) / 180;
+    const longitudeRadians = (coordinates[1] * Math.PI) / 180;
+    const latitudeCosine = Math.cos(latitudeRadians);
 
     return {
         globePosition: {
-            x: earthFixedPosition.y / constants.earthRadius,
-            y: earthFixedPosition.z / constants.earthRadius,
-            z: earthFixedPosition.x / constants.earthRadius
+            x: latitudeCosine * Math.sin(longitudeRadians),
+            y: Math.sin(latitudeRadians),
+            z: latitudeCosine * Math.cos(longitudeRadians)
         },
         latitudeRadians,
         longitudeRadians

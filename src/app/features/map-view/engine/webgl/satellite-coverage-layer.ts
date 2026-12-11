@@ -28,13 +28,41 @@ uniform vec2 u_globeScale;
 uniform vec2 u_centerOffset;
 uniform vec2 u_viewportSize;
 uniform vec3 u_centerDirection;
-uniform float u_coverageCosine;
-uniform float u_innerCoverageCosine;
+uniform vec3 u_segmentEndDirection;
+uniform float u_startCoverageCosine;
+uniform float u_endCoverageCosine;
+uniform float u_startInnerCoverageCosine;
+uniform float u_endInnerCoverageCosine;
 uniform vec4 u_color;
 uniform float u_strokeOpacity;
 uniform float u_strokeWidthPixels;
 uniform float u_transitionOpacity;
 out vec4 outColor;
+
+float cosineDistanceToSegment(vec3 point, out float segmentProgress) {
+  float endpointCosine = clamp(dot(u_centerDirection, u_segmentEndDirection), -1.0, 1.0);
+  if (endpointCosine > 0.9999999) {
+    segmentProgress = 0.0;
+    return dot(point, u_centerDirection);
+  }
+
+  float segmentAngle = acos(endpointCosine);
+  vec3 segmentTangent = normalize(u_segmentEndDirection - endpointCosine * u_centerDirection);
+  float alongAngle = atan(dot(point, segmentTangent), dot(point, u_centerDirection));
+  if (alongAngle <= 0.0) {
+    segmentProgress = 0.0;
+    return dot(point, u_centerDirection);
+  }
+  if (alongAngle >= segmentAngle) {
+    segmentProgress = 1.0;
+    return dot(point, u_segmentEndDirection);
+  }
+
+  segmentProgress = alongAngle / segmentAngle;
+  vec3 closestPoint =
+    cos(alongAngle) * u_centerDirection + sin(alongAngle) * segmentTangent;
+  return dot(point, closestPoint);
+}
 
 void main() {
   vec2 clipPosition = (gl_FragCoord.xy / u_viewportSize) * 2.0 - 1.0;
@@ -44,23 +72,35 @@ void main() {
 
   vec3 viewSurfacePosition = vec3(viewPosition, sqrt(max(0.0, 1.0 - radiusSquared)));
   vec3 worldSurfacePosition = transpose(u_rotation) * viewSurfacePosition;
-  float cosineDistance = dot(worldSurfacePosition, u_centerDirection);
+  float segmentProgress;
+  float cosineDistance = cosineDistanceToSegment(worldSurfacePosition, segmentProgress);
+  float easedProgress = smoothstep(0.0, 1.0, segmentProgress);
+  float coverageCosine = mix(
+    u_startCoverageCosine,
+    u_endCoverageCosine,
+    easedProgress
+  );
+  float innerCoverageCosine = mix(
+    u_startInnerCoverageCosine,
+    u_endInnerCoverageCosine,
+    easedProgress
+  );
   float edgeWidth = max(fwidth(cosineDistance), 0.000001);
   float fillCoverage = smoothstep(
-    u_coverageCosine - edgeWidth,
-    u_coverageCosine + edgeWidth,
+    coverageCosine - edgeWidth,
+    coverageCosine + edgeWidth,
     cosineDistance
   );
   float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
   float boundaryStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - u_coverageCosine)
+    abs(cosineDistance - coverageCosine)
   );
   float innerStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - u_innerCoverageCosine)
+    abs(cosineDistance - innerCoverageCosine)
   );
   float strokeCoverage = max(boundaryStrokeCoverage, innerStrokeCoverage);
   float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage)
@@ -78,8 +118,11 @@ uniform vec2 u_center;
 uniform float u_centerMercatorY;
 uniform vec2 u_viewportSize;
 uniform vec3 u_centerDirection;
-uniform float u_coverageCosine;
-uniform float u_innerCoverageCosine;
+uniform vec3 u_segmentEndDirection;
+uniform float u_startCoverageCosine;
+uniform float u_endCoverageCosine;
+uniform float u_startInnerCoverageCosine;
+uniform float u_endInnerCoverageCosine;
 uniform vec4 u_color;
 uniform float u_strokeOpacity;
 uniform float u_strokeWidthPixels;
@@ -87,6 +130,31 @@ uniform float u_transitionOpacity;
 out vec4 outColor;
 
 const float PI = 3.1415926535897932384626433832795;
+
+float cosineDistanceToSegment(vec3 point, out float segmentProgress) {
+  float endpointCosine = clamp(dot(u_centerDirection, u_segmentEndDirection), -1.0, 1.0);
+  if (endpointCosine > 0.9999999) {
+    segmentProgress = 0.0;
+    return dot(point, u_centerDirection);
+  }
+
+  float segmentAngle = acos(endpointCosine);
+  vec3 segmentTangent = normalize(u_segmentEndDirection - endpointCosine * u_centerDirection);
+  float alongAngle = atan(dot(point, segmentTangent), dot(point, u_centerDirection));
+  if (alongAngle <= 0.0) {
+    segmentProgress = 0.0;
+    return dot(point, u_centerDirection);
+  }
+  if (alongAngle >= segmentAngle) {
+    segmentProgress = 1.0;
+    return dot(point, u_segmentEndDirection);
+  }
+
+  segmentProgress = alongAngle / segmentAngle;
+  vec3 closestPoint =
+    cos(alongAngle) * u_centerDirection + sin(alongAngle) * segmentTangent;
+  return dot(point, closestPoint);
+}
 
 void main() {
   vec2 clipPosition = (gl_FragCoord.xy / u_viewportSize) * 2.0 - 1.0;
@@ -102,23 +170,35 @@ void main() {
     sin(latitude),
     cos(latitude) * cos(longitude)
   );
-  float cosineDistance = dot(surfacePosition, u_centerDirection);
+  float segmentProgress;
+  float cosineDistance = cosineDistanceToSegment(surfacePosition, segmentProgress);
+  float easedProgress = smoothstep(0.0, 1.0, segmentProgress);
+  float coverageCosine = mix(
+    u_startCoverageCosine,
+    u_endCoverageCosine,
+    easedProgress
+  );
+  float innerCoverageCosine = mix(
+    u_startInnerCoverageCosine,
+    u_endInnerCoverageCosine,
+    easedProgress
+  );
   float edgeWidth = max(fwidth(cosineDistance), 0.000001);
   float fillCoverage = smoothstep(
-    u_coverageCosine - edgeWidth,
-    u_coverageCosine + edgeWidth,
+    coverageCosine - edgeWidth,
+    coverageCosine + edgeWidth,
     cosineDistance
   );
   float strokeHalfWidth = edgeWidth * u_strokeWidthPixels * 0.5;
   float boundaryStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - u_coverageCosine)
+    abs(cosineDistance - coverageCosine)
   );
   float innerStrokeCoverage = 1.0 - smoothstep(
     strokeHalfWidth,
     strokeHalfWidth + edgeWidth,
-    abs(cosineDistance - u_innerCoverageCosine)
+    abs(cosineDistance - innerCoverageCosine)
   );
   float strokeCoverage = max(boundaryStrokeCoverage, innerStrokeCoverage);
   float opacity = max(u_color.a * fillCoverage, u_strokeOpacity * strokeCoverage)
@@ -285,6 +365,80 @@ export class SatelliteCoverageLayer {
         );
     }
 
+    /** Draws one continuous corridor with linearly varying radius along its centerline. */
+    drawVariableRadiusCorridor(
+        view: MapCameraView,
+        start: SatelliteCoveragePosition | null,
+        end: SatelliteCoveragePosition | null,
+        startRadiusKm: number,
+        endRadiusKm: number,
+        color: CoverageColor = COVERAGE_COLOR,
+        strokeOpacity = COVERAGE_STROKE_OPACITY
+    ): void {
+        if (
+            !start ||
+            !end ||
+            !Number.isFinite(startRadiusKm) ||
+            startRadiusKm <= 0 ||
+            !Number.isFinite(endRadiusKm) ||
+            endRadiusKm <= 0
+        ) {
+            return;
+        }
+
+        const startCosine = Math.cos(Math.min(Math.PI, startRadiusKm / EARTH_MEAN_RADIUS_KM));
+        const endCosine = Math.cos(Math.min(Math.PI, endRadiusKm / EARTH_MEAN_RADIUS_KM));
+        this.drawSegment(
+            view,
+            start,
+            end,
+            startCosine,
+            endCosine,
+            startCosine,
+            endCosine,
+            1,
+            color,
+            strokeOpacity
+        );
+    }
+
+    /** Draws only the outer boundary of a variable-radius Earth surface corridor. */
+    drawVariableRadiusCorridorOutline(
+        view: MapCameraView,
+        start: SatelliteCoveragePosition | null,
+        end: SatelliteCoveragePosition | null,
+        startRadiusKm: number,
+        endRadiusKm: number,
+        color: CoverageColor,
+        strokeOpacity = COVERAGE_STROKE_OPACITY
+    ): void {
+        if (
+            !start ||
+            !end ||
+            !Number.isFinite(startRadiusKm) ||
+            startRadiusKm <= 0 ||
+            !Number.isFinite(endRadiusKm) ||
+            endRadiusKm <= 0
+        ) {
+            return;
+        }
+
+        const startCosine = Math.cos(Math.min(Math.PI, startRadiusKm / EARTH_MEAN_RADIUS_KM));
+        const endCosine = Math.cos(Math.min(Math.PI, endRadiusKm / EARTH_MEAN_RADIUS_KM));
+        this.drawSegment(
+            view,
+            start,
+            end,
+            startCosine,
+            endCosine,
+            startCosine,
+            endCosine,
+            1,
+            [color[0], color[1], color[2], 0],
+            strokeOpacity
+        );
+    }
+
     private drawCircle(
         view: MapCameraView,
         position: SatelliteCoveragePosition,
@@ -294,20 +448,64 @@ export class SatelliteCoverageLayer {
         color: CoverageColor = COVERAGE_COLOR,
         strokeOpacity = COVERAGE_STROKE_OPACITY
     ): void {
+        this.drawSegment(
+            view,
+            position,
+            position,
+            coverageCosine,
+            coverageCosine,
+            innerCoverageCosine,
+            innerCoverageCosine,
+            opacity,
+            color,
+            strokeOpacity
+        );
+    }
+
+    private drawSegment(
+        view: MapCameraView,
+        start: SatelliteCoveragePosition,
+        end: SatelliteCoveragePosition,
+        startCoverageCosine: number,
+        endCoverageCosine: number,
+        startInnerCoverageCosine: number,
+        endInnerCoverageCosine: number,
+        opacity: number,
+        color: CoverageColor,
+        strokeOpacity: number
+    ): void {
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         if (view.mode === "globe") {
             const radius = Math.hypot(
-                position.globePosition.x,
-                position.globePosition.y,
-                position.globePosition.z
+                start.globePosition.x,
+                start.globePosition.y,
+                start.globePosition.z
             );
+            const endRadius = Math.hypot(
+                end.globePosition.x,
+                end.globePosition.y,
+                end.globePosition.z
+            );
+            if (
+                !Number.isFinite(radius) ||
+                radius <= 0 ||
+                !Number.isFinite(endRadius) ||
+                endRadius <= 0
+            ) {
+                this.gl.disable(this.gl.BLEND);
+                return;
+            }
             this.drawGlobe(
                 view,
-                position,
-                coverageCosine,
-                innerCoverageCosine,
+                start,
+                end,
+                startCoverageCosine,
+                endCoverageCosine,
+                startInnerCoverageCosine,
+                endInnerCoverageCosine,
                 radius,
+                endRadius,
                 opacity,
                 color,
                 strokeOpacity
@@ -315,9 +513,12 @@ export class SatelliteCoverageLayer {
         } else {
             this.drawMercator(
                 view,
-                position,
-                coverageCosine,
-                innerCoverageCosine,
+                start,
+                end,
+                startCoverageCosine,
+                endCoverageCosine,
+                startInnerCoverageCosine,
+                endInnerCoverageCosine,
                 opacity,
                 color,
                 strokeOpacity
@@ -356,10 +557,14 @@ export class SatelliteCoverageLayer {
      */
     private drawGlobe(
         view: MapCameraView,
-        position: SatelliteCoveragePosition,
-        coverageCosine: number,
-        innerCoverageCosine: number,
-        radius: number,
+        start: SatelliteCoveragePosition,
+        end: SatelliteCoveragePosition,
+        startCoverageCosine: number,
+        endCoverageCosine: number,
+        startInnerCoverageCosine: number,
+        endInnerCoverageCosine: number,
+        startRadius: number,
+        endRadius: number,
         opacity: number,
         color: CoverageColor,
         strokeOpacity: number
@@ -378,12 +583,21 @@ export class SatelliteCoverageLayer {
         this.bindings.setUniform3f(
             program,
             "u_centerDirection",
-            position.globePosition.x / radius,
-            position.globePosition.y / radius,
-            position.globePosition.z / radius
+            start.globePosition.x / startRadius,
+            start.globePosition.y / startRadius,
+            start.globePosition.z / startRadius
         );
-        this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
-        this.bindings.setUniform1f(program, "u_innerCoverageCosine", innerCoverageCosine);
+        this.bindings.setUniform3f(
+            program,
+            "u_segmentEndDirection",
+            end.globePosition.x / endRadius,
+            end.globePosition.y / endRadius,
+            end.globePosition.z / endRadius
+        );
+        this.bindings.setUniform1f(program, "u_startCoverageCosine", startCoverageCosine);
+        this.bindings.setUniform1f(program, "u_endCoverageCosine", endCoverageCosine);
+        this.bindings.setUniform1f(program, "u_startInnerCoverageCosine", startInnerCoverageCosine);
+        this.bindings.setUniform1f(program, "u_endInnerCoverageCosine", endInnerCoverageCosine);
         this.bindings.setUniform4f(program, "u_color", color);
         this.bindings.setUniform1f(program, "u_strokeOpacity", strokeOpacity);
         this.bindings.setUniform1f(program, "u_transitionOpacity", opacity);
@@ -401,9 +615,12 @@ export class SatelliteCoverageLayer {
      */
     private drawMercator(
         view: MapCameraView,
-        position: SatelliteCoveragePosition,
-        coverageCosine: number,
-        innerCoverageCosine: number,
+        start: SatelliteCoveragePosition,
+        end: SatelliteCoveragePosition,
+        startCoverageCosine: number,
+        endCoverageCosine: number,
+        startInnerCoverageCosine: number,
+        endInnerCoverageCosine: number,
         opacity: number,
         color: CoverageColor,
         strokeOpacity: number
@@ -423,12 +640,21 @@ export class SatelliteCoverageLayer {
         this.bindings.setUniform3f(
             program,
             "u_centerDirection",
-            Math.cos(position.latitudeRadians) * Math.sin(position.longitudeRadians),
-            Math.sin(position.latitudeRadians),
-            Math.cos(position.latitudeRadians) * Math.cos(position.longitudeRadians)
+            Math.cos(start.latitudeRadians) * Math.sin(start.longitudeRadians),
+            Math.sin(start.latitudeRadians),
+            Math.cos(start.latitudeRadians) * Math.cos(start.longitudeRadians)
         );
-        this.bindings.setUniform1f(program, "u_coverageCosine", coverageCosine);
-        this.bindings.setUniform1f(program, "u_innerCoverageCosine", innerCoverageCosine);
+        this.bindings.setUniform3f(
+            program,
+            "u_segmentEndDirection",
+            Math.cos(end.latitudeRadians) * Math.sin(end.longitudeRadians),
+            Math.sin(end.latitudeRadians),
+            Math.cos(end.latitudeRadians) * Math.cos(end.longitudeRadians)
+        );
+        this.bindings.setUniform1f(program, "u_startCoverageCosine", startCoverageCosine);
+        this.bindings.setUniform1f(program, "u_endCoverageCosine", endCoverageCosine);
+        this.bindings.setUniform1f(program, "u_startInnerCoverageCosine", startInnerCoverageCosine);
+        this.bindings.setUniform1f(program, "u_endInnerCoverageCosine", endInnerCoverageCosine);
         this.bindings.setUniform4f(program, "u_color", color);
         this.bindings.setUniform1f(program, "u_strokeOpacity", strokeOpacity);
         this.bindings.setUniform1f(program, "u_transitionOpacity", opacity);
