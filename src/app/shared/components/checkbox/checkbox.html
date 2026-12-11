@@ -3,8 +3,6 @@
         class="checkbox"
         [class.checkbox--active]="checked() && !partial()"
         [class.checkbox--partial]="partial()"
-        [attr.aria-checked]="partial() ? 'mixed' : checked()"
-        role="checkbox"
         tabindex="0"
     >
         <div class="checkbox__bar"></div>

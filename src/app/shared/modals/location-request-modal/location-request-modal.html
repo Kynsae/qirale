@@ -4,7 +4,6 @@
         <div
             class="modal space-share-modal__view space-share-modal__view--main"
             [class.space-share-modal__view--hidden]="currentView() != 'main'"
-            [attr.aria-hidden]="currentView() == 'main' ? null : 'true'"
             [attr.inert]="currentView() == 'main' ? null : ''"
         >
             <div class="modal__header modal__header--center">
@@ -30,7 +29,6 @@
         <div
             class="modal space-share-modal__view space-share-modal__view--coordinate"
             [class.space-share-modal__view--visible]="currentView() == 'coordinate'"
-            [attr.aria-hidden]="currentView() == 'coordinate' ? null : 'true'"
             [attr.inert]="currentView() == 'coordinate' ? null : ''"
         >
             <div class="modal__header modal__header--center">

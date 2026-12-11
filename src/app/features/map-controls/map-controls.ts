@@ -394,7 +394,7 @@ export class MapControls {
 
         return Boolean(
             target.closest(
-                "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']"
+                "input, textarea, select, [contenteditable]:not([contenteditable='false'])"
             )
         );
     }

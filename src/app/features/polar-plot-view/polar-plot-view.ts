@@ -142,8 +142,7 @@ interface OrbitCache {
     selector: "app-polar-plot-view",
     imports: [Button],
     host: {
-        "[style.visibility]": "viewActive() ? 'visible' : 'hidden'",
-        "[attr.aria-hidden]": "viewActive() ? null : 'true'"
+        "[style.visibility]": "viewActive() ? 'visible' : 'hidden'"
     },
     styleUrl: "./polar-plot-view.scss",
     templateUrl: "./polar-plot-view.html"

@@ -24,8 +24,7 @@ import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../core/services/app-loa
 @Component({
     selector: "app-map-view",
     host: {
-        "[style.visibility]": "viewActive() ? 'visible' : 'hidden'",
-        "[attr.aria-hidden]": "viewActive() ? null : 'true'"
+        "[style.visibility]": "viewActive() ? 'visible' : 'hidden'"
     },
     styleUrl: "./map-view.scss",
     templateUrl: "./map-view.html"

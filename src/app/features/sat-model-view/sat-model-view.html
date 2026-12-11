@@ -3,7 +3,7 @@
         @if (modelSource(); as source) {
             <app-glb-model-viewer [src]="source" />
         } @else {
-            <div class="container__empty" role="status">
+            <div class="container__empty">
                 <span>NO MODEL AVAILABLE</span>
                 @if (selectedSatellite(); as satellite) {
                     <span>{{ satellite.id }}</span>
@@ -14,11 +14,10 @@
         <button
             class="container__close"
             type="button"
-            aria-label="Close satellite model viewer"
             title="Close"
             (click)="close()"
         >
-            <span aria-hidden="true">×</span>
+            <span>×</span>
         </button>
     }
 </div>

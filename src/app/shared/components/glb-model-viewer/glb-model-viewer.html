@@ -3,21 +3,19 @@
         #canvas
         class="glb-model-viewer__canvas"
         tabindex="0"
-        role="region"
-        aria-label="Interactive 3D model. Drag or use arrow keys to orbit around the vertical axis; elevation is limited to 45 degrees up or down. Use the mouse wheel, pinch, or plus and minus keys to zoom. Double-click the model to focus; double-click the background to reset."
     ></canvas>
 
     @if (loading()) {
-        <p class="glb-model-viewer__message" role="status">Loading model…</p>
+        <p class="glb-model-viewer__message">Loading model…</p>
     }
 
     @if (error()) {
-        <p class="glb-model-viewer__message glb-model-viewer__message--error" role="alert">
+        <p class="glb-model-viewer__message glb-model-viewer__message--error">
             {{ error() }}
         </p>
     }
 
-    <p class="glb-model-viewer__hint" aria-hidden="true">
+    <p class="glb-model-viewer__hint">
         Drag to orbit · Elevation ±45° · Scroll or pinch to zoom · Double-click to focus/reset
     </p>
 
@@ -33,7 +31,6 @@
             step="1"
             [value]="creaseThresholdDegrees()"
             (input)="onCreaseThresholdChange($event)"
-            aria-label="Crease threshold in degrees"
         />
         <span class="glb-model-viewer__crease-help">
             Contours stay visible; other edges show at or above this face-normal angle.
