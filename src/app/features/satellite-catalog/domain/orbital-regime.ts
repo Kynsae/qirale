@@ -17,9 +17,8 @@ type OrbitalRegimeInput = Pick<
  * Heights are in km, semi-major axis in km from Earth's centre, and angles
  * in degrees. If inclusive ESA ranges overlap at a boundary, table order wins.
  *
- * ESA lists no numeric definition for UFO or ESO in that table. Here, an
- * eccentricity of at least 1 or a non-positive semi-major axis is treated as
- * an escape orbit (ESO); unmatched or insufficient data is UFO.
+ * ESA lists no numeric definition for UFO in that table; unmatched or
+ * insufficient data is classified as UFO.
  */
 export function classifyOrbitalRegime(satellite: OrbitalRegimeInput): OrbitalRegime {
     const inclination = satellite.inclination;
@@ -27,13 +26,6 @@ export function classifyOrbitalRegime(satellite: OrbitalRegimeInput): OrbitalReg
     const apoapsis = satellite.apoapsis;
     const eccentricity = satellite.eccentricity;
     const semimajorAxis = satellite.semimajorAxis;
-
-    if (
-        (isFiniteNumber(eccentricity) && eccentricity >= 1) ||
-        (isFiniteNumber(semimajorAxis) && semimajorAxis <= 0)
-    ) {
-        return ORBITAL_REGIMES.ESO;
-    }
 
     // Keep the ESA table's row order to resolve overlapping inclusive limits.
     if (

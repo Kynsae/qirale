@@ -1,8 +1,8 @@
 import {
+    afterRenderEffect,
     AfterViewInit,
     Component,
     computed,
-    effect,
     ElementRef,
     inject,
     input,
@@ -111,9 +111,12 @@ export class SatPanel implements AfterViewInit, OnDestroy {
      * Creates a new sat panel instance.
      */
     constructor() {
-        effect(() => {
-            if (this.isOpen()) {
-                this.panel().nativeElement.scrollTop = 0;
+        afterRenderEffect({
+            write: () => {
+                const satellite = this.satellite();
+                if (satellite !== null && this.isOpen()) {
+                    this.panel().nativeElement.scrollTop = 0;
+                }
             }
         });
     }

@@ -17,8 +17,7 @@ export const ORBITAL_REGIMES = {
     HEO: "HEO",
     GHO: "GHO",
     HAO: "HAO",
-    UFO: "UFO",
-    ESO: "ESO"
+    UFO: "UFO"
 } as const satisfies Record<string, string>;
 
 /**

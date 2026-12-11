@@ -5,8 +5,7 @@ export const SATELLITE_TYPES = {
     PAYLOAD: "PAYLOAD",
     ROCKET_BODY: "ROCKET BODY",
     DEBRIS: "DEBRIS",
-    UNKNOWN: "UNKNOWN",
-    OTHER: "OTHER"
+    UNKNOWN: "UNKNOWN"
 } as const satisfies Record<string, string>;
 
 /**

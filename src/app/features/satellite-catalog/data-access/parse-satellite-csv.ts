@@ -148,7 +148,7 @@ function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
  * @param value - Value to use for this operation.
  */
 function satelliteTypeValue(value: string, csvRowNumber: number): SatelliteType {
-    if (!/^[0-4]$/.test(value)) {
+    if (!/^[0-3]$/.test(value)) {
         throw new Error(
             `Invalid object type code in satellite CSV row ${csvRowNumber}: "${value}".`
         );

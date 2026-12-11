@@ -23,7 +23,6 @@ OBJECT_TYPE_CODES = {
     "ROCKET BODY": "1",
     "DEBRIS": "2",
     "UNKNOWN": "3",
-    "OTHER": "4",
 }
 NETWORK_RULES = (
     (re.compile(r"\b(?:GPS|NAVSTAR)\b", re.IGNORECASE), "GPS"),

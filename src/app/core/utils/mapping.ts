@@ -12,8 +12,6 @@ export function objectTypeLabel(objectType: number): string {
             return "DEBRIS";
         case 3:
             return "UNKNOWN";
-        case 4:
-            return "OTHER";
         default:
             return "UNKNOWN";
     }
