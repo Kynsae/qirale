@@ -74,16 +74,15 @@ void main() {
   vec3 worldSurfacePosition = transpose(u_rotation) * viewSurfacePosition;
   float segmentProgress;
   float cosineDistance = cosineDistanceToSegment(worldSurfacePosition, segmentProgress);
-  float easedProgress = smoothstep(0.0, 1.0, segmentProgress);
   float coverageCosine = mix(
     u_startCoverageCosine,
     u_endCoverageCosine,
-    easedProgress
+    segmentProgress
   );
   float innerCoverageCosine = mix(
     u_startInnerCoverageCosine,
     u_endInnerCoverageCosine,
-    easedProgress
+    segmentProgress
   );
   float edgeWidth = max(fwidth(cosineDistance), 0.000001);
   float fillCoverage = smoothstep(
@@ -172,16 +171,15 @@ void main() {
   );
   float segmentProgress;
   float cosineDistance = cosineDistanceToSegment(surfacePosition, segmentProgress);
-  float easedProgress = smoothstep(0.0, 1.0, segmentProgress);
   float coverageCosine = mix(
     u_startCoverageCosine,
     u_endCoverageCosine,
-    easedProgress
+    segmentProgress
   );
   float innerCoverageCosine = mix(
     u_startInnerCoverageCosine,
     u_endInnerCoverageCosine,
-    easedProgress
+    segmentProgress
   );
   float edgeWidth = max(fwidth(cosineDistance), 0.000001);
   float fillCoverage = smoothstep(
