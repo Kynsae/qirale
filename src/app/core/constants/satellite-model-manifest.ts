@@ -32,6 +32,13 @@ export interface SatelliteModelDefinition {
  */
 export const SATELLITE_MODEL_MANIFEST = [
     {
+        src: "data/satellites/models/acs3.glb",
+        target: {
+            kind: "cosparIds",
+            ids: ["2024-077B"]
+        }
+    },
+    {
         src: "data/satellites/models/terra.glb",
         target: {
             kind: "cosparIds",
