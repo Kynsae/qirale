@@ -32,6 +32,19 @@ export interface SatelliteModelDefinition {
  */
 export const SATELLITE_MODEL_MANIFEST = [
     {
+        src: "data/satellites/models/themis.glb",
+        target: {
+            kind: "cosparIds",
+            ids: [
+                "2007-004A",
+                "2007-004B",
+                "2007-004C",
+                "2007-004D",
+                "2007-004E"
+            ]
+        }
+    },
+    {
         src: "data/satellites/models/acs3.glb",
         target: {
             kind: "cosparIds",
