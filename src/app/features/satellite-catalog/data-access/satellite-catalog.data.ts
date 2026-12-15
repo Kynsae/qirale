@@ -1,7 +1,7 @@
 import { httpResource } from "@angular/common/http";
-import { Service } from "@angular/core";
-import type { Satellite } from "../../../core/models/satellite/satellite.model";
-import { parseSatelliteCsv } from "./parse-satellite-csv";
+import { inject, Service } from "@angular/core";
+import { ConstellationCatalogData } from "../../constellation-catalog/data-access/constellation-catalog.data";
+import { parseSatelliteCsv, type SatelliteCatalogRecord } from "./parse-satellite-csv";
 import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 
 /**
@@ -14,14 +14,18 @@ const SATELLITE_CSV_PATH = "data/satellites/catalog.csv";
  */
 @Service()
 export class SatelliteCatalogData {
+    private readonly constellationCatalog = inject(ConstellationCatalogData);
+
     /**
      * RESOURCES
      */
-    readonly catalog = httpResource.text<readonly Satellite[]>(
+    readonly catalog = httpResource.text<readonly SatelliteCatalogRecord[]>(
         () => publicAssetUrl(SATELLITE_CSV_PATH),
         {
             defaultValue: [],
             parse: parseSatelliteCsv
         }
     );
+
+    readonly constellations = this.constellationCatalog.catalog;
 }

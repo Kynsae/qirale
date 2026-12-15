@@ -17,7 +17,7 @@
             </summary>
 
             <div class="box__content">
-                @for (filter of filterGroups; track filter.key) {
+                @for (filter of filterGroups(); track filter.key) {
                     <details class="box">
                         <summary
                             [class.box__header--active]="isGroupActive(filter)"
@@ -132,7 +132,7 @@
                         [isSelected]="selectedSatellite()?.id === satellite.id"
                         [satellite]="satellite"
                     />
-                    
+
                     <div class="h-separator"></div>
                 </ng-template>
             </app-virtual-scroll>

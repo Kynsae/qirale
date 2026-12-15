@@ -1,0 +1,28 @@
+ID,CONSTELLATION_NAME,NAME_PATTERN
+0,AmazonLeo,^KUIPER[- ]\d+\b
+1,Beidou,BEIDOU\s
+2,BlackSky,^GLOBAL-\d+\b
+4,Flock,^FLOCK(?:\s|-)\d+[A-Z]
+5,Galileo,^(?:GALILEO(?:\s|-)\d+\b|GALILEO-(?:FM|PFM)\d*\b|GIOVE-[AB]\b)
+6,GEESAT,^GEESAT(?:\s|-)\d+\b
+7,Globalstar,^GLOBALSTAR(?:\b|[- ])
+8,GLONASS,^COSMOS\s+\d+\s+\(GLONASS\)$
+9,Gonets,^GONETS(?:\b|[- ])
+10,GPS,^(?:NAVSTAR(?:\b|[- ])\d+\b|OPS \d+ \(NAVSTAR \d+\))
+11,Guowang,^HULIANWANG DIGUI-\d+\b
+12,Hawkeye,^HAWK-\d+[A-Z]?\b
+13,ICEYE-X,^ICEYE-X\d+\b
+14,Iridium-NEXT,^IRIDIUM\s+(?:1\d{2}|2\d{2})\b
+15,Kineis,^KINEIS-\d+[A-Z]?\b
+16,KLEOS,^KLEOS(?:[- ]|$)
+17,NuSat,^(?:NUSAT(?:\b|[- ])\d+\b|TSAT-1A\b|CONTINUUM-1\b)
+18,O3b,^(?:O3B(?:\b|[- ]|F\d)|SES MPOWER(?:\b|[- ]))
+19,OneWeb-LEO,^ONEWEB-\d+\b
+20,Orbcomm,^(?:ORBCOMM(?:\b|[- ])|OXP 1\b)
+21,Qianfan,^QIANFAN-\d+\b
+22,QPS-SAR,^QPS-SAR-\d+\b
+23,SkySat,^SKYSAT(?:\b|[- ])
+24,SpaceBee,^SPACEBEE(?:[- ]\d+|\b)
+25,Spire,^(?:LEMUR 2\b|HUBBLE \d+\b)
+26,Starlink,^STARLINK-\d+\b
+27,Starshield,^STARSHIELD(?:\b|[- ])

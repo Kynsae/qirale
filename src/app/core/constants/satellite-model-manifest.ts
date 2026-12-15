@@ -1,13 +1,7 @@
-import {
-    SATELLITE_NETWORKS,
-    type SatelliteNetwork
-} from "../models/satellite/satellite-networks.data";
-
 /**
- * Networks that can be used as constellation groups in the model catalog.
- * `OTHER` is intentionally excluded because it does not identify one constellation.
+ * A constellation ID from the naming patterns CSV used by the model catalog.
  */
-export type SatelliteConstellationId = Exclude<SatelliteNetwork, typeof SATELLITE_NETWORKS.OTHER>;
+export type SatelliteConstellationId = number;
 
 /**
  * Describes which satellites a model asset represents.
@@ -35,13 +29,7 @@ export const SATELLITE_MODEL_MANIFEST = [
         src: "data/satellites/models/themis.glb",
         target: {
             kind: "cosparIds",
-            ids: [
-                "2007-004A",
-                "2007-004B",
-                "2007-004C",
-                "2007-004D",
-                "2007-004E"
-            ]
+            ids: ["2007-004A", "2007-004B", "2007-004C", "2007-004D", "2007-004E"]
         }
     },
     {
@@ -145,10 +133,14 @@ export const SATELLITE_MODEL_MANIFEST = [
     },
     {
         src: "data/satellites/models/starlink.glb",
-        target: { kind: "constellation", id: "STARLINK" }
+        target: { kind: "constellation", id: 26 }
+    },
+    {
+        src: "data/satellites/models/galileo.glb",
+        target: { kind: "constellation", id: 5 }
     },
     {
         src: "data/satellites/models/oneweb.glb",
-        target: { kind: "constellation", id: "ONEWEB" }
+        target: { kind: "constellation", id: 19 }
     }
 ] as const satisfies readonly SatelliteModelDefinition[];

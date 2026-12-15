@@ -1,10 +1,6 @@
 import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { classifyOrbitalRegime } from "../domain/orbital-regime";
 import {
-    SATELLITE_NETWORK_CODE_TO_NAME,
-    type SatelliteNetwork
-} from "../../../core/models/satellite/satellite-networks.data";
-import {
     SATELLITE_TYPES,
     type SatelliteType
 } from "../../../core/models/satellite/satellite-types.data";
@@ -19,7 +15,7 @@ const SATELLITE_COLUMNS = [
     "NORAD_ID",
     "TYPE",
     "NAME",
-    "NETWORK",
+    "CONSTELLATION_ID",
     "OWNER",
     "LAUNCH_DATE",
     "LAUNCH_SITE",
@@ -38,11 +34,12 @@ const SATELLITE_COLUMNS = [
     "PERIAPSIS"
 ] as const;
 const SATELLITE_TYPE_NAMES = new Set<string>(Object.values(SATELLITE_TYPES));
+export type SatelliteCatalogRecord = Omit<Satellite, "network">;
 
 /**
  * Parses satellite CSV.
  */
-export function parseSatelliteCsv(csvData: string): Satellite[] {
+export function parseSatelliteCsv(csvData: string): SatelliteCatalogRecord[] {
     const rows = parseCsvRows(csvData.replace(/^\uFEFF/, ""));
     const headerRow = rows[0];
     if (!headerRow) {
@@ -59,7 +56,7 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
         indexByColumn[column] = index;
     }
 
-    const satellites: Satellite[] = [];
+    const satellites: SatelliteCatalogRecord[] = [];
     let csvRowNumber = 1;
     for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
         const row = rows[rowIndex]!;
@@ -90,7 +87,7 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             }
             return parsed;
         };
-        const network = networkValue(get("NETWORK"), csvRowNumber);
+        const constellationId = constellationIdValue(get("CONSTELLATION_ID"), csvRowNumber);
         const type = satelliteTypeValue(get("TYPE"), csvRowNumber);
 
         const launchDate = get("LAUNCH_DATE");
@@ -100,7 +97,7 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
             noradId: number("NORAD_ID"),
             type,
             name,
-            network,
+            constellationId,
             owner: get("OWNER"),
             launchDate,
             launchSite: get("LAUNCH_SITE"),
@@ -132,15 +129,16 @@ export function parseSatelliteCsv(csvData: string): Satellite[] {
  * Returns the normalized satellite network value.
  * @param value - Value to use for this operation.
  */
-function networkValue(value: string, csvRowNumber: number): SatelliteNetwork {
-    if (!/^[0-7]$/.test(value)) {
-        throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
-    }
+function constellationIdValue(value: string, csvRowNumber: number): number | null {
+    if (!value) return null;
 
-    const network =
-        SATELLITE_NETWORK_CODE_TO_NAME[value as keyof typeof SATELLITE_NETWORK_CODE_TO_NAME];
-    if (network) return network;
-    throw new Error(`Invalid network code in satellite CSV row ${csvRowNumber}: "${value}".`);
+    const id = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(id)) {
+        throw new Error(
+            `Invalid constellation ID in satellite CSV row ${csvRowNumber}: "${value}".`
+        );
+    }
+    return id;
 }
 
 /**

@@ -10,6 +10,7 @@ export interface Satellite {
     noradId: number | null;
     type: SatelliteType;
     name: string;
+    constellationId: number | null;
     network: SatelliteNetwork;
     owner: string;
     launchDate: string;

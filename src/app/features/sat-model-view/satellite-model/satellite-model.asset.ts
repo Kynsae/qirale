@@ -4,9 +4,6 @@ import type {
     SatelliteConstellationId,
     SatelliteModelDefinition
 } from "../../../core/constants/satellite-model-manifest";
-import {
-    SATELLITE_NETWORKS
-} from "../../../core/models/satellite/satellite-networks.data";
 
 export { SATELLITE_MODEL_MANIFEST } from "../../../core/constants/satellite-model-manifest";
 export type {
@@ -32,8 +29,8 @@ export function resolveSatelliteModelSource(satellite: Satellite | null): string
     const cosparSource = modelIndex.byCosparId.get(normalizeCosparId(satellite.id));
     if (cosparSource) return cosparSource;
 
-    if (satellite.network !== SATELLITE_NETWORKS.OTHER) {
-        const constellationSource = modelIndex.byConstellation.get(satellite.network);
+    if (satellite.constellationId !== null) {
+        const constellationSource = modelIndex.byConstellation.get(satellite.constellationId);
         if (constellationSource) return constellationSource;
     }
 
@@ -59,6 +56,9 @@ function createModelIndex(definitions: readonly SatelliteModelDefinition[]): Sat
                 defaultSource = definition.src;
                 break;
             case "constellation":
+                if (!Number.isSafeInteger(definition.target.id) || definition.target.id < 0) {
+                    throw new Error("Satellite model constellation targets need a valid ID.");
+                }
                 addUniqueMapping(
                     byConstellation,
                     definition.target.id,

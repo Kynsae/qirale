@@ -1,6 +1,9 @@
 import { Service, computed, effect, inject, signal } from "@angular/core";
 import type { OrbitalRegime } from "../../../core/models/satellite/orbital-regimes.data";
-import type { SatelliteNetwork } from "../../../core/models/satellite/satellite-networks.data";
+import {
+    SATELLITE_NETWORKS,
+    type SatelliteNetwork
+} from "../../../core/models/satellite/satellite-networks.data";
 import type { SatelliteType } from "../../../core/models/satellite/satellite-types.data";
 import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { SatelliteCatalogData } from "../data-access/satellite-catalog.data";
@@ -127,12 +130,45 @@ export class SatelliteCatalogStore {
     private readonly _filters = signal<SatelliteFilters>(EMPTY_FILTERS);
     private readonly _sort = signal<SatelliteSort>(null);
 
-    readonly loadStatus = this.data.catalog.status;
-    readonly loadError = this.data.catalog.error;
+    readonly loadStatus = computed(() => {
+        const catalogStatus = this.data.catalog.status();
+        const constellationStatus = this.data.constellations.status();
+        if (catalogStatus === "error" || constellationStatus === "error") return "error";
+        if (catalogStatus === "resolved" && constellationStatus === "resolved") {
+            return "resolved";
+        }
+        return "loading";
+    });
+    readonly loadError = computed(
+        () => this.data.catalog.error() ?? this.data.constellations.error()
+    );
     readonly satellites = computed(() => {
         const catalog = this.data.catalog;
-        if (catalog.status() === "error" || !catalog.hasValue()) return EMPTY_SATELLITES;
-        return catalog.value();
+        const constellations = this.data.constellations;
+        if (
+            catalog.status() !== "resolved" ||
+            constellations.status() !== "resolved" ||
+            !catalog.hasValue() ||
+            !constellations.hasValue()
+        ) {
+            return EMPTY_SATELLITES;
+        }
+
+        const networkById = new Map(
+            constellations.value().map((constellation) => [constellation.id, constellation.name])
+        );
+        return catalog.value().map((record): Satellite => {
+            const network =
+                record.constellationId === null
+                    ? SATELLITE_NETWORKS.OTHER
+                    : networkById.get(record.constellationId);
+            if (!network) {
+                throw new Error(
+                    `Satellite ${record.id} references unknown constellation ID ${record.constellationId}.`
+                );
+            }
+            return { ...record, network };
+        });
     });
     readonly searchQuery = this._searchQuery.asReadonly();
     readonly filters = this._filters.asReadonly();
@@ -147,9 +183,7 @@ export class SatelliteCatalogStore {
             nameSearch: indexSearchText(satellite.name),
             identifierSearches: [
                 indexSearchText(satellite.id),
-                ...(satellite.noradId === null
-                    ? []
-                    : [indexSearchText(String(satellite.noradId))])
+                ...(satellite.noradId === null ? [] : [indexSearchText(String(satellite.noradId))])
             ]
         }))
     );

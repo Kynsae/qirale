@@ -66,14 +66,6 @@ type SortOption = {
  */
 const FILTER_GROUPS: readonly FilterGroup[] = [
     {
-        label: "network",
-        key: "networks",
-        options: Object.values(SATELLITE_NETWORKS).map((network) => ({
-            label: network,
-            value: network
-        }))
-    },
-    {
         label: "object type",
         key: "objectTypes",
         options: Object.values(SATELLITE_TYPES).map((type) => ({
@@ -119,7 +111,28 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
     /**
      * CONSTANTS
      */
-    protected readonly filterGroups = FILTER_GROUPS;
+    protected readonly filterGroups = computed<readonly FilterGroup[]>(() => {
+        const networks = [
+            ...new Set(this.catalog.satellites().map((satellite) => satellite.network))
+        ].sort((left, right) => {
+            if (left === SATELLITE_NETWORKS.OTHER) {
+                return right === SATELLITE_NETWORKS.OTHER ? 0 : 1;
+            }
+            if (right === SATELLITE_NETWORKS.OTHER) {
+                return -1;
+            }
+            return left.localeCompare(right);
+        });
+
+        return [
+            {
+                label: "network",
+                key: "networks",
+                options: networks.map((network) => ({ label: network, value: network }))
+            },
+            ...FILTER_GROUPS
+        ];
+    });
     protected readonly sortOptions = SORT_OPTIONS;
 
     /**
@@ -287,7 +300,9 @@ export class SearchPanel implements AfterViewInit, OnDestroy {
      * Checks whether every option in the group is selected.
      */
     protected isGroupChecked(group: FilterGroup): boolean {
-        return this.selectedValues(group).length === group.options.length;
+        return (
+            group.options.length > 0 && this.selectedValues(group).length === group.options.length
+        );
     }
 
     /**

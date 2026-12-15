@@ -15,6 +15,7 @@ from typing import Sequence
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SPACE_TRACK_DATA_DIR = PROJECT_ROOT / "data" / "source" / "space-track"
 SATELLITE_DATA_DIR = PROJECT_ROOT / "public" / "data" / "satellites"
+CONSTELLATIONS_CSV_PATH = SATELLITE_DATA_DIR / "constellations.csv"
 LOGGER = logging.getLogger(__name__)
 COSPAR_ID_PATTERN = re.compile(r"^(?P<year>\d{4})-(?P<launch_piece>\d{3}[A-Z]{1,3})$")
 # Keep these CSV codes aligned with objectTypeLabel in the live app.
@@ -23,26 +24,6 @@ OBJECT_TYPE_CODES = {
     "ROCKET BODY": "1",
     "DEBRIS": "2",
     "UNKNOWN": "3",
-}
-NETWORK_RULES = (
-    (re.compile(r"\b(?:GPS|NAVSTAR)\b", re.IGNORECASE), "GPS"),
-    (re.compile(r"\bSTARLINK\b", re.IGNORECASE), "STARLINK"),
-    (re.compile(r"\bONE[\s-]?WEB\b", re.IGNORECASE), "ONEWEB"),
-    (re.compile(r"\bIRIDIUM\b", re.IGNORECASE), "IRIDIUM"),
-    (re.compile(r"\bGALILEO\b", re.IGNORECASE), "GALILEO"),
-    (re.compile(r"\b(?:BEIDOU|BEIDU)\b", re.IGNORECASE), "BEIDOU"),
-    (re.compile(r"\b(?:KAIPER|KUIPER)\b", re.IGNORECASE), "KUIPER"),
-)
-# Keep these CSV codes aligned with SATELLITE_NETWORK_CODE_TO_NAME in the live app.
-NETWORK_CODES = {
-    "GPS": "0",
-    "STARLINK": "1",
-    "ONEWEB": "2",
-    "IRIDIUM": "3",
-    "GALILEO": "4",
-    "BEIDOU": "5",
-    "KUIPER": "6",
-    "OTHER": "7",
 }
 ISS_COMPONENT_NAME_PATTERN = re.compile(r"^ISS(?:\s*\([^)]*\))?$", re.IGNORECASE)
 
@@ -53,7 +34,7 @@ OUTPUT_FIELDS = (
     "NORAD_ID",
     "TYPE",
     "NAME",
-    "NETWORK",
+    "CONSTELLATION_ID",
     "OWNER",
     "LAUNCH_DATE",
     "LAUNCH_SITE",
@@ -128,11 +109,70 @@ def object_type_code(*values: str | None) -> str:
     return OBJECT_TYPE_CODES.get(object_type, OBJECT_TYPE_CODES["UNKNOWN"])
 
 
-def network_code(name: str) -> str:
-    """Classify a satellite once and return its one-digit network code."""
+def load_constellation_patterns(path: Path) -> tuple[tuple[int, re.Pattern[str], str], ...]:
+    """Load constellation IDs, names, and ordered name patterns from CSV."""
+    with path.open("r", encoding="utf-8-sig", newline="") as csv_file:
+        reader = csv.DictReader(csv_file)
+        required_fields = {"ID", "CONSTELLATION_NAME", "NAME_PATTERN"}
+        if reader.fieldnames is None or not required_fields.issubset(reader.fieldnames):
+            raise ValueError(
+                f"{path} must contain ID, CONSTELLATION_NAME, and NAME_PATTERN columns"
+            )
+
+        patterns: list[tuple[int, re.Pattern[str], str]] = []
+        seen_ids: set[int] = set()
+        seen_names: set[str] = set()
+        for row_number, row in enumerate(reader, start=2):
+            id_value = first_value(row.get("ID"))
+            constellation = first_value(row.get("CONSTELLATION_NAME"))
+            expression = first_value(row.get("NAME_PATTERN"))
+            if not id_value or not constellation or not expression:
+                raise ValueError(
+                    f"Constellation patterns CSV row {row_number} needs an ID, name, and pattern"
+                )
+            try:
+                constellation_id = int(id_value)
+            except ValueError as error:
+                raise ValueError(
+                    f"Invalid constellation ID in CSV row {row_number}: {id_value!r}"
+                ) from error
+            if constellation_id < 0:
+                raise ValueError(
+                    f"Constellation ID in CSV row {row_number} cannot be negative"
+                )
+            if constellation_id in seen_ids:
+                raise ValueError(
+                    f"Constellation patterns CSV row {row_number} repeats ID {constellation_id}"
+                )
+            normalized_name = constellation.casefold()
+            if normalized_name in seen_names:
+                raise ValueError(
+                    f"Constellation patterns CSV row {row_number} repeats {constellation!r}"
+                )
+            seen_names.add(normalized_name)
+            try:
+                pattern = re.compile(expression, re.IGNORECASE)
+            except re.error as error:
+                raise ValueError(
+                    f"Invalid name pattern in constellation patterns CSV row {row_number}: {error}"
+                ) from error
+            seen_ids.add(constellation_id)
+            patterns.append((constellation_id, pattern, constellation))
+
+    if not patterns:
+        raise ValueError(f"{path} contains no constellation patterns")
+    return tuple(patterns)
+
+
+def constellation_id_for_name(
+    name: str, patterns: Sequence[tuple[int, re.Pattern[str], str]]
+) -> str:
+    """Return the matching constellation ID, or blank when no pattern matches."""
     name = name.strip()
-    network = next((network for pattern, network in NETWORK_RULES if pattern.search(name)), "OTHER")
-    return NETWORK_CODES[network]
+    return next(
+        (str(constellation_id) for constellation_id, pattern, _ in patterns if pattern.search(name)),
+        "",
+    )
 
 
 def epoch_timestamp(value: str | None) -> str:
@@ -159,7 +199,11 @@ def epoch_timestamp(value: str | None) -> str:
     return f"{sign}{whole_seconds}.{fractional_seconds}"
 
 
-def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
+def merge_row(
+    gp: dict[str, str],
+    satcat: dict[str, str],
+    constellation_patterns: Sequence[tuple[int, re.Pattern[str], str]],
+) -> dict[str, str]:
     """Map differing GP/SATCAT column names into the requested output schema."""
     launch_date = launch_date_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH"))
     object_id = first_value(gp.get("OBJECT_ID"), satcat.get("OBJECT_ID"), satcat.get("INTLDES"))
@@ -171,7 +215,7 @@ def merge_row(gp: dict[str, str], satcat: dict[str, str]) -> dict[str, str]:
         "NORAD_ID": first_value(gp.get("NORAD_CAT_ID"), satcat.get("NORAD_CAT_ID")),
         "TYPE": object_type_code(gp.get("OBJECT_TYPE"), satcat.get("OBJECT_TYPE")),
         "NAME": name,
-        "NETWORK": network_code(name),
+        "CONSTELLATION_ID": constellation_id_for_name(name, constellation_patterns),
         "OWNER": first_value(gp.get("COUNTRY_CODE"), satcat.get("COUNTRY")),
         "LAUNCH_DATE": launch_date,
         "LAUNCH_SITE": first_value(gp.get("SITE"), satcat.get("SITE")),
@@ -242,9 +286,15 @@ def consolidate_iss_components(
     return consolidated, len(component_rows) - 1
 
 
-def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[int, int]:
+def build_output(
+    gp_path: Path,
+    satcat_path: Path,
+    output_path: Path,
+    constellations_path: Path = CONSTELLATIONS_CSV_PATH,
+) -> tuple[int, int]:
     gp_rows = read_csv(gp_path)
     satcat_rows = read_csv(satcat_path)
+    constellation_patterns = load_constellation_patterns(constellations_path)
     LOGGER.info("Loaded %d GP records and %d SATCAT records.", len(gp_rows), len(satcat_rows))
 
     required_gp_fields = {"NORAD_CAT_ID", "CENTER_NAME"}
@@ -278,7 +328,7 @@ def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[i
         if not first_value(gp.get("LAUNCH_DATE"), satcat.get("LAUNCH")):
             missing_launch_date_rows += 1
             continue
-        output_rows.append(merge_row(gp, satcat))
+        output_rows.append(merge_row(gp, satcat, constellation_patterns))
 
     output_rows.reverse()
     output_rows, ignored_iss_component_rows = consolidate_iss_components(output_rows)
@@ -288,7 +338,12 @@ def build_output(gp_path: Path, satcat_path: Path, output_path: Path) -> tuple[i
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="") as csv_file:
-        writer = csv.DictWriter(csv_file, fieldnames=OUTPUT_FIELDS, extrasaction="ignore")
+        writer = csv.DictWriter(
+            csv_file,
+            fieldnames=OUTPUT_FIELDS,
+            extrasaction="ignore",
+            lineterminator="\n",
+        )
         writer.writeheader()
         writer.writerows(output_rows)
 
@@ -330,6 +385,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=SATELLITE_DATA_DIR / "catalog.csv",
         help="Output CSV",
     )
+    parser.add_argument(
+        "--constellations",
+        type=Path,
+        default=CONSTELLATIONS_CSV_PATH,
+        help="CSV containing constellation names and satellite name patterns",
+    )
     return parser.parse_args(argv)
 
 
@@ -337,7 +398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     args = parse_args(argv)
     try:
-        build_output(args.gp, args.satcat, args.output)
+        build_output(args.gp, args.satcat, args.output, args.constellations)
     except (OSError, ValueError, csv.Error) as error:
         LOGGER.error("%s", error)
         return 1
