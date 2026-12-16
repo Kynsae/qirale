@@ -1,3 +1,8 @@
+import {
+    SATELLITE_TYPES,
+    type SatelliteType
+} from "../models/satellite/satellite-types.data";
+
 /**
  * A constellation ID from the naming patterns CSV used by the model catalog.
  */
@@ -8,6 +13,7 @@ export type SatelliteConstellationId = number;
  */
 export type SatelliteModelTarget =
     | { kind: "default" }
+    | { kind: "type"; type: SatelliteType }
     | { kind: "constellation"; id: SatelliteConstellationId }
     | { kind: "cosparIds"; ids: readonly string[] };
 
@@ -22,7 +28,7 @@ export interface SatelliteModelDefinition {
 /**
  * Model catalog. Add GLBs under `public/data/satellites/models/` and map them here.
  * COSPAR IDs should use the expanded form stored in `Satellite.id`.
- * Exact COSPAR matches take precedence over constellation matches.
+ * Match priority is COSPAR ID, constellation, object type, then default.
  */
 export const SATELLITE_MODEL_MANIFEST = [
     {
@@ -156,5 +162,9 @@ export const SATELLITE_MODEL_MANIFEST = [
     {
         src: "data/satellites/models/oneweb.glb",
         target: { kind: "constellation", id: 19 }
+    },
+    {
+        src: "data/satellites/models/debris.glb",
+        target: { kind: "type", type: SATELLITE_TYPES.DEBRIS }
     }
 ] as const satisfies readonly SatelliteModelDefinition[];

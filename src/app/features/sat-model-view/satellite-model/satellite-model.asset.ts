@@ -1,4 +1,5 @@
 import type { Satellite } from "../../../core/models/satellite/satellite.model";
+import type { SatelliteType } from "../../../core/models/satellite/satellite-types.data";
 import { SATELLITE_MODEL_MANIFEST } from "../../../core/constants/satellite-model-manifest";
 import type {
     SatelliteConstellationId,
@@ -14,6 +15,7 @@ export type {
 
 interface SatelliteModelIndex {
     defaultSource: string | null;
+    byType: ReadonlyMap<SatelliteType, string>;
     byConstellation: ReadonlyMap<SatelliteConstellationId, string>;
     byCosparId: ReadonlyMap<string, string>;
 }
@@ -34,6 +36,9 @@ export function resolveSatelliteModelSource(satellite: Satellite | null): string
         if (constellationSource) return constellationSource;
     }
 
+    const typeSource = modelIndex.byType.get(satellite.type);
+    if (typeSource) return typeSource;
+
     return modelIndex.defaultSource;
 }
 
@@ -41,6 +46,7 @@ export function resolveSatelliteModelSource(satellite: Satellite | null): string
  * Builds and validates the model lookup maps once when the catalog is loaded.
  */
 function createModelIndex(definitions: readonly SatelliteModelDefinition[]): SatelliteModelIndex {
+    const byType = new Map<SatelliteType, string>();
     const byConstellation = new Map<SatelliteConstellationId, string>();
     const byCosparId = new Map<string, string>();
     let defaultSource: string | null = null;
@@ -54,6 +60,14 @@ function createModelIndex(definitions: readonly SatelliteModelDefinition[]): Sat
                     throw new Error("The satellite model catalog has multiple defaults.");
                 }
                 defaultSource = definition.src;
+                break;
+            case "type":
+                addUniqueMapping(
+                    byType,
+                    definition.target.type,
+                    definition.src,
+                    `object type ${definition.target.type}`
+                );
                 break;
             case "constellation":
                 if (!Number.isSafeInteger(definition.target.id) || definition.target.id < 0) {
@@ -88,7 +102,7 @@ function createModelIndex(definitions: readonly SatelliteModelDefinition[]): Sat
         }
     }
 
-    return { defaultSource, byConstellation, byCosparId };
+    return { defaultSource, byType, byConstellation, byCosparId };
 }
 
 /**
