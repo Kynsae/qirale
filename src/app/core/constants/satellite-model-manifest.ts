@@ -33,6 +33,20 @@ export const SATELLITE_MODEL_MANIFEST = [
         }
     },
     {
+        src: "data/satellites/models/euclid.glb",
+        target: {
+            kind: "cosparIds",
+            ids: ["2023-092A"]
+        }
+    },
+    {
+        src: "data/satellites/models/prefire.glb",
+        target: {
+            kind: "cosparIds",
+            ids: ["2024-108A", "2024-099A"]
+        }
+    },
+    {
         src: "data/satellites/models/acs3.glb",
         target: {
             kind: "cosparIds",
