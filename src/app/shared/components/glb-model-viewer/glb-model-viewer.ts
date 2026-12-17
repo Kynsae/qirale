@@ -8,11 +8,6 @@ import {
     signal,
     viewChild
 } from "@angular/core";
-import {
-    DEFAULT_LINE_ART_OPTIONS,
-    MAX_CREASE_THRESHOLD_DEGREES,
-    MIN_CREASE_THRESHOLD_DEGREES
-} from "@satview/line-art";
 import { GlbLoader } from "@satview/glb-loader";
 import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 import { OrbitCamera } from "./rendering/orbit-camera";
@@ -32,11 +27,6 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
 
     protected readonly loading = signal(true);
     protected readonly error = signal("");
-    protected readonly creaseThresholdDegrees = signal(
-        DEFAULT_LINE_ART_OPTIONS.creaseThresholdDegrees
-    );
-    protected readonly minCreaseThresholdDegrees = MIN_CREASE_THRESHOLD_DEGREES;
-    protected readonly maxCreaseThresholdDegrees = MAX_CREASE_THRESHOLD_DEGREES;
 
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
     private readonly loader = new GlbLoader({
@@ -75,17 +65,6 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     /**
-     * Handles crease threshold change events.
-     */
-    protected onCreaseThresholdChange(event: Event): void {
-        const input = event.currentTarget;
-        if (!(input instanceof HTMLInputElement)) return;
-        const degrees = Number(input.value);
-        this.creaseThresholdDegrees.set(degrees);
-        this.renderer?.setCreaseThresholdDegrees(degrees);
-    }
-
-    /**
      * Loads model.
      */
     private async loadModel(): Promise<void> {
@@ -108,7 +87,6 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
                 camera,
                 (message) => this.error.set(message)
             );
-            renderer.setCreaseThresholdDegrees(this.creaseThresholdDegrees());
             this.renderer = renderer;
             this.controls = new OrbitControls(
                 this.canvas().nativeElement,

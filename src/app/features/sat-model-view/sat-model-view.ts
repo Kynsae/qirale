@@ -3,12 +3,24 @@ import { GlbModelViewer } from "../../shared/components/glb-model-viewer/glb-mod
 import { publicAssetUrl } from "../../core/utils/public-asset-url";
 import { resolveSatelliteModelSource } from "./satellite-model/satellite-model.asset";
 import { SatViewManager } from "./sat-view-manager";
+import { SVGViewer } from "../../shared/components/icon/svg-viewer";
+import { SatellitePassManager } from "../../core/services/satellite-pass-manager";
+import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
+
+function formatMetric(
+    value: number | null | undefined,
+    fractionDigits: number,
+    unit = ""
+): string {
+    if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+    return `${value.toFixed(fractionDigits)}${unit}`;
+}
 
 /**
  * Provides the sat model view.
  */
 @Component({
-    imports: [GlbModelViewer],
+    imports: [GlbModelViewer, SVGViewer],
     selector: "app-sat-model-view",
     styleUrl: "./sat-model-view.scss",
     templateUrl: "./sat-model-view.html"
@@ -18,12 +30,38 @@ export class SatModelView {
      * SERVICES
      */
     private readonly satViewManager = inject(SatViewManager);
+    private readonly satellitePassManager = inject(SatellitePassManager);
+    private readonly simulationClockManager = inject(SimulationClockManager);
 
     protected readonly isOpen = this.satViewManager.isOpen;
     protected readonly selectedSatellite = this.satViewManager.selectedSatellite;
     protected readonly modelSource = computed(() => {
         const source = resolveSatelliteModelSource(this.selectedSatellite());
         return source ? publicAssetUrl(source) : null;
+    });
+    protected readonly currentMetrics = computed(() =>
+        this.satellitePassManager.calculateCurrentMetrics(
+            this.selectedSatellite(),
+            this.simulationClockManager.currentTime()
+        )
+    );
+    protected readonly leftProperties = computed(() => {
+        const metrics = this.currentMetrics();
+        return [
+            { name: "LATITUDE", value: formatMetric(metrics?.latitude, 5, "°") },
+            { name: "LONGITUDE", value: formatMetric(metrics?.longitude, 5, "°") },
+            { name: "AZIMUTH", value: formatMetric(metrics?.azimuthDegrees, 1, "°") },
+            { name: "ELEVATION", value: formatMetric(metrics?.elevationDegrees, 1, "°") }
+        ];
+    });
+    protected readonly rightProperties = computed(() => {
+        const metrics = this.currentMetrics();
+        return [
+            { name: "SPEED", value: formatMetric(metrics?.speedKmh, 0, " KM/H") },
+            { name: "ALTITUDE", value: formatMetric(metrics?.altitudeKm, 1, " KM") },
+            { name: "BRIGHTNESS", value: formatMetric(metrics?.brightnessPercent, 0, "%") },
+            { name: "ORBITAL REGIME", value: this.selectedSatellite()?.orbitalRegime ?? "—" }
+        ];
     });
 
     /**

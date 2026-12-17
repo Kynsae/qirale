@@ -1,23 +1,61 @@
 <div class="container" [class.container--show]="isOpen()">
-    @if (isOpen()) {
-        @if (modelSource(); as source) {
-            <app-glb-model-viewer [src]="source" />
-        } @else {
-            <div class="container__empty">
-                <span>NO MODEL AVAILABLE</span>
-                @if (selectedSatellite(); as satellite) {
-                    <span>{{ satellite.id }}</span>
+    @if (isOpen() && modelSource(); as source) {
+        <app-glb-model-viewer class="container__canvas" [src]="source" />
+    }
+
+    <div class="dashboard">
+        <div class="header">
+            <div class="header__infos">
+                <div class="header__marker"></div>
+
+                <div class="header__block">
+                    <p class="header__title">{{ selectedSatellite()?.name }}</p>
+
+                    <p>
+                        {{ selectedSatellite()?.owner }}
+
+                        <span class="header__description">{{ selectedSatellite()?.id }}</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="close">
+                <p>CLOSE</p>
+
+                <app-svg-viewer
+                    (click)="close()"
+                    icon="close"
+                    class="close__button"
+                ></app-svg-viewer>
+            </div>
+        </div>
+
+        <div class="body">
+            <div class="sat-infos sat-infos--left" role="group" aria-label="Satellite position">
+                @for (item of leftProperties(); track item.name) {
+                    <div class="sat-infos__property">
+                        <p class="sat-infos__label">{{ item.name }}</p>
+                        <p class="sat-infos__value">{{ item.value }}</p>
+                    </div>
+
+                    @if ($index < leftProperties().length - 1) {
+                        <div class="h-separator"></div>
+                    }
                 }
             </div>
-        }
 
-        <button
-            class="container__close"
-            type="button"
-            title="Close"
-            (click)="close()"
-        >
-            <span>×</span>
-        </button>
-    }
+            <div class="sat-infos sat-infos--right" role="group" aria-label="Satellite details">
+                @for (item of rightProperties(); track item.name) {
+                    <div class="sat-infos__property">
+                        <p class="sat-infos__label">{{ item.name }}</p>
+                        <p class="sat-infos__value">{{ item.value }}</p>
+                    </div>
+
+                    @if ($index < rightProperties().length - 1) {
+                        <div class="h-separator"></div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
 </div>

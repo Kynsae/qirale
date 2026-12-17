@@ -1,5 +1,5 @@
 import type { MeshGeometry, MeshTexture } from "@satview/glb-loader";
-import { DEFAULT_LINE_ART_OPTIONS, LineArtEffect, type LineArtMesh } from "@satview/line-art";
+import { LineArtEffect, type LineArtMesh } from "@satview/line-art";
 import { OrbitCamera } from "./orbit-camera";
 import { MODEL_FRAGMENT_SHADER, MODEL_VERTEX_SHADER } from "./model-shaders";
 import { ModelDepthTarget } from "./model-depth-target";
@@ -12,6 +12,7 @@ import { createProgram } from "./webgl-program";
 const MAX_RENDER_PIXEL_RATIO = 1.5;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
 const MATERIAL_OPACITY_SCALE = 0.35;
+const CREASE_THRESHOLD_DEGREES = 180;
 const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
 
 /**
@@ -57,7 +58,6 @@ export class WebGLModelRenderer {
     private lineArt?: LineArtEffect;
     private orbitGuide?: OrbitGuideRenderer;
     private depthTarget?: ModelDepthTarget;
-    private creaseThresholdDegrees = DEFAULT_LINE_ART_OPTIONS.creaseThresholdDegrees;
     private readonly scale: number;
     private readonly positionLocation: number;
     private readonly texCoordLocation: number;
@@ -178,7 +178,9 @@ export class WebGLModelRenderer {
                 }
                 return { positions: positions.values, indices: mesh.indices };
             });
-            this.lineArt = new LineArtEffect(context, lineArtMeshes);
+            this.lineArt = new LineArtEffect(context, lineArtMeshes, {
+                creaseThresholdDegrees: CREASE_THRESHOLD_DEGREES
+            });
             const guideRadius =
                 Math.hypot((bounds.maxX - bounds.minX) * 0.5, (bounds.maxZ - bounds.minZ) * 0.5) *
                 2.2;
@@ -357,16 +359,6 @@ export class WebGLModelRenderer {
         for (const texture of this.materialTextures.values()) this.gl.deleteTexture(texture);
         this.materialTextures.clear();
         this.gl.deleteProgram(this.program);
-    }
-
-    /**
-     * Sets crease threshold degrees.
-     */
-    setCreaseThresholdDegrees(degrees: number): void {
-        if (!Number.isFinite(degrees)) return;
-        this.creaseThresholdDegrees = Math.max(0, Math.min(180, degrees));
-        this.lineArt?.setOptions({ creaseThresholdDegrees: this.creaseThresholdDegrees });
-        this.render();
     }
 
     /**
