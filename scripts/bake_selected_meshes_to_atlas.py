@@ -11,6 +11,7 @@ import math
 import os
 
 import bpy
+import bmesh
 
 
 # -----------------------------------------------------------------------------
@@ -35,6 +36,12 @@ BAKE_MODE = "BASE_COLOR"  # "BASE_COLOR" or "COMBINED"
 OPTIMIZATION_LEVEL = 4
 OPTIMIZATION_COLOR_STEPS = (0, 192, 128, 64, 32, 16)
 OPTIMIZATION_COLOR_THRESHOLDS = (0.0, 0.015, 0.03, 0.06, 0.12, 0.24)
+
+# Faces whose Base Color is a constant value can share one small UV patch per
+# color. Linked Base Color inputs keep their own UV space so image and
+# procedural detail retain atlas resolution.
+FLAT_COLOR_PATCH_PIXELS = 32
+FLAT_COLOR_PATCH_GAP_PIXELS = 8
 
 # Keep the default out of the drive root when the .blend file is stored there.
 # Replace with another absolute path or a Blender // path if preferred.
@@ -84,6 +91,58 @@ def ensure_material_nodes(material):
     if material.node_tree is None:
         material.use_nodes = True
     return material.node_tree
+
+
+def find_surface_color_input(material):
+    """Return the direct surface shader's color socket when it is supported."""
+    if material is None:
+        return None
+
+    nodes = ensure_material_nodes(material).nodes
+    outputs = [
+        node for node in nodes
+        if node.type == "OUTPUT_MATERIAL" and node.is_active_output
+    ]
+    if not outputs:
+        return None
+
+    surface = outputs[0].inputs.get("Surface")
+    linked_shader = surface.links[0].from_node if surface and surface.links else None
+    supported = {"BSDF_PRINCIPLED", "BSDF_DIFFUSE", "BSDF_GLOSSY", "EMISSION"}
+    if linked_shader and linked_shader.type in supported:
+        shader = linked_shader
+    else:
+        principled_nodes = [node for node in nodes if node.type == "BSDF_PRINCIPLED"]
+        if len(principled_nodes) != 1:
+            return None
+        shader = principled_nodes[0]
+
+    return shader.inputs.get("Base Color") or shader.inputs.get("Color")
+
+
+def constant_base_color(material):
+    """Return a stable color key for a material with an unlinked Base Color."""
+    if BAKE_MODE != "BASE_COLOR":
+        return None
+    color_input = find_surface_color_input(material)
+    if color_input is None or color_input.is_linked:
+        return None
+    return tuple(round(float(value), 7) for value in color_input.default_value)
+
+
+def find_flat_color_groups(mesh):
+    """Map constant-color material slots to shared color keys and face indices."""
+    material_colors = {}
+    for index, material in enumerate(mesh.materials):
+        color = constant_base_color(material)
+        if color is not None:
+            material_colors[index] = color
+    face_groups = {}
+    for polygon in mesh.polygons:
+        color = material_colors.get(polygon.material_index)
+        if color is not None:
+            face_groups[polygon.index] = color
+    return face_groups
 
 
 def copy_material_once(source_material, cache):
@@ -178,26 +237,12 @@ def prepare_material_for_base_color_bake(material):
 
     output = outputs[0]
     surface = output.inputs.get("Surface")
-    linked_shader = surface.links[0].from_node if surface.links else None
-    supported = {"BSDF_PRINCIPLED", "BSDF_DIFFUSE", "BSDF_GLOSSY", "EMISSION"}
-
-    if linked_shader and linked_shader.type in supported:
-        shader = linked_shader
-    else:
-        principled_nodes = [node for node in nodes if node.type == "BSDF_PRINCIPLED"]
-        if len(principled_nodes) == 1:
-            shader = principled_nodes[0]
-        else:
-            raise RuntimeError(
-                f'Material "{material.name}" does not connect a single supported '
-                "Principled, Diffuse, Glossy, or Emission shader directly to its "
-                "output. Use BAKE_MODE = 'COMBINED' for this material."
-            )
-
-    color_input = shader.inputs.get("Base Color") or shader.inputs.get("Color")
+    color_input = find_surface_color_input(material)
     if color_input is None:
         raise RuntimeError(
-            f'Could not find a color input on the surface shader in "{material.name}".'
+            f'Material "{material.name}" does not connect a single supported '
+            "Principled, Diffuse, Glossy, or Emission shader directly to its "
+            "output. Use BAKE_MODE = 'COMBINED' for this material."
         )
 
     emission = nodes.new("ShaderNodeEmission")
@@ -363,17 +408,62 @@ def unwrap_and_pack_by_color(
     source_uv_name,
     face_colors,
     optimization_level,
+    flat_face_groups=None,
 ):
-    """Unwrap connected, similarly-colored faces into fewer UV islands."""
+    """Pack detailed faces and stack constant-color faces into shared patches."""
     mesh = obj.data
-    mark_color_similarity_seams(mesh, face_colors, optimization_level)
-    mesh.update()
+    flat_face_groups = flat_face_groups or {}
+    flat_face_indices = set(flat_face_groups)
+    color_keys = sorted(set(flat_face_groups.values()))
+
+    if optimization_level > 0 and face_colors is not None:
+        mark_color_similarity_seams(mesh, face_colors, optimization_level)
+        mesh.update()
+
+    patch_pitch = max(
+        2 * BAKE_MARGIN_PIXELS
+        + FLAT_COLOR_PATCH_PIXELS
+        + FLAT_COLOR_PATCH_GAP_PIXELS,
+        1,
+    )
+    patch_columns = max(1, ATLAS_SIZE // patch_pitch)
+    patch_rows = math.ceil(len(color_keys) / patch_columns) if color_keys else 0
+    reserved_pixels = patch_rows * patch_pitch
+    detail_scale = 1.0
+    if color_keys:
+        # Leave a padding row between flat patches and detailed UVs so bake
+        # margin extension cannot bleed one region into the other.
+        detail_scale = 1.0 - (
+            reserved_pixels + BAKE_MARGIN_PIXELS
+        ) / ATLAS_SIZE
+        if detail_scale < 0.5:
+            print(
+                "Too many distinct constant colors for safe UV stacking; "
+                "packing all faces without shared patches."
+            )
+            flat_face_groups = {}
+            flat_face_indices.clear()
+            color_keys = []
+            patch_rows = 0
+            detail_scale = 1.0
+
     set_active_uv_layer(mesh, atlas_uv_name)
     select_only([obj])
     bpy.ops.object.mode_set(mode="EDIT")
     edit_mesh = bpy.context.edit_object.data
     set_active_uv_layer(edit_mesh, atlas_uv_name)
+    if flat_face_indices:
+        bpy.ops.mesh.select_mode(type="FACE")
     bpy.ops.mesh.select_all(action="SELECT")
+
+    if flat_face_indices:
+        edit_bmesh = bmesh.from_edit_mesh(edit_mesh)
+        edit_bmesh.faces.ensure_lookup_table()
+        edit_bmesh.faces.index_update()
+        for face in edit_bmesh.faces:
+            face.select_set(face.index not in flat_face_indices)
+        edit_bmesh.select_flush_mode()
+        bmesh.update_edit_mesh(edit_mesh, loop_triangles=False, destructive=False)
 
     def unwrap_and_pack():
         margin = UV_PACK_MARGIN_PIXELS / ATLAS_SIZE
@@ -385,34 +475,60 @@ def unwrap_and_pack_by_color(
             raise RuntimeError("Could not pack the color-grouped UV islands.")
 
     try:
-        window = bpy.context.window
-        if window:
-            view_area = next(
-                (area for area in window.screen.areas if area.type == "VIEW_3D"),
-                None,
-            )
-            if view_area:
-                region = next(
-                    (region for region in view_area.regions if region.type == "WINDOW"),
+        if len(flat_face_indices) < len(mesh.polygons):
+            window = bpy.context.window
+            if window:
+                view_area = next(
+                    (area for area in window.screen.areas if area.type == "VIEW_3D"),
                     None,
                 )
-                if region:
-                    with bpy.context.temp_override(
-                        window=window,
-                        screen=window.screen,
-                        area=view_area,
-                        region=region,
-                    ):
+                if view_area:
+                    region = next(
+                        (region for region in view_area.regions if region.type == "WINDOW"),
+                        None,
+                    )
+                    if region:
+                        with bpy.context.temp_override(
+                            window=window,
+                            screen=window.screen,
+                            area=view_area,
+                            region=region,
+                        ):
+                            unwrap_and_pack()
+                    else:
                         unwrap_and_pack()
                 else:
                     unwrap_and_pack()
             else:
                 unwrap_and_pack()
-        else:
-            unwrap_and_pack()
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
-        set_active_uv_layer(obj.data, source_uv_name)
+
+    if color_keys:
+        uv_layer = mesh.uv_layers.get(atlas_uv_name)
+        color_indices = {color: index for index, color in enumerate(color_keys)}
+        patch_radius = (FLAT_COLOR_PATCH_PIXELS * 0.5) / ATLAS_SIZE
+        for polygon in mesh.polygons:
+            if polygon.index in flat_face_indices:
+                patch_index = color_indices[flat_face_groups[polygon.index]]
+                column = patch_index % patch_columns
+                row = patch_index // patch_columns
+                center_x = (column + 0.5) * patch_pitch / ATLAS_SIZE
+                center_y = 1.0 - (row + 0.5) * patch_pitch / ATLAS_SIZE
+                loop_count = len(polygon.loop_indices)
+                for loop_number, loop_index in enumerate(polygon.loop_indices):
+                    angle = 2.0 * math.pi * loop_number / loop_count
+                    uv_layer.data[loop_index].uv = (
+                        center_x + math.cos(angle) * patch_radius,
+                        center_y + math.sin(angle) * patch_radius,
+                    )
+            else:
+                for loop_index in polygon.loop_indices:
+                    uv = uv_layer.data[loop_index].uv
+                    uv.x *= detail_scale
+                    uv.y *= detail_scale
+
+    set_active_uv_layer(mesh, source_uv_name)
 
 
 def make_color_quantization_lut(color_steps):
@@ -551,12 +667,13 @@ def bake_job():
     combined.name = OUTPUT_OBJECT_NAME
     combined.data.name = OUTPUT_OBJECT_NAME + "_Mesh"
     combined["_bake_atlas_generated"] = True
+    flat_face_groups = find_flat_color_groups(combined.data)
 
     # Bake in world space and leave the output object with identity transforms.
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # Create an initial atlas for the first bake. At optimization levels above
-    # zero, its face colors guide a second unwrap that groups similar regions.
+    # Create an initial atlas for the first bake. Face colors guide the optional
+    # color grouping, while constant-color faces can later share small patches.
     yield 48, "Creating initial atlas UVs"
     atlas_uv_name = OUTPUT_UV_NAME
     existing_combined_uv_names = {
@@ -640,16 +757,19 @@ def bake_job():
         yield 68, "Baking with Cycles (this stage can take a while)"
         perform_bake()
 
-        if OPTIMIZATION_LEVEL > 0:
-            yield 73, "Sampling face colors to find similar regions"
-            face_colors = sample_face_colors(image, combined.data, atlas_uv)
-            yield 78, "Unwrapping and packing similar-color regions"
+        if OPTIMIZATION_LEVEL > 0 or flat_face_groups:
+            face_colors = None
+            if OPTIMIZATION_LEVEL > 0:
+                yield 73, "Sampling face colors to find similar regions"
+                face_colors = sample_face_colors(image, combined.data, atlas_uv)
+            yield 78, "Packing detail and stacking constant-color regions"
             unwrap_and_pack_by_color(
                 combined,
                 atlas_uv_name,
                 source_uv_name,
                 face_colors,
                 OPTIMIZATION_LEVEL,
+                flat_face_groups,
             )
             del face_colors
             yield 84, "Rebaking the grouped UV atlas with Cycles"
@@ -657,10 +777,12 @@ def bake_job():
     finally:
         scene.render.engine = previous_engine
 
-    if OPTIMIZATION_LEVEL > 0:
+    if OPTIMIZATION_LEVEL > 0 and len(flat_face_groups) == len(combined.data.polygons):
         yield 90, f"Optimizing baked colors (level {OPTIMIZATION_LEVEL}/5)"
         for progress, message in optimize_atlas_image(image, OPTIMIZATION_LEVEL):
             yield progress, message
+    elif OPTIMIZATION_LEVEL > 0:
+        yield 90, "Preserving non-constant material detail without quantization"
 
     yield 95, "Saving optimized PNG" if OPTIMIZATION_LEVEL else "Saving baked PNG"
     save_atlas_image(image)

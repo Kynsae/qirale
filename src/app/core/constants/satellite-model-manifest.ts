@@ -46,6 +46,13 @@ export const SATELLITE_MODEL_MANIFEST = [
         }
     },
     {
+        src: "data/satellites/models/smap.glb",
+        target: {
+            kind: "cosparIds",
+            ids: ["2015-003A"]
+        }
+    },
+    {
         src: "data/satellites/models/prefire.glb",
         target: {
             kind: "cosparIds",
@@ -166,5 +173,9 @@ export const SATELLITE_MODEL_MANIFEST = [
     {
         src: "data/satellites/models/debris.glb",
         target: { kind: "type", type: SATELLITE_TYPES.DEBRIS }
+    },
+    {
+        src: "data/satellites/models/rocket_body.glb",
+        target: { kind: "type", type: SATELLITE_TYPES.ROCKET_BODY }
     }
 ] as const satisfies readonly SatelliteModelDefinition[];
