@@ -46,6 +46,13 @@ export const SATELLITE_MODEL_MANIFEST = [
         }
     },
     {
+        src: "data/satellites/models/jwst.glb",
+        target: {
+            kind: "cosparIds",
+            ids: ["2021-130A"]
+        }
+    },
+    {
         src: "data/satellites/models/jason.glb",
         target: {
             kind: "cosparIds",
