@@ -1,4 +1,4 @@
-import { Component, inject, input } from "@angular/core";
+import { Component, inject, input, signal } from "@angular/core";
 import { MenuItem } from "../../../features/sat-panel/sat-panel";
 import { TooltipAlignment, TooltipManager } from "../../../core/services/tooltip-manager";
 
@@ -35,5 +35,23 @@ export class SatInlineProperty {
      */
     protected onMouseLeave(): void {
         this.tooltipManager.hide();
+    }
+
+    protected copied = signal<boolean>(false);
+
+    /**
+     * Copy to the clipboard the property
+     */
+    protected async copyValue(): Promise<void> {
+        if (this.copied()) return;
+
+        try {
+            await navigator.clipboard.writeText(String(this.property().value ?? "NULL"));
+            this.copied.set(true);
+
+            setTimeout(() => {
+                this.copied.set(false);
+            }, 1000);
+        } catch {}
     }
 }

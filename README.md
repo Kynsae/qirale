@@ -38,3 +38,5 @@ The app uses satellite data from Space-Track and map data from Natural Earth.
   and [populated places](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-populated-places/)
   provide map geometry and labels. Natural Earth data are in the public domain
   ([terms of use](https://www.naturalearthdata.com/about/terms-of-use/)).
+
+https://planet4589.org/space/gcat/web/platforms/index.html

@@ -1,4 +1,10 @@
-<div (mouseenter)="onMouseEnter($event)" (mouseleave)="onMouseLeave()" class="entry">
+<div 
+    (click)="copyValue()" 
+    (mouseenter)="onMouseEnter($event)" 
+    (mouseleave)="onMouseLeave()"
+    [class.entry--hide]="copied()" 
+    class="entry"
+>
     <p class="entry__label">
         {{ property().name }}
     </p>
@@ -8,4 +14,8 @@
     @if (property().unit) {
         <p class="entry__unit">{{ property().unit }}</p>
     }
+
+    <div [class.copy-message--show]="copied()" class="copy-message">
+        COPIED
+    </div>
 </div>

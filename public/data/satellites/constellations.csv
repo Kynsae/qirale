@@ -17,7 +17,7 @@ ID,CONSTELLATION_NAME,NAME_PATTERN
 16,KLEOS,^KLEOS(?:[- ]|$)
 17,NuSat,^(?:NUSAT(?:\b|[- ])\d+\b|TSAT-1A\b|CONTINUUM-1\b)
 18,O3b,^(?:O3B(?:\b|[- ]|F\d)|SES MPOWER(?:\b|[- ]))
-19,OneWeb-LEO,^ONEWEB-\d+\b
+19,OneWeb,^ONEWEB-\d+\b
 20,Orbcomm,^(?:ORBCOMM(?:\b|[- ])|OXP 1\b)
 21,Qianfan,^QIANFAN-\d+\b
 22,QPS-SAR,^QPS-SAR-\d+\b
