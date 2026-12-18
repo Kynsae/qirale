@@ -1,7 +1,16 @@
-<div [class.container--hide]="!appLoaderManager.isLoading()" class="container">
-    <img class="logo" src="assets/branding/satview-logo.svg" />
+<div 
+    [class.container--hide]="!appLoaderManager.isLoading()" 
+    class="container"
+>
+    <div class="logo">
+        <img class="logo__img" src="assets/branding/satview-logo.svg"/>
+    </div>
 
-    <app-bar-loader />
+    <div class="loader">
+        <app-bar-loader class="loader__el"/>
+    </div>
 
-    <p class="label">LOADING MAPS..</p>
+    <div class="label">
+        <p class="label__value">LOADING MAPS..</p>
+    </div>
 </div>

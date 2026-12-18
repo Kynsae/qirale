@@ -1,32 +1,100 @@
-.loader {
-    --size: 1px;
+.bar-loader {
+    display: grid;
+    grid-template-columns: repeat(3, 5px);
+    grid-template-rows: repeat(3, 5px);
+    gap: 5px;
+}
 
-    position: relative;
+.bar-loader__square {
+    background-color: #000000;
+}
+
+.bar-loader__shine {
     display: block;
-
-    width: calc(160 * var(--size));
-    height: 1.5px;
-
-    background: var(--surface-200);
-    overflow: hidden;
-}
-
-.loader::after {
-    content: "";
-    position: absolute;
+    width: 100%;
     height: 100%;
-    width: calc(70 * var(--size));
-
-    background: var(--surface-700);
-    animation: slide 1.2s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+    background-color: #ffffff;
+    opacity: var(--dim-opacity);
+    animation: bar-loader-flicker var(--pulse-duration) linear var(--pulse-delay) infinite;
 }
 
-@keyframes slide {
-    0% {
-        transform: translateX(calc(-70 * var(--size)));
+.bar-loader__square:nth-child(1) {
+    --dim-opacity: 0.08;
+    --peak-opacity: 0.55;
+    --pulse-duration: 0.94s;
+    --pulse-delay: 0.1s;
+}
+
+.bar-loader__square:nth-child(2) {
+    --dim-opacity: 0.12;
+    --peak-opacity: 0.95;
+    --pulse-duration: 0.7s;
+    --pulse-delay: 0.39s;
+}
+
+.bar-loader__square:nth-child(3) {
+    --dim-opacity: 0.06;
+    --peak-opacity: 0.7;
+    --pulse-duration: 1.2s;
+    --pulse-delay: 0.62s;
+}
+
+.bar-loader__square:nth-child(4) {
+    --dim-opacity: 0.1;
+    --peak-opacity: 0.8;
+    --pulse-duration: 0.82s;
+    --pulse-delay: 0.24s;
+}
+
+.bar-loader__square:nth-child(5) {
+    --dim-opacity: 0.04;
+    --peak-opacity: 0.4;
+    --pulse-duration: 0.92s;
+    --pulse-delay: 0.26s;
+}
+
+.bar-loader__square:nth-child(6) {
+    --dim-opacity: 0.12;
+    --peak-opacity: 1;
+    --pulse-duration: 1.05s;
+    --pulse-delay: 0.04s;
+}
+
+.bar-loader__square:nth-child(7) {
+    --dim-opacity: 0.07;
+    --peak-opacity: 0.65;
+    --pulse-duration: 0.85s;
+    --pulse-delay: 0.71s;
+}
+
+.bar-loader__square:nth-child(8) {
+    --dim-opacity: 0.1;
+    --peak-opacity: 0.9;
+    --pulse-duration: 1.12s;
+    --pulse-delay: 0.33s;
+}
+
+.bar-loader__square:nth-child(9) {
+    --dim-opacity: 0.05;
+    --peak-opacity: 0.5;
+    --pulse-duration: 0.74s;
+    --pulse-delay: 0.5s;
+}
+
+@keyframes bar-loader-flicker {
+    0%,
+    100% {
+        opacity: var(--dim-opacity);
     }
 
-    100% {
-        transform: translateX(calc(160 * var(--size)));
+    50% {
+        opacity: var(--peak-opacity);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bar-loader__shine {
+        animation: none;
+        opacity: var(--peak-opacity);
     }
 }
