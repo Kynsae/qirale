@@ -14,8 +14,7 @@
     "build:packages": "npm run build:line-art && npm run build:glb-loader",
     "format:check": "npx prettier --check \"src\"",
     "format": "npx prettier --write \"src\"",
-    "test:geometry": "node --test tests/land-mesh-builder.test.mjs",
-    "test:shader-profiler": "node --test tests/shader-profiler.test.mjs"
+    "test:geometry": "node --test tests/land-mesh-builder.test.mjs"
   },
   "prettier": {
     "printWidth": 100,
