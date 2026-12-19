@@ -2,10 +2,64 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <title>Qirale</title>
+        <title>Qirale - Satellite tracking</title>
         <base href="/" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" type="image/svg+xml" href="assets/branding/qirale-logo.svg" />
+
+        <!-- META TAGS -->
+
+        <meta name="title" content="Qirale - Satellite tracking">
+        <meta name="description" content="">
+        <meta name="keywords" content="">
+        <meta name="author" content="Kynsae">
+        <meta name="robots" content="index, follow">
+        <meta name="language" content="English">
+        <meta name="revisit-after" content="7 days">
+        <link rel="canonical" href="https://qirale.com">
+
+        <meta property="og:type" content="website">
+        <meta property="og:url" content="https://qirale.com">
+        <meta property="og:title" content="Qirale - Satellite tracking">
+        <meta property="og:description" content="">
+        <meta property="og:image" content="https://qirale.com/seo/social.jpg">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:site_name" content="Qirale">
+        <meta property="og:locale" content="en_US">
+
+        <link rel="alternate" hreflang="en" href="https://qirale.com">
+        <link rel="alternate" hreflang="x-default" href="https://qirale.com">
+
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:url" content="https://qirale.com">
+        <meta name="twitter:title" content="Qirale - Satellite tracking">
+        <meta name="twitter:description" content="">
+        <meta name="twitter:image" content="https://qirale.com/seo/social.jpg">
+        <meta name="twitter:creator" content="@kynsae">
+        <meta name="twitter:site" content="@kynsae">
+
+        <!-- FAVICONS -->
+
+        <link id="favicon" rel="icon" href="seo/favicon.svg" type="image/svg+xml">
+        <link id="favicon-png" rel="alternate icon" href="seo/favicon.png" type="image/png" sizes="32x32">
+        <link rel="fluid-icon" href="seo/fluidicon.png" title="Qirale">
+        <link rel="mask-icon" href="seo/favicon.svg" color="#000">
+        <link rel="apple-touch-icon" href="seo/favicon-180.png">
+        <link rel="manifest" href="seo/manifest.webmanifest">
+
+        <script>
+            const faviconTheme = window.matchMedia('(prefers-color-scheme: dark)');
+            const favicon = document.getElementById('favicon');
+            const faviconPng = document.getElementById('favicon-png');
+
+            function updateFavicon() {
+                if (favicon) favicon.href = faviconTheme.matches ? '/seo/favicon-dark.svg' : '/seo/favicon.svg';
+                if (faviconPng) faviconPng.href = faviconTheme.matches ? '/seo/favicon-dark.png' : '/seo/favicon.png';
+            }
+
+            updateFavicon();
+            faviconTheme.addEventListener('change', updateFavicon);
+        </script>
     </head>
     <body>
         <app-root></app-root>
