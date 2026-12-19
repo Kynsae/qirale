@@ -77,7 +77,8 @@
                             "buildTarget": "qirale:build:production"
                         },
                         "development": {
-                            "buildTarget": "qirale:build:development"
+                            "buildTarget": "qirale:build:development",
+                            "hmr": false
                         }
                     },
                     "defaultConfiguration": "development"

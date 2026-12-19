@@ -4,7 +4,7 @@
 export const LINE_ART_VERTEX_SHADER = `#version 300 es
 precision highp float;
 const float ANTIALIAS_PADDING = 1.5;
-in vec3 a_start;
+layout(location = 0) in vec3 a_start;
 in vec3 a_end;
 in vec3 a_normalA;
 in vec3 a_normalB;

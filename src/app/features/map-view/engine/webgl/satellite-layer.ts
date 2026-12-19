@@ -1677,27 +1677,9 @@ export class SatelliteLayer {
     ): void {
         const textureIndex = this.activeSatelliteSamplesTextureIndex;
         const texture = this.satelliteSamplesTextures[textureIndex];
-        const activeRows = Math.ceil(this.satelliteCount / this.satelliteSamplesPerTextureRow);
+        // A snapshot allocates and initializes the active texture before any chunks arrive.
         this.gl.activeTexture(this.gl.TEXTURE0);
         this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
-        if (activeRows > this.satelliteSamplesTextureHeightCapacity[textureIndex]) {
-            const heightCapacity = Math.min(
-                this.maxTextureSize,
-                2 ** Math.ceil(Math.log2(activeRows))
-            );
-            this.satelliteSamplesTextureHeightCapacity[textureIndex] = heightCapacity;
-            this.gl.texImage2D(
-                this.gl.TEXTURE_2D,
-                0,
-                this.gl.RGBA32F,
-                this.satelliteSamplesTextureWidth,
-                heightCapacity,
-                0,
-                this.gl.RGBA,
-                this.gl.FLOAT,
-                null
-            );
-        }
 
         let sourceSatelliteOffset = 0;
         let destinationSatellite = start;
@@ -1743,26 +1725,12 @@ export class SatelliteLayer {
         this.gl.activeTexture(this.gl.TEXTURE0);
         this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
 
-        if (activeRows > this.satelliteSamplesTextureHeightCapacity[textureIndex]) {
-            const heightCapacity = Math.min(
-                this.maxTextureSize,
-                2 ** Math.ceil(Math.log2(activeRows))
-            );
-            this.satelliteSamplesTextureHeightCapacity[textureIndex] = heightCapacity;
-            this.gl.texImage2D(
-                this.gl.TEXTURE_2D,
-                0,
-                this.gl.RGBA32F,
-                this.satelliteSamplesTextureWidth,
-                heightCapacity,
-                0,
-                this.gl.RGBA,
-                this.gl.FLOAT,
-                null
-            );
-        }
-
-        const uploadFloatCount = this.satelliteSamplesTextureWidth * activeRows * 4;
+        const needsAllocation =
+            activeRows > this.satelliteSamplesTextureHeightCapacity[textureIndex];
+        const uploadRows = needsAllocation
+            ? Math.min(this.maxTextureSize, 2 ** Math.ceil(Math.log2(activeRows)))
+            : activeRows;
+        const uploadFloatCount = this.satelliteSamplesTextureWidth * uploadRows * 4;
         let uploadPositions: Float32Array<ArrayBufferLike>;
         if (positions.length === uploadFloatCount) {
             uploadPositions = positions;
@@ -1778,17 +1746,32 @@ export class SatelliteLayer {
             uploadPositions.set(positions);
         }
 
-        this.gl.texSubImage2D(
-            this.gl.TEXTURE_2D,
-            0,
-            0,
-            0,
-            this.satelliteSamplesTextureWidth,
-            activeRows,
-            this.gl.RGBA,
-            this.gl.FLOAT,
-            uploadPositions
-        );
+        if (needsAllocation) {
+            this.gl.texImage2D(
+                this.gl.TEXTURE_2D,
+                0,
+                this.gl.RGBA32F,
+                this.satelliteSamplesTextureWidth,
+                uploadRows,
+                0,
+                this.gl.RGBA,
+                this.gl.FLOAT,
+                uploadPositions
+            );
+            this.satelliteSamplesTextureHeightCapacity[textureIndex] = uploadRows;
+        } else {
+            this.gl.texSubImage2D(
+                this.gl.TEXTURE_2D,
+                0,
+                0,
+                0,
+                this.satelliteSamplesTextureWidth,
+                uploadRows,
+                this.gl.RGBA,
+                this.gl.FLOAT,
+                uploadPositions
+            );
+        }
         this.gl.bindTexture(this.gl.TEXTURE_2D, null);
         this.activeSatelliteSamplesTextureIndex = textureIndex;
     }

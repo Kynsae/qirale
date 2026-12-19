@@ -10,7 +10,7 @@ const ORBIT_GUIDE_VERTEX_SHADER = `#version 300 es
 precision highp float;
 const float STROKE_WIDTH = 1.725;
 const float REAR_GUIDE_VERTICAL_OFFSET = 0.04;
-in vec3 a_start;
+layout(location = 0) in vec3 a_start;
 in vec3 a_end;
 in vec2 a_revealRange;
 in float a_viewAligned;
