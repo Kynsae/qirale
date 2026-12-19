@@ -85,6 +85,7 @@ uniform sampler2D u_depthTexture;
 uniform vec2 u_viewport;
 uniform vec3 u_lineColor;
 uniform vec3 u_reveal;
+uniform bool u_maxCoverage;
 const float OCCLUSION_FADE_START = 0.000005;
 const float OCCLUSION_FADE_END = 0.00008;
 
@@ -102,5 +103,6 @@ void main() {
   float height = clamp((v_modelY - u_reveal.x) / max(u_reveal.y - u_reveal.x, 0.000001), 0.0, 1.0);
   float reveal = u_reveal.z >= 1.0 ? 1.0 :
     (u_reveal.z <= 0.0 ? 0.0 : 1.0 - smoothstep(u_reveal.z * 1.2 - 0.2, u_reveal.z * 1.2, height));
-  outColor = vec4(u_lineColor, coverage * v_visible * opacity * reveal);
+  float alpha = coverage * v_visible * opacity * reveal;
+  outColor = vec4(u_maxCoverage ? u_lineColor * alpha : u_lineColor, alpha);
 }`;

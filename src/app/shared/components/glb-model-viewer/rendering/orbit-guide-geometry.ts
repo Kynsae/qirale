@@ -7,6 +7,8 @@ const MARKER_COUNT = 8;
 export interface OrbitGuideSegment {
     start: [number, number, number];
     end: [number, number, number];
+    revealStart: number;
+    revealEnd: number;
 }
 
 /**
@@ -24,7 +26,9 @@ export function createOrbitCircleSegments(
         const endAngle = ((i + 1) / CIRCLE_SEGMENTS) * Math.PI * 2;
         segments.push({
             start: point(startAngle),
-            end: point(endAngle)
+            end: point(endAngle),
+            revealStart: i / CIRCLE_SEGMENTS,
+            revealEnd: (i + 1) / CIRCLE_SEGMENTS
         });
     }
     return segments;
@@ -55,7 +59,9 @@ export function createOrbitGuideSegments(
         const markerEnd = point(angle, radius);
         segments.push({
             start: markerStart,
-            end: markerEnd
+            end: markerEnd,
+            revealStart: i / MARKER_COUNT,
+            revealEnd: i / MARKER_COUNT
         });
     }
     return segments;

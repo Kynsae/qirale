@@ -18,6 +18,10 @@
     will-change: transform;
     transition: modal(opacity, transform);
 
+    .close__button {
+        pointer-events: none;
+    }
+
     &__canvas {
         z-index: -1;
     }
@@ -26,6 +30,10 @@
         opacity: 1;
         pointer-events: all;
         transform: scale(1);
+
+        .close__button {
+            pointer-events: all;
+        }
     }
 }
 

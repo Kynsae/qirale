@@ -8,12 +8,13 @@ import { createLineArtFrame, createLineArtFrameScratch } from "./line-art-frame"
 import { createOrbitGuideSegments } from "./orbit-guide-geometry";
 import { OrbitGuideRenderer } from "./orbit-guide-renderer";
 import { createProgram } from "./webgl-program";
+import { StrokeTarget } from "./stroke-target";
 
 const MAX_RENDER_PIXEL_RATIO = 1.5;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
 const MATERIAL_OPACITY_SCALE = 0.35;
 const CREASE_THRESHOLD_DEGREES = 180;
-const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
+const LINE_ART_RENDER_OPTIONS = { preserveState: false, maxCoverage: true } as const;
 const REVEAL_DURATION_MS = 2000;
 
 /**
@@ -59,6 +60,7 @@ export class WebGLModelRenderer {
     private lineArt?: LineArtEffect;
     private orbitGuide?: OrbitGuideRenderer;
     private depthTarget?: ModelDepthTarget;
+    private strokeTarget?: StrokeTarget;
     private readonly scale: number;
     private readonly revealBounds: { minY: number; maxY: number };
     private readonly texturesReady: Promise<void>;
@@ -213,6 +215,7 @@ export class WebGLModelRenderer {
                 Math.max(1, canvas.width),
                 Math.max(1, canvas.height)
             );
+            this.strokeTarget = new StrokeTarget(context);
             this.resizeObserver = new ResizeObserver(this.resize);
             this.resizeObserver.observe(canvas);
         } catch (error) {
@@ -262,7 +265,7 @@ export class WebGLModelRenderer {
      */
     render(): void {
         if (this.isDestroyed) return;
-        if (!this.lineArt || !this.orbitGuide || !this.depthTarget) {
+        if (!this.lineArt || !this.orbitGuide || !this.depthTarget || !this.strokeTarget) {
             throw new Error("The model renderer is missing a required render resource.");
         }
         const gl = this.gl;
@@ -289,6 +292,7 @@ export class WebGLModelRenderer {
         const viewportWidth = this.canvas.width;
         const viewportHeight = this.canvas.height;
         const pixelRatio = this.renderPixelRatio;
+        this.strokeTarget.begin(viewportWidth, viewportHeight);
         this.lineArt.render(
             createLineArtFrame(
                 this.camera,
@@ -305,6 +309,8 @@ export class WebGLModelRenderer {
                 reveal: { ...this.revealBounds, progress: this.revealProgress }
             }
         );
+        this.strokeTarget.present();
+        this.strokeTarget.begin(viewportWidth, viewportHeight);
         this.orbitGuide.render(
             this.camera,
             this.camera.center,
@@ -313,8 +319,11 @@ export class WebGLModelRenderer {
             viewportWidth,
             viewportHeight,
             pixelRatio,
-            this.depthTarget.depthTexture
+            this.depthTarget.depthTexture,
+            this.surfaceReveal(),
+            this.revealProgress
         );
+        this.strokeTarget.present();
         gl.bindBuffer(gl.ARRAY_BUFFER, null);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     }
@@ -383,9 +392,16 @@ export class WebGLModelRenderer {
         if (this.revealFrame !== undefined) cancelAnimationFrame(this.revealFrame);
         this.resizeObserver?.disconnect();
         this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
+        if (!this.gl.isContextLost()) {
+            this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+            this.gl.colorMask(true, true, true, true);
+            this.gl.clearColor(0, 0, 0, 1);
+            this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+        }
         this.lineArt?.dispose();
         this.orbitGuide?.destroy();
         this.depthTarget?.destroy();
+        this.strokeTarget?.destroy();
         for (const mesh of this.meshes) {
             this.gl.deleteBuffer(mesh.positionBuffer);
             this.gl.deleteBuffer(mesh.indexBuffer);
@@ -497,11 +513,7 @@ export class WebGLModelRenderer {
             gl.vertexAttrib2f(this.texCoordLocation, 0, 0);
         }
         gl.uniform3fv(this.uniformMaterialColor, mesh.materialColor);
-        const fade = clamp((this.revealProgress - 0.3) / 0.7, 0, 1);
-        gl.uniform1f(
-            this.uniformSurfaceOpacity,
-            mesh.surfaceOpacity * fade * fade * (3 - 2 * fade)
-        );
+        gl.uniform1f(this.uniformSurfaceOpacity, mesh.surfaceOpacity * this.surfaceReveal());
         gl.uniform1i(
             this.uniformHasBaseColorTexture,
             mesh.baseColorTexture && mesh.texCoordBuffer ? 1 : 0
@@ -510,6 +522,12 @@ export class WebGLModelRenderer {
         gl.bindTexture(gl.TEXTURE_2D, mesh.baseColorTexture ?? null);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
         gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_INT, 0);
+    }
+
+    /** Matches guide occlusion to the visible surface during the reveal. */
+    private surfaceReveal(): number {
+        const fade = clamp((this.revealProgress - 0.3) / 0.7, 0, 1);
+        return fade * fade * (3 - 2 * fade);
     }
 
     /**

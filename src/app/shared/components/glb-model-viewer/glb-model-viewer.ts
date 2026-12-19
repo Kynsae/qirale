@@ -10,6 +10,7 @@ import {
 } from "@angular/core";
 import { GlbLoader } from "@satview/glb-loader";
 import { publicAssetUrl } from "../../../core/utils/public-asset-url";
+import { BarLoader } from "../bar-loader/bar-loader";
 import { OrbitCamera } from "./rendering/orbit-camera";
 import { OrbitControls } from "./rendering/orbit-controls";
 import { WebGLModelRenderer } from "./rendering/webgl-model-renderer";
@@ -18,6 +19,7 @@ import { WebGLModelRenderer } from "./rendering/webgl-model-renderer";
  * Defines the GLB model viewer class.
  */
 @Component({
+    imports: [BarLoader],
     selector: "app-glb-model-viewer",
     styleUrl: "./glb-model-viewer.scss",
     templateUrl: "./glb-model-viewer.html"

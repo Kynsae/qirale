@@ -42,6 +42,7 @@ interface ProgramLocations {
     depthTexture: WebGLUniformLocation;
     color: WebGLUniformLocation;
     reveal: WebGLUniformLocation;
+    maxCoverage: WebGLUniformLocation;
 }
 
 /**
@@ -110,6 +111,9 @@ export class LineArtEffect {
         if (options?.preserveState !== undefined && typeof options.preserveState !== "boolean") {
             throw new TypeError("preserveState must be a boolean.");
         }
+        if (options?.maxCoverage !== undefined && typeof options.maxCoverage !== "boolean") {
+            throw new TypeError("maxCoverage must be a boolean.");
+        }
         const reveal = options?.reveal;
         if (
             reveal &&
@@ -138,6 +142,7 @@ export class LineArtEffect {
             gl.uniform1f(this.locations.creaseThreshold, this.options.creaseThresholdDegrees);
             gl.uniform1f(this.locations.visibleOpacity, this.options.visibleOpacity);
             gl.uniform1f(this.locations.occludedOpacity, this.options.occludedOpacity);
+            gl.uniform1i(this.locations.maxCoverage, options?.maxCoverage ? 1 : 0);
             gl.uniform3f(
                 this.locations.reveal,
                 reveal?.minY ?? 0,
@@ -157,7 +162,10 @@ export class LineArtEffect {
             gl.disable(gl.DEPTH_TEST);
             gl.depthMask(false);
             gl.enable(gl.BLEND);
-            gl.blendEquationSeparate(gl.FUNC_ADD, gl.FUNC_ADD);
+            gl.blendEquationSeparate(
+                options?.maxCoverage ? gl.MAX : gl.FUNC_ADD,
+                options?.maxCoverage ? gl.MAX : gl.FUNC_ADD
+            );
             gl.blendFuncSeparate(
                 gl.SRC_ALPHA,
                 gl.ONE_MINUS_SRC_ALPHA,
@@ -306,7 +314,8 @@ function getProgramLocations(gl: WebGL2RenderingContext, program: WebGLProgram):
         occludedOpacity: requireUniform(gl, program, "u_occludedOpacity"),
         depthTexture: requireUniform(gl, program, "u_depthTexture"),
         color: requireUniform(gl, program, "u_lineColor"),
-        reveal: requireUniform(gl, program, "u_reveal")
+        reveal: requireUniform(gl, program, "u_reveal"),
+        maxCoverage: requireUniform(gl, program, "u_maxCoverage")
     };
 }
 

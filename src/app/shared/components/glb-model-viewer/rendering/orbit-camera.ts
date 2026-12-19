@@ -3,6 +3,7 @@ import { CAMERA_DISTANCE } from "./camera-projection";
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 3.5;
 const SMOOTHING_RATE = 17;
+const RESET_SMOOTHING_RATE = 6;
 const FOCUS_SMOOTHING_RATE = 3.5;
 const MAX_ELEVATION_RADIANS = (30 * Math.PI) / 180;
 const DEFAULT_YAW = 0;
@@ -22,6 +23,7 @@ export class OrbitCamera {
     private readonly centerValue = new Float32Array(3);
     private readonly targetCenter = new Float32Array(3);
     private readonly homeCenter = new Float32Array(3);
+    private isResetting = false;
 
     /**
      * Returns the camera yaw angle.
@@ -86,6 +88,7 @@ export class OrbitCamera {
      * Rotates the model camera from the pointer movement.
      */
     rotate(deltaYaw: number, deltaPitch: number): void {
+        if (deltaYaw !== 0 || deltaPitch !== 0) this.isResetting = false;
         this.targetYaw = wrapAngle(this.targetYaw + deltaYaw);
         this.targetPitch = Math.max(
             -MAX_ELEVATION_RADIANS,
@@ -98,6 +101,7 @@ export class OrbitCamera {
      */
     zoomBy(factor: number): void {
         if (!Number.isFinite(factor) || factor <= 0) return;
+        if (factor !== 1) this.isResetting = false;
         this.targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.targetZoom * factor));
     }
 
@@ -105,6 +109,7 @@ export class OrbitCamera {
      * Focuses on.
      */
     focusOn(center: [number, number, number]): void {
+        this.isResetting = false;
         this.targetCenter.set(center);
     }
 
@@ -112,6 +117,7 @@ export class OrbitCamera {
      * Resets the current state.
      */
     reset(): void {
+        this.isResetting = true;
         this.targetYaw = DEFAULT_YAW;
         this.targetPitch = DEFAULT_PITCH;
         this.targetZoom = 1;
@@ -122,7 +128,8 @@ export class OrbitCamera {
      * Advances the current pose toward its target using frame-rate independent easing.
      */
     update(deltaSeconds: number): boolean {
-        const alpha = 1 - Math.exp(-SMOOTHING_RATE * Math.min(deltaSeconds, 0.05));
+        const smoothingRate = this.isResetting ? RESET_SMOOTHING_RATE : SMOOTHING_RATE;
+        const alpha = 1 - Math.exp(-smoothingRate * Math.min(deltaSeconds, 0.05));
         const focusAlpha = 1 - Math.exp(-FOCUS_SMOOTHING_RATE * Math.min(deltaSeconds, 0.05));
         let changed = false;
 
@@ -164,6 +171,7 @@ export class OrbitCamera {
             }
         }
 
+        if (this.isSettled) this.isResetting = false;
         return changed;
     }
 }

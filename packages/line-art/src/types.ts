@@ -50,6 +50,8 @@ export interface LineArtRenderOptions {
      * Defaults to true. Set false when the host owns and manages the WebGL context state.
      */
     preserveState?: boolean;
+    /** Write premultiplied strokes with maximum coverage into a cleared transparent target. */
+    maxCoverage?: boolean;
     /** Progressively reveal strokes from minY to maxY in model-local coordinates. */
     reveal?: { minY: number; maxY: number; progress: number };
 }

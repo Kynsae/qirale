@@ -54,6 +54,10 @@ effect.dispose();
 context can skip those state queries with `render(frame, { preserveState: false })`; the host must
 then establish the state required by its next render pass.
 
+For overlapping strokes without accumulating opacity, render into a cleared transparent color
+target with `maxCoverage: true`, then composite its premultiplied color over the scene. This mode
+uses the WebGL maximum blend equation; the host owns the target and compositing pass.
+
 To reveal strokes from bottom to top, pass `reveal: { minY, maxY, progress }` in the render
 options. The bounds are in model-local coordinates and progress runs from 0 (hidden) to 1 (fully
 visible). Omitting `reveal` draws all strokes.

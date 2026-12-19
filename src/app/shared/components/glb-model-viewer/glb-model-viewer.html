@@ -1,11 +1,10 @@
 <div class="glb-model-viewer">
-    <canvas
-        #canvas
-        class="glb-model-viewer__canvas"
-    ></canvas>
+    <canvas #canvas class="glb-model-viewer__canvas"></canvas>
 
     @if (loading()) {
-        <p class="glb-model-viewer__message">Loading model…</p>
+        <div class="glb-model-viewer__loader" role="status" aria-label="Loading model">
+            <app-bar-loader />
+        </div>
     }
 
     @if (error()) {

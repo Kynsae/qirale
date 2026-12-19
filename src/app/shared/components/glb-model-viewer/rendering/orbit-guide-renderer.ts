@@ -3,7 +3,7 @@ import type { OrbitGuideSegment } from "./orbit-guide-geometry";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 import { createProgram } from "./webgl-program";
 
-const FLOATS_PER_SEGMENT = 6;
+const FLOATS_PER_SEGMENT = 8;
 const BYTES_PER_FLOAT = Float32Array.BYTES_PER_ELEMENT;
 
 const ORBIT_GUIDE_VERTEX_SHADER = `#version 300 es
@@ -13,6 +13,7 @@ const float ZOOM_RESPONSE_FACTOR = 0.15;
 const float STROKE_WIDTH = 1.725;
 in vec3 a_start;
 in vec3 a_end;
+in vec2 a_revealRange;
 uniform vec3 u_center;
 uniform vec3 u_anchor;
 uniform vec2 u_screenCenter;
@@ -27,6 +28,7 @@ uniform float u_pixelRatio;
 out float v_alongPixels;
 out float v_sidePixels;
 out float v_segmentLength;
+out float v_revealPosition;
 flat out float v_halfWidth;
 
 mat3 rotationX(float angle) {
@@ -90,6 +92,7 @@ void main() {
   v_alongPixels = along * segmentLength + (along == 0.0 ? -capLength : capLength);
   v_sidePixels = side * halfWidth;
   v_segmentLength = segmentLength;
+  v_revealPosition = mix(a_revealRange.x, a_revealRange.y, along);
 }`;
 
 const ORBIT_GUIDE_FRAGMENT_SHADER = `#version 300 es
@@ -97,19 +100,26 @@ precision highp float;
 in float v_alongPixels;
 in float v_sidePixels;
 in float v_segmentLength;
+in float v_revealPosition;
 flat in float v_halfWidth;
 out vec4 outColor;
 uniform sampler2D u_depthTexture;
 uniform vec2 u_viewport;
+uniform float u_occlusionOpacity;
+uniform float u_revealProgress;
 
 void main() {
   float sceneDepth = texture(u_depthTexture, gl_FragCoord.xy / u_viewport).r;
-  if (gl_FragCoord.z - sceneDepth > 0.000005) discard;
+  float visibility = gl_FragCoord.z - sceneDepth > 0.000005 ? 1.0 - u_occlusionOpacity : 1.0;
   float endDistance = max(-v_alongPixels, v_alongPixels - (v_segmentLength + v_halfWidth));
   float distanceToStroke = max(abs(v_sidePixels) - v_halfWidth, endDistance);
   float antialias = max(fwidth(distanceToStroke) * 2.0, 1.0);
   float coverage = 1.0 - smoothstep(-antialias, antialias, distanceToStroke);
-  outColor = vec4(vec3(0.52), coverage * 0.6);
+  float reveal = u_revealProgress >= 1.0 ? 1.0 :
+    (u_revealProgress <= 0.0 ? 0.0 :
+      1.0 - smoothstep(u_revealProgress * 1.1 - 0.1, u_revealProgress * 1.1, v_revealPosition));
+  float alpha = coverage * 0.6 * visibility * reveal;
+  outColor = vec4(vec3(0.52) * alpha, alpha);
 }`;
 
 /**
@@ -128,6 +138,8 @@ interface OrbitGuideUniforms {
     viewport: WebGLUniformLocation;
     pixelRatio: WebGLUniformLocation;
     depthTexture: WebGLUniformLocation;
+    occlusionOpacity: WebGLUniformLocation;
+    revealProgress: WebGLUniformLocation;
 }
 
 /**
@@ -139,6 +151,7 @@ export class OrbitGuideRenderer {
     private readonly buffer: WebGLBuffer;
     private readonly startLocation: number;
     private readonly endLocation: number;
+    private readonly revealRangeLocation: number;
     private readonly uniforms: OrbitGuideUniforms;
 
     /**
@@ -171,6 +184,7 @@ export class OrbitGuideRenderer {
         try {
             this.startLocation = this.requireAttribute("a_start");
             this.endLocation = this.requireAttribute("a_end");
+            this.revealRangeLocation = this.requireAttribute("a_revealRange");
             this.uniforms = {
                 center: this.requireUniform("u_center"),
                 anchor: this.requireUniform("u_anchor"),
@@ -183,7 +197,9 @@ export class OrbitGuideRenderer {
                 zoom: this.requireUniform("u_zoom"),
                 viewport: this.requireUniform("u_viewport"),
                 pixelRatio: this.requireUniform("u_pixelRatio"),
-                depthTexture: this.requireUniform("u_depthTexture")
+                depthTexture: this.requireUniform("u_depthTexture"),
+                occlusionOpacity: this.requireUniform("u_occlusionOpacity"),
+                revealProgress: this.requireUniform("u_revealProgress")
             };
             this.uploadSegments(segments);
         } catch (error) {
@@ -207,7 +223,9 @@ export class OrbitGuideRenderer {
         width: number,
         height: number,
         pixelRatio: number,
-        depthTexture: WebGLTexture
+        depthTexture: WebGLTexture,
+        occlusionOpacity: number,
+        revealProgress: number
     ): void {
         const gl = this.gl;
         gl.viewport(0, 0, width, height);
@@ -223,11 +241,13 @@ export class OrbitGuideRenderer {
         gl.uniform1f(this.uniforms.zoom, camera.zoom);
         gl.uniform2f(this.uniforms.viewport, width, height);
         gl.uniform1f(this.uniforms.pixelRatio, pixelRatio);
+        gl.uniform1f(this.uniforms.occlusionOpacity, occlusionOpacity);
+        gl.uniform1f(this.uniforms.revealProgress, revealProgress);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, depthTexture);
         gl.uniform1i(this.uniforms.depthTexture, 0);
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.blendEquation(gl.MAX);
         gl.disable(gl.DEPTH_TEST);
         gl.depthMask(false);
         gl.bindVertexArray(this.vertexArray);
@@ -256,9 +276,11 @@ export class OrbitGuideRenderer {
     private uploadSegments(segments: readonly OrbitGuideSegment[]): void {
         const values = new Float32Array(segments.length * FLOATS_PER_SEGMENT);
         let offset = 0;
-        for (const { start, end } of segments) {
+        for (const { start, end, revealStart, revealEnd } of segments) {
             for (const coordinate of start) values[offset++] = coordinate;
             for (const coordinate of end) values[offset++] = coordinate;
+            values[offset++] = revealStart;
+            values[offset++] = revealEnd;
         }
         const gl = this.gl;
         gl.bindVertexArray(this.vertexArray);
@@ -266,6 +288,7 @@ export class OrbitGuideRenderer {
         gl.bufferData(gl.ARRAY_BUFFER, values, gl.STATIC_DRAW);
         this.bindInstanceAttribute(this.startLocation, 3, 0);
         this.bindInstanceAttribute(this.endLocation, 3, 3 * BYTES_PER_FLOAT);
+        this.bindInstanceAttribute(this.revealRangeLocation, 2, 6 * BYTES_PER_FLOAT);
         gl.bindVertexArray(null);
         this.segmentCount = segments.length;
     }
