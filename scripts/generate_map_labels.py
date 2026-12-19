@@ -9,8 +9,8 @@ import math
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-NATURAL_EARTH_DATA_DIR = PROJECT_ROOT / "data" / "source" / "natural-earth"
-MAP_DATA_DIR = PROJECT_ROOT / "public" / "data" / "map-view"
+NATURAL_EARTH_DATA_DIR = PROJECT_ROOT / "data" / "natural-earth"
+MAP_DATA_DIR = PROJECT_ROOT / "public" / "data" / "map"
 DEFAULT_CITIES_INPUT = NATURAL_EARTH_DATA_DIR / "ne_50m_populated_places.dbf"
 DEFAULT_COUNTRIES_INPUT = NATURAL_EARTH_DATA_DIR / "ne_50m_admin_0_countries.dbf"
 DEFAULT_CITIES_OUTPUT = MAP_DATA_DIR / "cities.csv"

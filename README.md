@@ -11,10 +11,10 @@ An Angular satellite viewer with native WebGL2 map and globe rendering.
 - [`packages/glb-loader/`](packages/glb-loader/README.md) is a private, framework-independent GLB 2.0 and Draco mesh loader.
 - `public/assets/` contains the branding, fonts, and preview images served by the app.
 - `public/data/satellites/` contains the generated catalog and the satellite GLB models loaded by the app.
-- `public/data/map-view/` contains generated map-label CSVs. The Angular build copies the runtime country shapefile from `data/source/natural-earth/` into the build output.
+- `public/data/map/` contains the country shapefile and generated map-label CSVs used by the app.
 - `public/shaders/` contains the GLSL vertex and fragment shaders.
-- `data/source/space-track/` contains the GP and SATCAT inputs used to generate the app's compact satellite catalog; these source files are not copied into production builds.
-- `data/source/natural-earth/` contains the Natural Earth source DBFs and country shapefile. The DBFs are generator inputs and are not copied into production builds.
+- `data/space-track/` contains the GP and SATCAT inputs used to generate the app's compact satellite catalog; these source files are not copied into production builds.
+- `data/natural-earth/` contains the Natural Earth source DBFs used to generate map labels; they are not copied into production builds.
 - `scripts/merge_satellite_data.py` generates the satellite catalog from the Space-Track GP and SATCAT CSV files.
 - `scripts/generate_map_labels.py` generates the map-label CSVs from the Natural Earth populated-places and country DBFs.
 - [`docs/map-data.md`](docs/map-data.md) describes the map-label conversion pipeline and how to reproduce its datasets.

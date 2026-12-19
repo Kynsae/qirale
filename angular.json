@@ -34,11 +34,6 @@
                                 "input": "public"
                             },
                             {
-                                "glob": "ne_50m_admin_0_countries.shp",
-                                "input": "data/source/natural-earth",
-                                "output": "data/map-view"
-                            },
-                            {
                                 "glob": "**/*",
                                 "input": "packages/glb-loader/assets/draco",
                                 "output": "assets/draco"

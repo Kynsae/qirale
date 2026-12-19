@@ -23,7 +23,7 @@ export class MapAssetsData {
      * Loads the requested resource.
      */
     async load(): Promise<MapAssets> {
-        const shapefileUrl = publicAssetUrl("data/map-view/ne_50m_admin_0_countries.shp");
+        const shapefileUrl = publicAssetUrl("data/map/ne_50m_admin_0_countries.shp");
 
         try {
             const [
@@ -163,7 +163,7 @@ async function loadCountryLabels(): Promise<ReturnType<typeof parseCountriesCsv>
  * Loads map CSV.
  */
 async function loadMapCsv(fileName: string, datasetName: string): Promise<string> {
-    const url = publicAssetUrl(`data/map-view/${fileName}`);
+    const url = publicAssetUrl(`data/map/${fileName}`);
     const response = await fetch(url, { cache: "no-cache" });
     if (!response.ok) {
         throw new Error(

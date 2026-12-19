@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SPACE_TRACK_DATA_DIR = PROJECT_ROOT / "data" / "source" / "space-track"
+SPACE_TRACK_DATA_DIR = PROJECT_ROOT / "data" / "space-track"
 SATELLITE_DATA_DIR = PROJECT_ROOT / "public" / "data" / "satellites"
 CONSTELLATIONS_CSV_PATH = SATELLITE_DATA_DIR / "constellations.csv"
 LOGGER = logging.getLogger(__name__)
