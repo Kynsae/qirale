@@ -1,0 +1,28 @@
+<div class="field" [class.field--active]="isDragging()">
+    <p
+        class="field__label"
+        (pointerdown)="beginDrag($event)"
+        (lostpointercapture)="finishDrag($event)"
+    >
+        {{ label() }}
+    </p>
+
+    <input
+        #numericInput
+        [value]="displayValue()"
+        (mousedown)="beginMouseFocus()"
+        (focus)="focusInput($event)"
+        (mouseup)="finishMouseFocus($event)"
+        (keydown.enter)="submit($event, numericInput)"
+        (beforeinput)="filterBeforeInput($event)"
+        (paste)="filterPaste($event)"
+        (drop)="filterDrop($event)"
+        (input)="filterInput($event)"
+        (change)="changeValue(numericInput)"
+        (blur)="finishEditing()"
+        [attr.maxlength]="maxLength()"
+        [attr.inputmode]="inputMode()"
+        class="field__input"
+        type="text"
+    />
+</div>

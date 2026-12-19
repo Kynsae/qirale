@@ -1,12 +1,13 @@
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
+import { NumericInput } from "../numeric-input/numeric-input";
 
 /**
  * Defines the time picker menu class.
  */
 @Component({
-    imports: [BaseContextMenu],
+    imports: [BaseContextMenu, NumericInput],
     selector: "app-time-picker-menu",
     styleUrl: "./time-picker-menu.scss",
     templateUrl: "./time-picker-menu.html"
@@ -20,17 +21,15 @@ export class TimePickerMenu {
     private readonly currentDate = computed(
         () => new Date(this.simulationClockManager.currentTime())
     );
-    protected readonly hour = computed(() => this.pad(this.currentDate().getUTCHours()));
-    protected readonly minute = computed(() => this.pad(this.currentDate().getUTCMinutes()));
-    protected readonly second = computed(() => this.pad(this.currentDate().getUTCSeconds()));
+    protected readonly hour = computed(() => this.currentDate().getUTCHours());
+    protected readonly minute = computed(() => this.currentDate().getUTCMinutes());
+    protected readonly second = computed(() => this.currentDate().getUTCSeconds());
     protected readonly formattedTime = computed(
-        () => `${this.hour()}:${this.minute()}:${this.second()}`
+        () => `${this.pad(this.hour())}:${this.pad(this.minute())}:${this.pad(this.second())}`
     );
 
     private readonly focusedTimePart = signal<TimePart | null>(null);
-    private readonly focusedValue = signal<string | null>(null);
-    private mouseIsDown = false;
-    private selectAfterMouseUp = false;
+    private readonly focusedValue = signal<number | null>(null);
     protected readonly hourInput = computed(() =>
         this.focusedTimePart() === "hours" ? (this.focusedValue() ?? this.hour()) : this.hour()
     );
@@ -48,50 +47,15 @@ export class TimePickerMenu {
     /**
      * Focuses time part.
      */
-    protected focusTimePart(part: TimePart, event: FocusEvent): void {
+    protected focusTimePart(part: TimePart): void {
         this.focusedTimePart.set(part);
         this.focusedValue.set(this.valueFor(part));
-
-        const input = event.target;
-        if (input instanceof HTMLInputElement) {
-            if (this.mouseIsDown) {
-                this.selectAfterMouseUp = true;
-            } else {
-                window.setTimeout(() => input.select());
-            }
-        }
-    }
-
-    /**
-     * Starts tracking mouse focus for the active interaction.
-     */
-    protected beginMouseFocus(): void {
-        this.mouseIsDown = true;
-        this.selectAfterMouseUp = false;
-    }
-
-    /**
-     * Stops tracking mouse focus for the active interaction.
-     */
-    protected finishMouseFocus(event: MouseEvent): void {
-        this.mouseIsDown = false;
-
-        const input = event.target;
-        if (this.selectAfterMouseUp && input instanceof HTMLInputElement) {
-            window.setTimeout(() => input.select());
-        }
-        this.selectAfterMouseUp = false;
     }
 
     /**
      * Updates time part.
      */
-    protected updateTimePart(part: TimePart, event: Event): void {
-        const input = event.target;
-        if (!(input instanceof HTMLInputElement)) return;
-
-        const rawValue = input.value.trim();
-        const value = /^\d{1,2}$/.test(rawValue) ? Number(rawValue) : Number.NaN;
+    protected updateTimePart(part: TimePart, value: number): void {
         const maximum = part === "hours" ? 23 : 59;
         if (!Number.isInteger(value) || value < 0 || value > maximum) return;
 
@@ -107,22 +71,9 @@ export class TimePickerMenu {
     }
 
     /**
-     * Applies the selected time part and updates the menu state.
+     * Clears focused state after editing ends.
      */
-    protected submitTimePart(event: Event): void {
-        event.preventDefault();
-
-        const input = event.target;
-        if (input instanceof HTMLInputElement) input.blur();
-    }
-
-    /**
-     * Finishes editing and applies the current value.
-     */
-    protected finishEditing(part: TimePart, event: Event): void {
-        const input = event.target;
-        if (input instanceof HTMLInputElement) input.value = this.valueFor(part);
-
+    protected finishEditing(part: TimePart): void {
         if (this.focusedTimePart() === part) {
             this.focusedTimePart.set(null);
             this.focusedValue.set(null);
@@ -132,7 +83,7 @@ export class TimePickerMenu {
     /**
      * Returns the value associated with the requested key.
      */
-    private valueFor(part: TimePart): string {
+    private valueFor(part: TimePart): number {
         if (part === "hours") return this.hour();
         if (part === "minutes") return this.minute();
         return this.second();

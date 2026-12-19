@@ -16,14 +16,12 @@
 .field {
     padding: var(--space-xs) var(--space-sm);
     background-color: var(--surface-200);
-    border: 1px solid var(--surface-100);
+    border: 1px solid transparent;
     border-radius: var(--border-radius-md);
-}
 
-.slider {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
+    &:hover {
+        border-color: var(--surface-100);
+    }
 }
 
 .button {
@@ -39,7 +37,6 @@
     transition: main(border-color, color);
 
     &:hover {
-        border-color: var(--surface-200);
         color: var(--surface-800);
     }
 }

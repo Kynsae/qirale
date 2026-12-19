@@ -39,7 +39,7 @@ void main() {
     vec4(1.0, 1.0, 1.0, surfaceOpacity),
     clamp((min(gradientRadius, 1.0) - 0.4) / 0.9 + dither * 0.05, 0.0, 1.0)
   );
-  float outlineOpacity = outlineCoverage * 0.6;
+  float outlineOpacity = outlineCoverage * 0.7;
   vec4 strokeColor = vec4(0.9, 0.9, 0.9, 1.0);
   outColor = radius > 1.0
     ? vec4(strokeColor.rgb, outlineOpacity)

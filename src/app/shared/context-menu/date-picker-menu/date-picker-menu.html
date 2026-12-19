@@ -5,58 +5,31 @@
             <p class="date-info__format">ISO-8601</p>
         </div>
 
-        <div class="field">
-            <p class="field__label">YEAR</p>
+        <app-numeric-input
+            label="YEAR"
+            [value]="yearInput()"
+            [maxLength]="4"
+            (focused)="focusDatePart('year')"
+            (valueChange)="updateDatePart('year', $event)"
+            (blurred)="finishEditing('year')"
+        />
 
-            <input
-                [value]="yearInput()"
-                (mousedown)="beginMouseFocus()"
-                (focus)="focusDatePart('year', $event)"
-                (mouseup)="finishMouseFocus($event)"
-                (keydown.enter)="submitDatePart($event)"
-                (change)="updateDatePart('year', $event)"
-                (blur)="finishEditing('year', $event)"
-                maxlength="4"
-                inputmode="numeric"
-                class="field__input"
-                type="text"
-            />
-        </div>
+        <app-numeric-input
+            label="MONTH"
+            [value]="monthInput()"
+            [maxLength]="2"
+            (focused)="focusDatePart('month')"
+            (valueChange)="updateDatePart('month', $event)"
+            (blurred)="finishEditing('month')"
+        />
 
-        <div class="field">
-            <p class="field__label">MONTH</p>
-
-            <input
-                [value]="monthInput()"
-                (mousedown)="beginMouseFocus()"
-                (focus)="focusDatePart('month', $event)"
-                (mouseup)="finishMouseFocus($event)"
-                (keydown.enter)="submitDatePart($event)"
-                (change)="updateDatePart('month', $event)"
-                (blur)="finishEditing('month', $event)"
-                maxlength="2"
-                inputmode="numeric"
-                class="field__input"
-                type="text"
-            />
-        </div>
-
-        <div class="field">
-            <p class="field__label">DAY</p>
-
-            <input
-                [value]="dayInput()"
-                (mousedown)="beginMouseFocus()"
-                (focus)="focusDatePart('day', $event)"
-                (mouseup)="finishMouseFocus($event)"
-                (keydown.enter)="submitDatePart($event)"
-                (change)="updateDatePart('day', $event)"
-                (blur)="finishEditing('day', $event)"
-                maxlength="2"
-                inputmode="numeric"
-                class="field__input"
-                type="text"
-            />
-        </div>
+        <app-numeric-input
+            label="DAY"
+            [value]="dayInput()"
+            [maxLength]="2"
+            (focused)="focusDatePart('day')"
+            (valueChange)="updateDatePart('day', $event)"
+            (blurred)="finishEditing('day')"
+        />
     </div>
 </app-base-context-menu>

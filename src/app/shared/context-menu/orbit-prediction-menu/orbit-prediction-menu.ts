@@ -1,15 +1,15 @@
 import { Component, inject, input } from "@angular/core";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 import { ContextMenuRef } from "../../../core/services/context-menu-manager";
-import { Slider } from "../../components/slider/slider";
 import { SatellitePositionStore } from "../../../features/map-view/state/satellite-position.store";
 import {
     ORBIT_PREDICTION_MAX_REVOLUTIONS,
     ORBIT_PREDICTION_MIN_REVOLUTIONS
 } from "../../../features/map-view/engine/orbit/satellite-position.model";
+import { NumericInput } from "../numeric-input/numeric-input";
 
 @Component({
-    imports: [BaseContextMenu, Slider],
+    imports: [BaseContextMenu, NumericInput],
     selector: "app-orbit-prediction-menu",
     styleUrl: "./orbit-prediction-menu.scss",
     templateUrl: "./orbit-prediction-menu.html"

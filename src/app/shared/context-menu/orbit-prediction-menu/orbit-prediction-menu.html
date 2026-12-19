@@ -3,16 +3,14 @@
         <p class="title">ORBIT PREDICTION</p>
         <p class="description">INCREASE THE AMOUNT OF REVOLUTION PREDICTED.</p>
 
-        <div class="field slider">
-            <app-slider
-                [value]="revolutions()"
-                (valueChange)="setRevolutions($event)"
-                [min]="minRevolutions"
-                [max]="maxRevolutions"
-            ></app-slider>
-
-            {{ revolutions().toFixed(1) }}
-        </div>
+        <app-numeric-input
+            label="REV"
+            [value]="revolutions()"
+            [inputMode]="'decimal'"
+            [allowDecimal]="true"
+            [dragStep]="0.1"
+            (valueChange)="setRevolutions($event)"
+        />
 
         <div (click)="resetPrediction()" class="field button">RESET DEFAULT</div>
     </div>
