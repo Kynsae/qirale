@@ -88,6 +88,8 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
                 (message) => this.error.set(message)
             );
             this.renderer = renderer;
+            await renderer.revealWhenReady();
+            if (this.isStaleLoad(version, controller)) return;
             this.controls = new OrbitControls(
                 this.canvas().nativeElement,
                 camera,

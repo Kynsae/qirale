@@ -54,6 +54,10 @@ effect.dispose();
 context can skip those state queries with `render(frame, { preserveState: false })`; the host must
 then establish the state required by its next render pass.
 
+To reveal strokes from bottom to top, pass `reveal: { minY, maxY, progress }` in the render
+options. The bounds are in model-local coordinates and progress runs from 0 (hidden) to 1 (fully
+visible). Omitting `reveal` draws all strokes.
+
 `LineArtMesh.positions` contains model-local XYZ values. Indices must describe non-empty triangles
 and use `Uint16Array` or `Uint32Array`. Degenerate triangles are ignored when building strokes. Mesh
 boundaries and view silhouettes are always eligible for strokes. The crease threshold only controls

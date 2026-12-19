@@ -50,6 +50,8 @@ export interface LineArtRenderOptions {
      * Defaults to true. Set false when the host owns and manages the WebGL context state.
      */
     preserveState?: boolean;
+    /** Progressively reveal strokes from minY to maxY in model-local coordinates. */
+    reveal?: { minY: number; maxY: number; progress: number };
 }
 
 /**

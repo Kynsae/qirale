@@ -41,6 +41,7 @@ interface ProgramLocations {
     occludedOpacity: WebGLUniformLocation;
     depthTexture: WebGLUniformLocation;
     color: WebGLUniformLocation;
+    reveal: WebGLUniformLocation;
 }
 
 /**
@@ -109,6 +110,20 @@ export class LineArtEffect {
         if (options?.preserveState !== undefined && typeof options.preserveState !== "boolean") {
             throw new TypeError("preserveState must be a boolean.");
         }
+        const reveal = options?.reveal;
+        if (
+            reveal &&
+            (!Number.isFinite(reveal.minY) ||
+                !Number.isFinite(reveal.maxY) ||
+                reveal.maxY < reveal.minY ||
+                !Number.isFinite(reveal.progress) ||
+                reveal.progress < 0 ||
+                reveal.progress > 1)
+        ) {
+            throw new RangeError(
+                "Reveal bounds must be finite and progress must be between 0 and 1."
+            );
+        }
         validateFrame(frame);
         const gl = this.gl;
         const restoreState = options?.preserveState === false ? undefined : captureWebGLState(gl);
@@ -123,6 +138,12 @@ export class LineArtEffect {
             gl.uniform1f(this.locations.creaseThreshold, this.options.creaseThresholdDegrees);
             gl.uniform1f(this.locations.visibleOpacity, this.options.visibleOpacity);
             gl.uniform1f(this.locations.occludedOpacity, this.options.occludedOpacity);
+            gl.uniform3f(
+                this.locations.reveal,
+                reveal?.minY ?? 0,
+                reveal?.maxY ?? 1,
+                reveal?.progress ?? 1
+            );
             gl.uniform3f(
                 this.locations.color,
                 this.options.color[0],
@@ -284,7 +305,8 @@ function getProgramLocations(gl: WebGL2RenderingContext, program: WebGLProgram):
         visibleOpacity: requireUniform(gl, program, "u_visibleOpacity"),
         occludedOpacity: requireUniform(gl, program, "u_occludedOpacity"),
         depthTexture: requireUniform(gl, program, "u_depthTexture"),
-        color: requireUniform(gl, program, "u_lineColor")
+        color: requireUniform(gl, program, "u_lineColor"),
+        reveal: requireUniform(gl, program, "u_reveal")
     };
 }
 

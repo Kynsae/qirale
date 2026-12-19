@@ -14,6 +14,7 @@ const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
 const MATERIAL_OPACITY_SCALE = 0.35;
 const CREASE_THRESHOLD_DEGREES = 180;
 const LINE_ART_RENDER_OPTIONS = { preserveState: false } as const;
+const REVEAL_DURATION_MS = 2000;
 
 /**
  * Describes the gpu mesh contract.
@@ -59,6 +60,10 @@ export class WebGLModelRenderer {
     private orbitGuide?: OrbitGuideRenderer;
     private depthTarget?: ModelDepthTarget;
     private readonly scale: number;
+    private readonly revealBounds: { minY: number; maxY: number };
+    private readonly texturesReady: Promise<void>;
+    private revealProgress = 0;
+    private revealFrame?: number;
     private readonly positionLocation: number;
     private readonly texCoordLocation: number;
     private readonly uniformMaterialColor: WebGLUniformLocation;
@@ -84,6 +89,7 @@ export class WebGLModelRenderer {
      */
     private readonly onContextLost = (event: Event): void => {
         event.preventDefault();
+        if (this.revealFrame !== undefined) cancelAnimationFrame(this.revealFrame);
         this.onError("The 3D model stopped because the WebGL2 context was lost.");
     };
 
@@ -124,6 +130,7 @@ export class WebGLModelRenderer {
         }
         if (geometry.length === 0) throw new Error("The GLB contains no triangle meshes.");
         const bounds = getBounds(geometry);
+        this.revealBounds = { minY: bounds.minY, maxY: bounds.maxY };
         const center: Vector3 = [
             (bounds.minX + bounds.maxX) * 0.5,
             (bounds.minY + bounds.maxY) * 0.5,
@@ -218,12 +225,36 @@ export class WebGLModelRenderer {
         context.clearColor(0, 0, 0, 1);
         canvas.addEventListener("webglcontextlost", this.onContextLost);
         this.render();
-        for (const [image, texture] of this.materialTextures) {
-            void this.uploadMaterialTexture(image, texture).catch(() => {
-                if (!this.isDestroyed)
-                    this.onError("A model base-color texture could not be displayed.");
-            });
+        this.texturesReady = Promise.all(
+            Array.from(this.materialTextures, ([image, texture]) =>
+                this.uploadMaterialTexture(image, texture)
+            )
+        ).then(() => undefined);
+    }
+
+    /** Waits for textures before starting the model reveal. */
+    async revealWhenReady(): Promise<void> {
+        try {
+            await this.texturesReady;
+        } catch {
+            throw new Error("A model base-color texture could not be displayed.");
         }
+        if (this.isDestroyed) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            this.revealProgress = 1;
+            this.render();
+            return;
+        }
+        let start: number | undefined;
+        const animate = (time: number): void => {
+            if (this.isDestroyed || this.gl.isContextLost()) return;
+            start ??= time;
+            this.revealProgress = Math.min((time - start) / REVEAL_DURATION_MS, 1);
+            this.render();
+            if (this.revealProgress < 1) this.revealFrame = requestAnimationFrame(animate);
+            else this.revealFrame = undefined;
+        };
+        this.revealFrame = requestAnimationFrame(animate);
     }
 
     /**
@@ -269,7 +300,10 @@ export class WebGLModelRenderer {
                 this.depthTarget.depthTexture,
                 this.lineArtFrameScratch
             ),
-            LINE_ART_RENDER_OPTIONS
+            {
+                ...LINE_ART_RENDER_OPTIONS,
+                reveal: { ...this.revealBounds, progress: this.revealProgress }
+            }
         );
         this.orbitGuide.render(
             this.camera,
@@ -346,6 +380,7 @@ export class WebGLModelRenderer {
     destroy(): void {
         if (this.isDestroyed) return;
         this.isDestroyed = true;
+        if (this.revealFrame !== undefined) cancelAnimationFrame(this.revealFrame);
         this.resizeObserver?.disconnect();
         this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
         this.lineArt?.dispose();
@@ -462,7 +497,11 @@ export class WebGLModelRenderer {
             gl.vertexAttrib2f(this.texCoordLocation, 0, 0);
         }
         gl.uniform3fv(this.uniformMaterialColor, mesh.materialColor);
-        gl.uniform1f(this.uniformSurfaceOpacity, mesh.surfaceOpacity);
+        const fade = clamp((this.revealProgress - 0.3) / 0.7, 0, 1);
+        gl.uniform1f(
+            this.uniformSurfaceOpacity,
+            mesh.surfaceOpacity * fade * fade * (3 - 2 * fade)
+        );
         gl.uniform1i(
             this.uniformHasBaseColorTexture,
             mesh.baseColorTexture && mesh.texCoordBuffer ? 1 : 0
@@ -483,15 +522,17 @@ export class WebGLModelRenderer {
             return;
         }
 
-        const gl = this.gl;
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.bindTexture(gl.TEXTURE_2D, null);
-        bitmap.close();
-        this.render();
+        try {
+            const gl = this.gl;
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+        } finally {
+            bitmap.close();
+        }
     }
 
     /**

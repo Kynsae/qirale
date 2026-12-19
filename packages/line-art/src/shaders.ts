@@ -25,6 +25,7 @@ flat out float v_halfWidth;
 out float v_alongPixels;
 out float v_sidePixels;
 out float v_segmentLength;
+out float v_modelY;
 
 void main() {
   vec4 startClip = u_clipFromModel * vec4(a_start, 1.0);
@@ -63,6 +64,7 @@ void main() {
   v_alongPixels = along * segmentLength + (along == 0.0 ? -strokeExtent : strokeExtent);
   v_sidePixels = side * strokeExtent;
   v_segmentLength = segmentLength;
+  v_modelY = mix(a_start.y, a_end.y, along);
 }`;
 
 /**
@@ -77,10 +79,12 @@ flat in float v_halfWidth;
 in float v_alongPixels;
 in float v_sidePixels;
 in float v_segmentLength;
+in float v_modelY;
 out vec4 outColor;
 uniform sampler2D u_depthTexture;
 uniform vec2 u_viewport;
 uniform vec3 u_lineColor;
+uniform vec3 u_reveal;
 const float OCCLUSION_FADE_START = 0.000005;
 const float OCCLUSION_FADE_END = 0.00008;
 
@@ -95,5 +99,8 @@ void main() {
   float distanceToStroke = max(abs(v_sidePixels) - v_halfWidth, endDistance);
   float antialias = max(fwidth(distanceToStroke), 1.0);
   float coverage = 1.0 - smoothstep(-antialias, antialias, distanceToStroke);
-  outColor = vec4(u_lineColor, coverage * v_visible * opacity);
+  float height = clamp((v_modelY - u_reveal.x) / max(u_reveal.y - u_reveal.x, 0.000001), 0.0, 1.0);
+  float reveal = u_reveal.z >= 1.0 ? 1.0 :
+    (u_reveal.z <= 0.0 ? 0.0 : 1.0 - smoothstep(u_reveal.z * 1.2 - 0.2, u_reveal.z * 1.2, height));
+  outColor = vec4(u_lineColor, coverage * v_visible * opacity * reveal);
 }`;
