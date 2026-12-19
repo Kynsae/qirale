@@ -10,15 +10,15 @@ import type {
     SatelliteDecayWorkerResponse
 } from "./satellite-decay.model";
 import { SATELLITE_DECAY_CALCULATION_HORIZON_MS } from "./satellite-decay.model";
+import {
+    createDecayedCatalogIndices,
+    orbitalFingerprint,
+    type CalculatedDecayEvent
+} from "./satellite-decay-events";
 
 interface SelectedPredictionResult {
     fingerprint: string;
     prediction: SatelliteDecayPrediction;
-}
-
-interface CalculatedDecayEvent {
-    fingerprint: string;
-    crossingTime: number;
 }
 
 /** Calculates the selected satellite's fixed decay event from its orbital elements. */
@@ -56,25 +56,11 @@ export class SatelliteDecayStore {
         return predictionIsWithinNextRevolution ? result.prediction : null;
     });
 
-    readonly decayedCatalogIndices = computed(() => {
-        const simulationTime = this.simulationClock.currentTime();
-        const catalog = this.satelliteCatalog.satellites();
-        const decayEvents = this.decayEventsState();
-        const hiddenIndices = new Set<number>();
-
-        catalog.forEach((satellite, catalogIndex) => {
-            const event = decayEvents.get(satellite.id);
-            if (
-                event &&
-                event.fingerprint === orbitalFingerprint(satellite) &&
-                simulationTime >= event.crossingTime
-            ) {
-                hiddenIndices.add(catalogIndex);
-            }
-        });
-
-        return hiddenIndices;
-    });
+    readonly decayedCatalogIndices = createDecayedCatalogIndices(
+        this.satelliteCatalog.satellites,
+        this.decayEventsState,
+        this.simulationClock.currentTime
+    );
 
     private requestId = 0;
     private lastRequestedSatelliteId: string | null = null;
@@ -189,20 +175,6 @@ export class SatelliteDecayStore {
         });
         this.decayEventsState.set(nextEvents);
     }
-}
-
-function orbitalFingerprint(satellite: Satellite): string {
-    return [
-        satellite.epoch,
-        satellite.meanMotion,
-        satellite.eccentricity,
-        satellite.inclination,
-        satellite.raOfAscNode,
-        satellite.argOfPericenter,
-        satellite.meanAnomaly,
-        satellite.bstar,
-        satellite.noradId
-    ].join(":");
 }
 
 function samePrediction(
