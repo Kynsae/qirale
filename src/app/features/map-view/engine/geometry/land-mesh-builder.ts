@@ -16,7 +16,7 @@ import { mercatorY } from "./projection";
  */
 const MESH_SIMPLIFICATION_TOLERANCE = 0.0001;
 const GLOBE_TESSELLATION_DIVISIONS = 3;
-const GLOBE_TESSELLATION_THRESHOLD_RADIANS = (20 * Math.PI) / 180;
+const GLOBE_TESSELLATION_THRESHOLD_RADIANS = (10 * Math.PI) / 180;
 
 /**
  * Defines the geo projector type.
@@ -65,6 +65,76 @@ function unprojectSouthPolar(point: GeoPoint): GeoPoint {
 }
 
 /**
+ * Uses a tangent-plane projection to triangulate spherical polygons without
+ * introducing long, curved diagonals through narrow coastal features.
+ */
+function globeProjection(ring: GeoPoint[]): { project: GeoProjector; unproject: GeoProjector } {
+    if (ring.length === 0) return { project: projectIdentity, unproject: projectIdentity };
+
+    const longitudes = ring.map(({ longitude }) => longitude);
+    const latitudes = ring.map(({ latitude }) => latitude);
+    const centerLongitude = ((Math.min(...longitudes) + Math.max(...longitudes)) * Math.PI) / 360;
+    const centerLatitude = ((Math.min(...latitudes) + Math.max(...latitudes)) * Math.PI) / 360;
+    const sinCenter = Math.sin(centerLatitude);
+    const cosCenter = Math.cos(centerLatitude);
+    const radians = Math.PI / 180;
+    const depth = (point: GeoPoint): number => {
+        const latitude = point.latitude * radians;
+        const longitude = point.longitude * radians - centerLongitude;
+        return (
+            sinCenter * Math.sin(latitude) + cosCenter * Math.cos(latitude) * Math.cos(longitude)
+        );
+    };
+
+    // A tangent plane cannot represent points on or beyond its horizon.
+    if (ring.some((point) => depth(point) <= 0.1)) {
+        return { project: projectIdentity, unproject: projectIdentity };
+    }
+
+    return {
+        project: (point) => {
+            const latitude = point.latitude * radians;
+            const longitude = point.longitude * radians - centerLongitude;
+            const scale = 1 / (depth(point) * radians);
+            return {
+                longitude: Math.cos(latitude) * Math.sin(longitude) * scale,
+                latitude:
+                    (cosCenter * Math.sin(latitude) -
+                        sinCenter * Math.cos(latitude) * Math.cos(longitude)) *
+                    scale
+            };
+        },
+        unproject: (point) => {
+            const x = point.longitude * radians;
+            const y = point.latitude * radians;
+            const radius = Math.hypot(x, y);
+            if (radius < GEOMETRY_EPSILON) {
+                return { longitude: centerLongitude / radians, latitude: centerLatitude / radians };
+            }
+            const angle = Math.atan(radius);
+            const sinAngle = Math.sin(angle);
+            const cosAngle = Math.cos(angle);
+            return {
+                longitude:
+                    (centerLongitude +
+                        Math.atan2(
+                            x * sinAngle,
+                            radius * cosCenter * cosAngle - y * sinCenter * sinAngle
+                        )) /
+                    radians,
+                latitude:
+                    Math.asin(
+                        Math.max(
+                            -1,
+                            Math.min(1, cosAngle * sinCenter + (y * sinAngle * cosCenter) / radius)
+                        )
+                    ) / radians
+            };
+        }
+    };
+}
+
+/**
  * Build separate fill meshes for the Mercator map and globe mask.
  */
 export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
@@ -97,15 +167,16 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
               )
             : coastline;
         const globeDivisions = globeTessellationDivisions(coastline);
-        const outerTriangles = southPolarCap
-            ? triangulatePreparedRing(coastline, projectSouthPolar)
-            : triangulatePreparedRing(coastline);
+        const globeCoordinates = southPolarCap
+            ? { project: projectSouthPolar, unproject: unprojectSouthPolar }
+            : globeProjection(coastline);
+        const outerTriangles = triangulatePreparedRing(coastline, globeCoordinates.project);
         const globeLandStart = globeSurface.length / 2;
         appendGlobeTriangles(
             outerTriangles,
             globeSurface,
-            southPolarCap ? projectSouthPolar : projectIdentity,
-            southPolarCap ? unprojectSouthPolar : projectIdentity,
+            globeCoordinates.project,
+            globeCoordinates.unproject,
             globeDivisions
         );
         appendFillCommand(globeFillCommands, globeLandStart, globeSurface.length / 2, false);
@@ -127,8 +198,8 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
             coastline,
             countryBorderLines,
             countryBorderGeoLines,
-            southPolarCap ? projectSouthPolar : projectIdentity,
-            southPolarCap ? unprojectSouthPolar : projectIdentity,
+            globeCoordinates.project,
+            globeCoordinates.unproject,
             southPolarCap,
             globeDivisions
         );
@@ -137,7 +208,11 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
             const hole = alignLongitudes(sourceHole, outer);
             const triangulationRing = prepareRingForTriangulation(hole);
             const holeGlobeDivisions = globeTessellationDivisions(triangulationRing);
-            const holeTriangles = triangulatePreparedRing(triangulationRing);
+            const holeCoordinates = globeProjection(triangulationRing);
+            const holeTriangles = triangulatePreparedRing(
+                triangulationRing,
+                holeCoordinates.project
+            );
             const mercatorHoleTriangles = triangulatePreparedRing(
                 triangulationRing,
                 projectMercatorCoordinates
@@ -146,8 +221,8 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
             appendGlobeTriangles(
                 holeTriangles,
                 globeSurface,
-                projectIdentity,
-                projectIdentity,
+                holeCoordinates.project,
+                holeCoordinates.unproject,
                 holeGlobeDivisions
             );
             appendFillCommand(globeFillCommands, globeWaterStart, globeSurface.length / 2, true);
@@ -164,8 +239,8 @@ export function buildLandMeshes(polygons: LandPolygon[]): LandMeshes {
                 triangulationRing,
                 countryBorderLines,
                 countryBorderGeoLines,
-                projectIdentity,
-                projectIdentity,
+                holeCoordinates.project,
+                holeCoordinates.unproject,
                 false,
                 holeGlobeDivisions
             );

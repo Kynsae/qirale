@@ -9,7 +9,7 @@ export const SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS = 4;
 /**
  * Provides the value value.
  */
-export const SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS = 10;
+export const SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS = 12;
 /**
  * Provides the value value.
  */
