@@ -8,18 +8,16 @@ uniform vec3 u_sunDirection;
 uniform float u_dayNightEnabled;
 out vec4 outColor;
 
-const float HALF_PI = 1.57079632679;
-
 void main() {
-  float latitude = 2.0 * atan(exp(v_mapPosition.y)) - HALF_PI;
-  float cosLatitude = cos(latitude);
-  vec3 surfaceNormal = vec3(
-    cosLatitude * sin(v_mapPosition.x),
-    sin(latitude),
-    cosLatitude * cos(v_mapPosition.x)
+  // Dividing the surface normal by its positive cos(latitude) preserves the horizon test.
+  float expY = exp(v_mapPosition.y);
+  vec3 horizonDirection = vec3(
+    sin(v_mapPosition.x),
+    0.5 * (expY - 1.0 / expY),
+    cos(v_mapPosition.x)
   );
 
-  float sunAltitude = dot(normalize(surfaceNormal), normalize(u_sunDirection));
+  float sunAltitude = dot(horizonDirection, u_sunDirection);
   float daylight = step(0.0, sunAltitude);
   float cycleBrightness = mix(0.94, 1.08, daylight);
   float brightness = mix(1.0, cycleBrightness, u_dayNightEnabled);

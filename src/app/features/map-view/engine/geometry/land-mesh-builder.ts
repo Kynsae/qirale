@@ -15,8 +15,10 @@ import { mercatorY } from "./projection";
  * CONSTANTS
  */
 const MESH_SIMPLIFICATION_TOLERANCE = 0.0001;
-const GLOBE_TESSELLATION_DIVISIONS = 3;
+const GLOBE_TESSELLATION_DIVISIONS = 1;
 const GLOBE_TESSELLATION_THRESHOLD_RADIANS = (10 * Math.PI) / 180;
+// Limit horizon gaps to about 0.035% of the globe radius.
+const GLOBE_MAX_EDGE_COSINE = Math.cos((13 * Math.PI) / 180);
 
 /**
  * Defines the geo projector type.
@@ -347,13 +349,64 @@ function appendGlobeTriangles(
     }
 }
 
-/**
- * Adds a triangle to the geometry output.
- */
+/** A geographic point and its unit-sphere position. */
+type GlobeVertex = { point: GeoPoint; x: number; y: number; z: number };
+
+function globeVertex(point: GeoPoint): GlobeVertex {
+    const longitude = (point.longitude * Math.PI) / 180;
+    const latitude = (point.latitude * Math.PI) / 180;
+    const cosLatitude = Math.cos(latitude);
+    return {
+        point,
+        x: cosLatitude * Math.sin(longitude),
+        y: Math.sin(latitude),
+        z: cosLatitude * Math.cos(longitude)
+    };
+}
+
+function globeEdgeCosine(a: GlobeVertex, b: GlobeVertex): number {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+/** Bisect long edges on the sphere so land and border chords meet near the horizon. */
+function appendGlobePrimitive(
+    output: number[],
+    a: GlobeVertex,
+    b: GlobeVertex,
+    c?: GlobeVertex
+): void {
+    const ab = globeEdgeCosine(a, b);
+    const bc = c ? globeEdgeCosine(b, c) : 1;
+    const ca = c ? globeEdgeCosine(c, a) : 1;
+    const longest = Math.min(ab, bc, ca);
+    if (longest >= GLOBE_MAX_EDGE_COSINE) {
+        appendPoint(output, a.point);
+        appendPoint(output, b.point);
+        if (c) appendPoint(output, c.point);
+        return;
+    }
+    if (c && longest === bc) [a, b, c] = [b, c, a];
+    else if (c && longest === ca) [a, b, c] = [c, a, b];
+    const x = a.x + b.x;
+    const y = a.y + b.y;
+    const z = a.z + b.z;
+    const length = Math.hypot(x, y, z);
+    if (length < 1e-12) throw new Error("Cannot subdivide an antipodal globe edge.");
+    const middle: GlobeVertex = {
+        point: {
+            longitude: (Math.atan2(x, z) * 180) / Math.PI,
+            latitude: (Math.asin(Math.max(-1, Math.min(1, y / length))) * 180) / Math.PI
+        },
+        x: x / length,
+        y: y / length,
+        z: z / length
+    };
+    appendGlobePrimitive(output, a, middle, c);
+    appendGlobePrimitive(output, middle, b, c);
+}
+
 function appendTriangle(output: number[], a: GeoPoint, b: GeoPoint, c: GeoPoint): void {
-    appendPoint(output, a);
-    appendPoint(output, b);
-    appendPoint(output, c);
+    appendGlobePrimitive(output, globeVertex(a), globeVertex(b), globeVertex(c));
 }
 
 /**
@@ -395,7 +448,7 @@ function appendCountryBorder(
             const end = (step + 1) / globeDivisions;
             const geoStart = unproject(interpolatePoint(globeStart, globeEnd, start));
             const geoEnd = unproject(interpolatePoint(globeStart, globeEnd, end));
-            geoLines.push(geoStart.longitude, geoStart.latitude, geoEnd.longitude, geoEnd.latitude);
+            appendGlobePrimitive(geoLines, globeVertex(geoStart), globeVertex(geoEnd));
 
             if (subdivideMercatorPath) appendWrappedMercatorLine(mercatorLines, geoStart, geoEnd);
         }

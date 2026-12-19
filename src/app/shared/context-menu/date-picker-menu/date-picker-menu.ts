@@ -1,13 +1,14 @@
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
+import { NumericInput } from "../numeric-input/numeric-input";
 
 /**
  * Defines the date picker menu class.
  */
 @Component({
     selector: "app-date-picker-menu",
-    imports: [BaseContextMenu],
+    imports: [BaseContextMenu, NumericInput],
     styleUrl: "./date-picker-menu.scss",
     templateUrl: "./date-picker-menu.html"
 })
@@ -20,17 +21,15 @@ export class DatePickerMenu {
     private readonly currentDate = computed(
         () => new Date(this.simulationClockManager.currentTime())
     );
-    protected readonly year = computed(() => this.padYear(this.currentDate().getUTCFullYear()));
-    protected readonly month = computed(() => this.pad(this.currentDate().getUTCMonth() + 1));
-    protected readonly day = computed(() => this.pad(this.currentDate().getUTCDate()));
+    protected readonly year = computed(() => this.currentDate().getUTCFullYear());
+    protected readonly month = computed(() => this.currentDate().getUTCMonth() + 1);
+    protected readonly day = computed(() => this.currentDate().getUTCDate());
     protected readonly formattedDate = computed(
-        () => `${this.year()}-${this.month()}-${this.day()}`
+        () => `${this.padYear(this.year())}-${this.pad(this.month())}-${this.pad(this.day())}`
     );
 
     private readonly focusedDatePart = signal<DatePart | null>(null);
-    private readonly focusedValue = signal<string | null>(null);
-    private mouseIsDown = false;
-    private selectAfterMouseUp = false;
+    private readonly focusedValue = signal<number | null>(null);
     protected readonly yearInput = computed(() =>
         this.focusedDatePart() === "year" ? (this.focusedValue() ?? this.year()) : this.year()
     );
@@ -44,53 +43,17 @@ export class DatePickerMenu {
     /**
      * Focuses date part.
      */
-    protected focusDatePart(part: DatePart, event: FocusEvent): void {
+    protected focusDatePart(part: DatePart): void {
         this.focusedDatePart.set(part);
         this.focusedValue.set(this.valueFor(part));
-
-        const input = event.target;
-        if (input instanceof HTMLInputElement) {
-            if (this.mouseIsDown) {
-                this.selectAfterMouseUp = true;
-            } else {
-                window.setTimeout(() => input.select());
-            }
-        }
-    }
-
-    /**
-     * Starts tracking mouse focus for the active interaction.
-     */
-    protected beginMouseFocus(): void {
-        this.mouseIsDown = true;
-        this.selectAfterMouseUp = false;
-    }
-
-    /**
-     * Stops tracking mouse focus for the active interaction.
-     */
-    protected finishMouseFocus(event: MouseEvent): void {
-        this.mouseIsDown = false;
-
-        const input = event.target;
-        if (this.selectAfterMouseUp && input instanceof HTMLInputElement) {
-            window.setTimeout(() => input.select());
-        }
-        this.selectAfterMouseUp = false;
     }
 
     /**
      * Updates date part.
      */
-    protected updateDatePart(part: DatePart, event: Event): void {
-        const input = event.target;
-        if (!(input instanceof HTMLInputElement)) return;
+    protected updateDatePart(part: DatePart, value: number): void {
+        if (!Number.isInteger(value)) return;
 
-        const rawValue = input.value.trim();
-        const maximumDigits = part === "year" ? 4 : 2;
-        if (!new RegExp(`^\\d{1,${maximumDigits}}$`).test(rawValue)) return;
-
-        const value = Number(rawValue);
         const date = new Date(this.simulationClockManager.getCurrentTime());
         let year = date.getUTCFullYear();
         let month = date.getUTCMonth();
@@ -117,22 +80,9 @@ export class DatePickerMenu {
     }
 
     /**
-     * Applies the selected date part and updates the menu state.
+     * Clears focused state after editing ends.
      */
-    protected submitDatePart(event: Event): void {
-        event.preventDefault();
-
-        const input = event.target;
-        if (input instanceof HTMLInputElement) input.blur();
-    }
-
-    /**
-     * Finishes editing and applies the current value.
-     */
-    protected finishEditing(part: DatePart, event: Event): void {
-        const input = event.target;
-        if (input instanceof HTMLInputElement) input.value = this.valueFor(part);
-
+    protected finishEditing(part: DatePart): void {
         if (this.focusedDatePart() === part) {
             this.focusedDatePart.set(null);
             this.focusedValue.set(null);
@@ -142,7 +92,7 @@ export class DatePickerMenu {
     /**
      * Returns the value associated with the requested key.
      */
-    private valueFor(part: DatePart): string {
+    private valueFor(part: DatePart): number {
         if (part === "year") return this.year();
         if (part === "month") return this.month();
         return this.day();

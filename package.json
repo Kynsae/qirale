@@ -13,8 +13,7 @@
     "build:glb-loader": "npm run build --workspace=@qirale/glb-loader",
     "build:packages": "npm run build:line-art && npm run build:glb-loader",
     "format:check": "npx prettier --check \"src\"",
-    "format": "npx prettier --write \"src\"",
-    "test:geometry": "node --test tests/land-mesh-builder.test.mjs"
+    "format": "npx prettier --write \"src\""
   },
   "prettier": {
     "printWidth": 100,

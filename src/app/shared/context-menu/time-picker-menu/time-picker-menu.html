@@ -5,58 +5,31 @@
             <p class="time-info__timezone">UTC - 24H</p>
         </div>
 
-        <div class="field">
-            <p class="field__label">HOUR</p>
+        <app-numeric-input
+            label="HOUR"
+            [value]="hourInput()"
+            [maxLength]="2"
+            (focused)="focusTimePart('hours')"
+            (valueChange)="updateTimePart('hours', $event)"
+            (blurred)="finishEditing('hours')"
+        />
 
-            <input
-                [value]="hourInput()"
-                (mousedown)="beginMouseFocus()"
-                (focus)="focusTimePart('hours', $event)"
-                (mouseup)="finishMouseFocus($event)"
-                (keydown.enter)="submitTimePart($event)"
-                (change)="updateTimePart('hours', $event)"
-                (blur)="finishEditing('hours', $event)"
-                maxlength="2"
-                inputmode="numeric"
-                class="field__input"
-                type="text"
-            />
-        </div>
+        <app-numeric-input
+            label="MINUTES"
+            [value]="minuteInput()"
+            [maxLength]="2"
+            (focused)="focusTimePart('minutes')"
+            (valueChange)="updateTimePart('minutes', $event)"
+            (blurred)="finishEditing('minutes')"
+        />
 
-        <div class="field">
-            <p class="field__label">MINUTES</p>
-
-            <input
-                [value]="minuteInput()"
-                (mousedown)="beginMouseFocus()"
-                (focus)="focusTimePart('minutes', $event)"
-                (mouseup)="finishMouseFocus($event)"
-                (keydown.enter)="submitTimePart($event)"
-                (change)="updateTimePart('minutes', $event)"
-                (blur)="finishEditing('minutes', $event)"
-                maxlength="2"
-                inputmode="numeric"
-                class="field__input"
-                type="text"
-            />
-        </div>
-
-        <div class="field">
-            <p class="field__label">SECONDS</p>
-
-            <input
-                [value]="secondInput()"
-                (mousedown)="beginMouseFocus()"
-                (focus)="focusTimePart('seconds', $event)"
-                (mouseup)="finishMouseFocus($event)"
-                (keydown.enter)="submitTimePart($event)"
-                (change)="updateTimePart('seconds', $event)"
-                (blur)="finishEditing('seconds', $event)"
-                maxlength="2"
-                inputmode="numeric"
-                class="field__input"
-                type="text"
-            />
-        </div>
+        <app-numeric-input
+            label="SECONDS"
+            [value]="secondInput()"
+            [maxLength]="2"
+            (focused)="focusTimePart('seconds')"
+            (valueChange)="updateTimePart('seconds', $event)"
+            (blurred)="finishEditing('seconds')"
+        />
     </div>
 </app-base-context-menu>
