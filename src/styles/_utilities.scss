@@ -1,0 +1,29 @@
+/**
+ * Defines shared classes.
+ */
+
+.h-separator {
+    width: 100%;
+    height: 1px;
+    background-color: var(--surface-300);
+}
+
+.v-separator {
+    width: 1px;
+    background-color: var(--surface-300);
+}
+
+.icon-md {
+    width: 24px;
+    height: 24px;
+}
+
+.icon-sm {
+    width: 19px;
+    height: 19px;
+}
+
+.icon-xs {
+    width: 1lh;
+    height: 1lh;
+}

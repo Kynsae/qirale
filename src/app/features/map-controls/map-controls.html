@@ -99,7 +99,9 @@
                 (mouseenter)="
                     onTimeControlMouseEnter(
                         $event,
-                        simulationClockManager.isPlaying() ? 'Pause simulation' : 'Resume simulation'
+                        simulationClockManager.isPlaying()
+                            ? 'Pause simulation'
+                            : 'Resume simulation'
                     )
                 "
                 (mouseleave)="onTimeControlMouseLeave()"
@@ -174,17 +176,9 @@
         </div>
 
         <div class="box box--vertical">
-            <app-svg-viewer 
-                (click)="onZoomIn()" 
-                class="icon-xs box__el" 
-                icon="plus" 
-            />
+            <app-svg-viewer (click)="onZoomIn()" class="icon-xs box__el" icon="plus" />
 
-            <app-svg-viewer 
-                (click)="onZoomOut()" 
-                class="icon-xs box__el" 
-                icon="minus" 
-            />
+            <app-svg-viewer (click)="onZoomOut()" class="icon-xs box__el" icon="minus" />
         </div>
     </div>
 </div>

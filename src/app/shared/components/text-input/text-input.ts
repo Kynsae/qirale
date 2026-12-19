@@ -1,12 +1,4 @@
-import {
-    Component,
-    effect,
-    ElementRef,
-    input,
-    model,
-    signal,
-    viewChild
-} from "@angular/core";
+import { Component, effect, ElementRef, input, model, signal, viewChild } from "@angular/core";
 
 /**
  * Defines the text input class.

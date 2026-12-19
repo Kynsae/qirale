@@ -37,7 +37,9 @@
     &--hide {
         cursor: default;
 
-        .entry__label, .entry__unit, .entry__value {
+        .entry__label,
+        .entry__unit,
+        .entry__value {
             opacity: 0;
         }
 

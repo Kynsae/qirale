@@ -1,7 +1,4 @@
-import {
-    SATELLITE_TYPES,
-    type SatelliteType
-} from "../models/satellite/satellite-types.data";
+import { SATELLITE_TYPES, type SatelliteType } from "../models/satellite/satellite-types.data";
 
 /**
  * A constellation ID from the naming patterns CSV used by the model catalog.

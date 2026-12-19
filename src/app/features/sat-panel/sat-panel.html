@@ -1,22 +1,20 @@
 <div class="container" [class.container--show]="isOpen()">
     <div class="header" [class.header--scroll]="!satelliteTitleVisible()">
-        <p 
-            class="header__name" 
-        >
+        <p class="header__name">
             {{ satellite()?.name }}
         </p>
 
-        <app-svg-viewer
-            (click)="close()"
-            class="icon-xs header__icon"
-            icon="close"
-        />
+        <app-svg-viewer (click)="close()" class="icon-xs header__icon" icon="close" />
     </div>
 
     <div #panel class="panel">
         <div class="preview" [class.preview--empty]="!hasPreviewModel()">
             @if (hasPreviewModel()) {
-                <img (click)="openSatelliteModelView()"  class="preview__model" src="images/satellite-model-preview.png" />
+                <img
+                    (click)="openSatelliteModelView()"
+                    class="preview__model"
+                    src="images/satellite-model-preview.png"
+                />
                 <p class="preview__label">OPEN 3D MODEL</p>
             }
         </div>

@@ -54,9 +54,8 @@ export interface MenuItem {
 })
 export class SatPanel implements AfterViewInit, OnDestroy {
     private readonly panel = viewChild.required<ElementRef<HTMLDivElement>>("panel");
-    private readonly satelliteName = viewChild.required<ElementRef<HTMLParagraphElement>>(
-        "satelliteName"
-    );
+    private readonly satelliteName =
+        viewChild.required<ElementRef<HTMLParagraphElement>>("satelliteName");
     private titleVisibilityObserver: IntersectionObserver | null = null;
 
     /**

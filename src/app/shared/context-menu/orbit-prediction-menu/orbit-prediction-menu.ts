@@ -9,10 +9,7 @@ import {
 } from "../../../features/map-view/engine/orbit/satellite-position.model";
 
 @Component({
-    imports: [
-        BaseContextMenu,
-        Slider
-    ],
+    imports: [BaseContextMenu, Slider],
     selector: "app-orbit-prediction-menu",
     styleUrl: "./orbit-prediction-menu.scss",
     templateUrl: "./orbit-prediction-menu.html"

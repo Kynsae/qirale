@@ -549,8 +549,7 @@ function publishOrbit(
     const periodMs = (TWO_PI / orbitRecord.no) * 60_000;
     const orbitPathStartTime = sampleTime - periodMs / 2;
     const orbitPathDurationMs = periodMs * (revolutions + 1);
-    const orbitSampleCount =
-        Math.ceil((revolutions + 1) * (ORBIT_SAMPLES_PER_REVOLUTION - 1)) + 1;
+    const orbitSampleCount = Math.ceil((revolutions + 1) * (ORBIT_SAMPLES_PER_REVOLUTION - 1)) + 1;
     const positions = new Float32Array(orbitSampleCount * SATELLITE_ORBIT_POSITION_STRIDE);
     let sampleCount = 0;
     let previousLongitude: number | null = null;

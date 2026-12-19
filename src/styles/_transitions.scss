@@ -1,3 +1,7 @@
+/**
+ * Provides shared Sass transition functions.
+ */
+
 @use "sass:list";
 
 @function -internal($timing, $ease-method, $properties...) {

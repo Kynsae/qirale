@@ -26,7 +26,7 @@
                         "inlineStyleLanguage": "scss",
                         "externalDependencies": ["node:module", "node:worker_threads"],
                         "stylePreprocessorOptions": {
-                            "includePaths": ["src"]
+                            "includePaths": ["src/styles", "src"]
                         },
                         "assets": [
                             {

@@ -24,9 +24,9 @@
 
         width: calc(100% + 10px);
         height: 24px;
-        
+
         cursor: pointer;
-        
+
         z-index: 1;
         opacity: 0;
     }
@@ -36,10 +36,10 @@
         top: 50%;
         left: 0;
         transform: translate(-50%, -50%);
-        
+
         width: 0px;
         aspect-ratio: 1;
-        
+
         border: 2px solid var(--surface-600);
         border-radius: 100px;
 
@@ -49,7 +49,7 @@
     &__progress {
         width: 0;
         height: 100%;
-        
+
         background-color: var(--accent-400);
     }
 }

@@ -85,8 +85,7 @@ export class MapControls {
         );
     });
     protected readonly isOrbitPredictionActive = computed(
-        () =>
-            this.satellitePositions.orbitRevolutions() !== ORBIT_PREDICTION_DEFAULT_REVOLUTIONS
+        () => this.satellitePositions.orbitRevolutions() !== ORBIT_PREDICTION_DEFAULT_REVOLUTIONS
     );
     protected readonly resetTimeDisabled = computed(() => {
         if (!this.simulationClockManager.isPlaying() || this.simulationClockManager.rate() !== 1)
