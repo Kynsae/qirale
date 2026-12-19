@@ -7,11 +7,7 @@ import { SVGViewer } from "../../shared/components/icon/svg-viewer";
 import { SatellitePassManager } from "../../core/services/satellite-pass-manager";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 
-function formatMetric(
-    value: number | null | undefined,
-    fractionDigits: number,
-    unit = ""
-): string {
+function formatMetric(value: number | null | undefined, fractionDigits: number, unit = ""): string {
     if (value === null || value === undefined || !Number.isFinite(value)) return "—";
     return `${value.toFixed(fractionDigits)}${unit}`;
 }
@@ -51,16 +47,19 @@ export class SatModelView {
             { name: "LATITUDE", value: formatMetric(metrics?.latitude, 5, "°") },
             { name: "LONGITUDE", value: formatMetric(metrics?.longitude, 5, "°") },
             { name: "AZIMUTH", value: formatMetric(metrics?.azimuthDegrees, 1, "°") },
-            { name: "ELEVATION", value: formatMetric(metrics?.elevationDegrees, 1, "°") }
+            { name: "ELEVATION", value: formatMetric(metrics?.elevationDegrees, 1, "°") },
+            { name: "BRIGHTNESS", value: formatMetric(metrics?.brightnessPercent, 0, "%") }
         ];
     });
     protected readonly rightProperties = computed(() => {
         const metrics = this.currentMetrics();
+        const satellite = this.selectedSatellite();
         return [
             { name: "SPEED", value: formatMetric(metrics?.speedKmh, 0, " KM/H") },
             { name: "ALTITUDE", value: formatMetric(metrics?.altitudeKm, 1, " KM") },
-            { name: "BRIGHTNESS", value: formatMetric(metrics?.brightnessPercent, 0, "%") },
-            { name: "ORBITAL REGIME", value: this.selectedSatellite()?.orbitalRegime ?? "—" }
+            { name: "NETWORK", value: satellite?.network ?? "—" },
+            { name: "TYPE", value: satellite?.type ?? "—" },
+            { name: "ORBITAL REGIME", value: satellite?.orbitalRegime ?? "—" }
         ];
     });
 
