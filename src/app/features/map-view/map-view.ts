@@ -50,6 +50,7 @@ export class MapView implements AfterViewInit, OnDestroy {
      */
     protected readonly status = signal("Loading map data…");
     protected readonly selectedSatellite = this.satellitePositions.selectedSatellite;
+    private readonly assetsReady = signal(false);
 
     /**
      * VIEW QUERIES
@@ -81,7 +82,7 @@ export class MapView implements AfterViewInit, OnDestroy {
         });
         effect(() => {
             const selectedOrbit = this.satellitePositions.selectedOrbit();
-            this.renderer?.setSelectedOrbit(selectedOrbit);
+            if (this.assetsReady()) this.renderer?.setSelectedOrbit(selectedOrbit);
         });
         effect(() => {
             const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
@@ -176,7 +177,6 @@ export class MapView implements AfterViewInit, OnDestroy {
                 this.satelliteDecay.selectedPrediction(),
                 this.satelliteDecay.decayedCatalogIndices()
             );
-            this.renderer.setSelectedOrbit(this.satellitePositions.selectedOrbit());
             this.renderer.setSelectedSatelliteCatalogIndex(
                 this.satellitePositions.selectedSatelliteCatalogIndex()
             );
@@ -190,6 +190,7 @@ export class MapView implements AfterViewInit, OnDestroy {
                 .then((assets) => {
                     if (this.renderer !== renderer || !this.mapApi.ready()) return;
                     renderer.loadAssets(assets);
+                    this.assetsReady.set(true);
                     this.appLoaderManager.completeTask(APP_LOAD_TASK_IDS.mapAssets);
                     this.status.set("");
                 })

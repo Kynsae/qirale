@@ -26,6 +26,9 @@ Install dependencies with `npm install`. Run `npm start` to start the developmen
 
 Run `npm run build` to create a production build in `dist/qirale/`.
 
+Satellite selections use `/sat/<COSPAR_ID>` links. Production hosting must serve
+`index.html` for these paths so that opening or refreshing a link loads the app.
+
 The workspace packages build automatically before `npm start`, `npm run build`, and `npm run watch`.
 
 ## Data sources

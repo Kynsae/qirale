@@ -41,6 +41,8 @@ export class SatellitePositionStore implements OnDestroy {
     readonly positionStream = this.positionStreamState.asObservable();
     private readonly selectedSatelliteState = signal<Satellite | null>(null);
     readonly selectedSatellite = this.selectedSatelliteState.asReadonly();
+    private readonly selectionChangesState = new Subject<Satellite | null>();
+    readonly selectionChanges = this.selectionChangesState.asObservable();
     private readonly selectedSatelliteCatalogIndexState = signal<number | null>(null);
     readonly selectedSatelliteCatalogIndex = this.selectedSatelliteCatalogIndexState.asReadonly();
     private readonly followedSatelliteCatalogIndexState = signal<number | null>(null);
@@ -252,6 +254,7 @@ export class SatellitePositionStore implements OnDestroy {
         this.selectedSatelliteCatalogIndexState.set(catalogIndex);
         this.selectedOrbitState.set(null);
         this.requestSelectedOrbit();
+        this.selectionChangesState.next(satellite);
         return satellite;
     }
 
@@ -259,11 +262,13 @@ export class SatellitePositionStore implements OnDestroy {
      * Clears selected satellite.
      */
     clearSelectedSatellite(): void {
+        const hadSelection = this.selectedSatelliteState() !== null;
         const requestId = ++this.orbitRequestId;
         this.selectedSatelliteState.set(null);
         this.selectedSatelliteCatalogIndexState.set(null);
         this.stopFollowingSatellite();
         this.selectedOrbitState.set(null);
+        if (hadSelection) this.selectionChangesState.next(null);
         if (this.worker) {
             this.worker.postMessage({
                 type: "clearOrbit",
@@ -299,6 +304,7 @@ export class SatellitePositionStore implements OnDestroy {
         }
         this.worker?.terminate();
         this.positionStreamState.complete();
+        this.selectionChangesState.complete();
     }
 
     /**
