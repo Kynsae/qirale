@@ -12,7 +12,7 @@
     justify-content: end;
     gap: var(--space-md);
 
-    padding: var(--space-lg);
+    padding: calc(var(--space-lg) * 2);
     box-sizing: border-box;
 
     transition: main(opacity);
@@ -43,7 +43,7 @@
     transform: translate(-50%, -50%);
     overflow: hidden;
 
-    width: 100px;
+    width: 80px;
 
     &__img {
         width: 100%;
