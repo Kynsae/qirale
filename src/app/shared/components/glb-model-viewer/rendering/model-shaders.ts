@@ -5,7 +5,7 @@ import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
  */
 export const MODEL_VERTEX_SHADER = `#version 300 es
 precision highp float;
-in vec3 a_position;
+layout(location = 0) in vec3 a_position;
 in vec2 a_texCoord;
 out vec2 v_texCoord;
 uniform vec3 u_center;

@@ -1,13 +1,5 @@
 import { createProgram } from "./webgl-program";
-
-const VERTEX_SHADER = `#version 300 es
-precision highp float;
-out vec2 v_uv;
-void main() {
-  vec2 uv = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  v_uv = uv;
-  gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
-}`;
+import { FullscreenTriangle, FULLSCREEN_TRIANGLE_VERTEX_SHADER } from "./fullscreen-triangle";
 
 const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
@@ -23,7 +15,7 @@ export class StrokeTarget {
     private readonly framebuffer: WebGLFramebuffer;
     private readonly texture: WebGLTexture;
     private readonly program: WebGLProgram;
-    private readonly vertexArray: WebGLVertexArrayObject;
+    private readonly triangle: FullscreenTriangle;
     private readonly textureLocation: WebGLUniformLocation;
     private width = 0;
     private height = 0;
@@ -31,26 +23,31 @@ export class StrokeTarget {
     constructor(private readonly gl: WebGL2RenderingContext) {
         const program = createProgram(
             gl,
-            VERTEX_SHADER,
+            FULLSCREEN_TRIANGLE_VERTEX_SHADER,
             FRAGMENT_SHADER,
             "the stroke compositing program"
         );
         const framebuffer = gl.createFramebuffer();
         const texture = gl.createTexture();
-        const vertexArray = gl.createVertexArray();
         const textureLocation = gl.getUniformLocation(program, "u_strokes");
-        if (!framebuffer || !texture || !vertexArray || !textureLocation) {
+        if (!framebuffer || !texture || !textureLocation) {
             if (framebuffer) gl.deleteFramebuffer(framebuffer);
             if (texture) gl.deleteTexture(texture);
-            if (vertexArray) gl.deleteVertexArray(vertexArray);
             gl.deleteProgram(program);
             throw new Error("Could not allocate the stroke compositing target.");
         }
         this.framebuffer = framebuffer;
         this.texture = texture;
         this.program = program;
-        this.vertexArray = vertexArray;
         this.textureLocation = textureLocation;
+        try {
+            this.triangle = new FullscreenTriangle(gl);
+        } catch (error) {
+            gl.deleteFramebuffer(framebuffer);
+            gl.deleteTexture(texture);
+            gl.deleteProgram(program);
+            throw error;
+        }
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -103,12 +100,10 @@ export class StrokeTarget {
         gl.blendEquation(gl.FUNC_ADD);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(this.program);
-        gl.bindVertexArray(this.vertexArray);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.texture);
         gl.uniform1i(this.textureLocation, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindVertexArray(null);
+        this.triangle.draw();
         gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
@@ -116,6 +111,6 @@ export class StrokeTarget {
         this.gl.deleteFramebuffer(this.framebuffer);
         this.gl.deleteTexture(this.texture);
         this.gl.deleteProgram(this.program);
-        this.gl.deleteVertexArray(this.vertexArray);
+        this.triangle.destroy();
     }
 }

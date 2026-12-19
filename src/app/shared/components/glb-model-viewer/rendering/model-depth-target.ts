@@ -1,14 +1,5 @@
 import { createProgram } from "./webgl-program";
-
-const COLOR_PRESENT_VERTEX_SHADER = `#version 300 es
-precision highp float;
-out vec2 v_uv;
-
-void main() {
-  vec2 uv = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  v_uv = uv;
-  gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
-}`;
+import { FullscreenTriangle, FULLSCREEN_TRIANGLE_VERTEX_SHADER } from "./fullscreen-triangle";
 
 const COLOR_PRESENT_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
@@ -33,7 +24,7 @@ export class ModelDepthTarget {
     private multisampleSampleCounts: number[] = [];
     private sampleCount = 0;
     private presentationProgram?: WebGLProgram;
-    private presentationVertexArray?: WebGLVertexArrayObject;
+    private presentationTriangle?: FullscreenTriangle;
     private presentationTextureLocation?: WebGLUniformLocation;
     private width = 0;
     private height = 0;
@@ -64,14 +55,11 @@ export class ModelDepthTarget {
         try {
             this.presentationProgram = createProgram(
                 gl,
-                COLOR_PRESENT_VERTEX_SHADER,
+                FULLSCREEN_TRIANGLE_VERTEX_SHADER,
                 COLOR_PRESENT_FRAGMENT_SHADER,
                 "the model color presentation program"
             );
-            this.presentationVertexArray = gl.createVertexArray() ?? undefined;
-            if (!this.presentationVertexArray) {
-                throw new Error("Could not allocate the model color presentation vertex array.");
-            }
+            this.presentationTriangle = new FullscreenTriangle(gl);
             this.presentationTextureLocation =
                 gl.getUniformLocation(this.presentationProgram, "u_colorTexture") ?? undefined;
             if (!this.presentationTextureLocation) {
@@ -199,11 +187,10 @@ export class ModelDepthTarget {
         gl.depthMask(false);
         gl.disable(gl.BLEND);
         gl.useProgram(this.presentationProgram!);
-        gl.bindVertexArray(this.presentationVertexArray!);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.colorTexture);
         gl.uniform1i(this.presentationTextureLocation!, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        this.presentationTriangle!.draw();
     }
 
     /**
@@ -215,7 +202,7 @@ export class ModelDepthTarget {
         this.gl.deleteFramebuffer(this.framebuffer);
         this.destroyMultisampleTarget();
         if (this.presentationProgram) this.gl.deleteProgram(this.presentationProgram);
-        if (this.presentationVertexArray) this.gl.deleteVertexArray(this.presentationVertexArray);
+        this.presentationTriangle?.destroy();
     }
 
     /**
