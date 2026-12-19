@@ -5,7 +5,7 @@ import type { Satellite } from "../../core/models/satellite/satellite.model";
  * Manages sat view operations.
  */
 @Service()
-export class SatViewManager {
+export class SatelliteModelViewManager {
     private readonly _isOpen = signal(false);
     private readonly _selectedSatellite = signal<Satellite | null>(null);
 

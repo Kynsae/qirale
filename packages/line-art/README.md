@@ -1,4 +1,4 @@
-# `@satview/line-art`
+# `@qirale/line-art`
 
 A private, framework-independent WebGL2 effect for drawing mesh boundaries, view silhouettes, and
 crease strokes. It has no runtime dependencies and does not create or own a WebGL context. The
@@ -18,10 +18,10 @@ npm run build:line-art
 For another local project, build this package and add its directory as a file dependency:
 
 ```sh
-cd /path/to/satview/packages/line-art
+cd /path/to/qirale/packages/line-art
 npm run build
 cd /path/to/your-project
-npm install /path/to/satview/packages/line-art
+npm install /path/to/qirale/packages/line-art
 ```
 
 The package requires a browser with WebGL2. It is an ESM package and ships generated JavaScript
@@ -30,8 +30,8 @@ and TypeScript declarations in `dist/`.
 ## API
 
 ```ts
-import { LineArtEffect } from "@satview/line-art";
-import type { LineArtFrame, LineArtMesh } from "@satview/line-art";
+import { LineArtEffect } from "@qirale/line-art";
+import type { LineArtFrame, LineArtMesh } from "@qirale/line-art";
 
 const meshes: LineArtMesh[] = [
     {
@@ -116,7 +116,7 @@ drawing its opaque scene.
 ```html
 <canvas id="view" width="640" height="480"></canvas>
 <script type="module">
-    import { LineArtEffect } from "@satview/line-art";
+    import { LineArtEffect } from "@qirale/line-art";
 
     const canvas = document.querySelector("#view");
     const gl = canvas.getContext("webgl2");
@@ -203,5 +203,5 @@ From the repository root:
 ```sh
 npm run build:line-art
 npm run build
-npm pack --dry-run --workspace=@satview/line-art
+npm pack --dry-run --workspace=@qirale/line-art
 ```

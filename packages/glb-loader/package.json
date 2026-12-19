@@ -1,5 +1,5 @@
 {
-    "name": "@satview/glb-loader",
+    "name": "@qirale/glb-loader",
     "version": "0.1.0",
     "private": true,
     "type": "module",

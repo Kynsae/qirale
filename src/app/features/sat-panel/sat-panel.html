@@ -16,7 +16,7 @@
     <div #panel class="panel">
         <div class="preview" [class.preview--empty]="!hasPreviewModel()">
             @if (hasPreviewModel()) {
-                <img (click)="openSatView()"  class="preview__model" src="assets/images/satellite-model-preview.png" />
+                <img (click)="openSatelliteModelView()"  class="preview__model" src="assets/images/satellite-model-preview.png" />
                 <p class="preview__label">OPEN 3D MODEL</p>
             }
         </div>

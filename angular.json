@@ -7,7 +7,7 @@
     },
     "newProjectRoot": "projects",
     "projects": {
-        "satview": {
+        "qirale": {
             "projectType": "application",
             "schematics": {
                 "@schematics/angular:component": {
@@ -74,10 +74,10 @@
                     "builder": "@angular/build:dev-server",
                     "configurations": {
                         "production": {
-                            "buildTarget": "satview:build:production"
+                            "buildTarget": "qirale:build:production"
                         },
                         "development": {
-                            "buildTarget": "satview:build:development"
+                            "buildTarget": "qirale:build:development"
                         }
                     },
                     "defaultConfiguration": "development"

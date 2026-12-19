@@ -1,4 +1,4 @@
-# Satview
+# Qirale
 
 An Angular satellite viewer with native WebGL2 map and globe rendering.
 
@@ -24,7 +24,7 @@ An Angular satellite viewer with native WebGL2 map and globe rendering.
 Install dependencies with `npm install`. Run `npm start` to start the development server at
 `http://localhost:4200/`.
 
-Run `npm run build` to create a production build in `dist/satview/`.
+Run `npm run build` to create a production build in `dist/qirale/`.
 
 The workspace packages build automatically before `npm start`, `npm run build`, and `npm run watch`.
 

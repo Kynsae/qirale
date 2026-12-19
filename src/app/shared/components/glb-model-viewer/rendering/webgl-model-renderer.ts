@@ -1,5 +1,5 @@
-import type { MeshGeometry, MeshTexture } from "@satview/glb-loader";
-import { LineArtEffect, type LineArtMesh } from "@satview/line-art";
+import type { MeshGeometry, MeshTexture } from "@qirale/glb-loader";
+import { LineArtEffect, type LineArtMesh } from "@qirale/line-art";
 import { OrbitCamera } from "./orbit-camera";
 import { MODEL_FRAGMENT_SHADER, MODEL_VERTEX_SHADER } from "./model-shaders";
 import { ModelDepthTarget } from "./model-depth-target";

@@ -2,7 +2,7 @@ import { Component, computed, inject } from "@angular/core";
 import { GlbModelViewer } from "../../shared/components/glb-model-viewer/glb-model-viewer";
 import { publicAssetUrl } from "../../core/utils/public-asset-url";
 import { resolveSatelliteModelSource } from "./satellite-model/satellite-model.asset";
-import { SatViewManager } from "./sat-view-manager";
+import { SatelliteModelViewManager } from "./satellite-model-view-manager";
 import { SVGViewer } from "../../shared/components/icon/svg-viewer";
 import { SatellitePassManager } from "../../core/services/satellite-pass-manager";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
@@ -25,12 +25,12 @@ export class SatModelView {
     /**
      * SERVICES
      */
-    private readonly satViewManager = inject(SatViewManager);
+    private readonly satelliteModelViewManager = inject(SatelliteModelViewManager);
     private readonly satellitePassManager = inject(SatellitePassManager);
     private readonly simulationClockManager = inject(SimulationClockManager);
 
-    protected readonly isOpen = this.satViewManager.isOpen;
-    protected readonly selectedSatellite = this.satViewManager.selectedSatellite;
+    protected readonly isOpen = this.satelliteModelViewManager.isOpen;
+    protected readonly selectedSatellite = this.satelliteModelViewManager.selectedSatellite;
     protected readonly modelSource = computed(() => {
         const source = resolveSatelliteModelSource(this.selectedSatellite());
         return source ? publicAssetUrl(source) : null;
@@ -67,6 +67,6 @@ export class SatModelView {
      * Closes the active menu.
      */
     protected close(): void {
-        this.satViewManager.close();
+        this.satelliteModelViewManager.close();
     }
 }

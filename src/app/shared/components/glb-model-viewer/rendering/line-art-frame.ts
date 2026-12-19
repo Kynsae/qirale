@@ -1,4 +1,4 @@
-import type { LineArtFrame } from "@satview/line-art";
+import type { LineArtFrame } from "@qirale/line-art";
 import { OrbitCamera } from "./orbit-camera";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 

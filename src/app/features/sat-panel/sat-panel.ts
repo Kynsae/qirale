@@ -16,7 +16,7 @@ import { Satellite } from "../../core/models/satellite/satellite.model";
 import { AppIconName } from "../../core/constants/app-icons.data";
 import { TimeSlider } from "../../shared/components/time-slider/time-slider";
 import { SatInlineProperty } from "../../shared/components/sat-inline-property/sat-inline-property";
-import { SatViewManager } from "../sat-model-view/sat-view-manager";
+import { SatelliteModelViewManager } from "../sat-model-view/satellite-model-view-manager";
 import { resolveSatelliteModelSource } from "../sat-model-view/satellite-model/satellite-model.asset";
 import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
 import { Button } from "../../shared/components/button/button";
@@ -62,7 +62,7 @@ export class SatPanel implements AfterViewInit, OnDestroy {
     /**
      * SERVICES
      */
-    private readonly satViewManager = inject(SatViewManager);
+    private readonly satelliteModelViewManager = inject(SatelliteModelViewManager);
     private readonly tooltipManager = inject(TooltipManager);
     private readonly satellitePassManager = inject(SatellitePassManager);
     private readonly simulationClockManager = inject(SimulationClockManager);
@@ -405,10 +405,10 @@ export class SatPanel implements AfterViewInit, OnDestroy {
     /**
      * Opens sat view.
      */
-    protected openSatView(): void {
+    protected openSatelliteModelView(): void {
         const satellite = this._satellite();
         if (!satellite) return;
-        this.satViewManager.openFor(satellite);
+        this.satelliteModelViewManager.openFor(satellite);
     }
 
     /**

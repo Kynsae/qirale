@@ -1,4 +1,4 @@
-# `@satview/glb-loader`
+# `@qirale/glb-loader`
 
 A private, framework-independent browser package for parsing GLB 2.0 files that use the
 `KHR_draco_mesh_compression` extension on triangle primitives. It has no runtime npm dependencies.
@@ -17,10 +17,10 @@ npm run build:glb-loader
 For another local project, build and install it from the repository:
 
 ```sh
-cd /path/to/satview/packages/glb-loader
+cd /path/to/qirale/packages/glb-loader
 npm run build
 cd /path/to/your-project
-npm install /path/to/satview/packages/glb-loader
+npm install /path/to/qirale/packages/glb-loader
 ```
 
 The package is ESM and includes generated JavaScript, TypeScript declarations, and Draco runtime
@@ -30,8 +30,8 @@ decoded.
 ## API
 
 ```ts
-import { GlbLoader } from "@satview/glb-loader";
-import type { MeshGeometry } from "@satview/glb-loader";
+import { GlbLoader } from "@qirale/glb-loader";
+import type { MeshGeometry } from "@qirale/glb-loader";
 
 const loader = new GlbLoader({
     decoderBaseUrl: new URL("assets/draco/", document.baseURI)
@@ -85,7 +85,7 @@ unsupported-primitive, decoder, and validation failures reject with descriptive 
 The satellite viewer copies the package's Draco assets into `/assets/draco/` through the Angular
 assets configuration and passes `new URL("assets/draco/", document.baseURI)` as `decoderBaseUrl`.
 Other projects should use their bundler's static-asset copy feature to copy
-`node_modules/@satview/glb-loader/assets/draco/` to a public directory, then pass that directory URL
+`node_modules/@qirale/glb-loader/assets/draco/` to a public directory, then pass that directory URL
 to `GlbLoader`. This keeps asset routing under the host application's control.
 
 ## Development
@@ -95,5 +95,5 @@ From the repository root:
 ```sh
 npm run build:glb-loader
 npm run build
-npm pack --dry-run --workspace=@satview/glb-loader
+npm pack --dry-run --workspace=@qirale/glb-loader
 ```

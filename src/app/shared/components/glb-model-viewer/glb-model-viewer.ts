@@ -8,7 +8,7 @@ import {
     signal,
     viewChild
 } from "@angular/core";
-import { GlbLoader } from "@satview/glb-loader";
+import { GlbLoader } from "@qirale/glb-loader";
 import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 import { BarLoader } from "../bar-loader/bar-loader";
 import { OrbitCamera } from "./rendering/orbit-camera";
