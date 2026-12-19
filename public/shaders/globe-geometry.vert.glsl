@@ -17,7 +17,7 @@ void main() {
   gl_Position = vec4(
     viewPoint.x * u_globeScale.x + u_centerOffset.x,
     viewPoint.y * u_globeScale.y + u_centerOffset.y,
-    0.0,
+    0,
     1.0
   );
 }

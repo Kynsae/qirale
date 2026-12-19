@@ -1,5 +1,5 @@
 // Set the shader to profile. The matching .vert.glsl/.frag.glsl pair is loaded automatically.
-const SHADER_FILE = "globe-geometry.frag.glsl";
+const SHADER_FILE = "atmosphere.frag.glsl";
 const WINDOW_SECONDS = 5;
 
 window.shaderProfilerReady = (async () => {
