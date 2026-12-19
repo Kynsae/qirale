@@ -3,17 +3,18 @@ import type { OrbitGuideSegment } from "./orbit-guide-geometry";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 import { createProgram } from "./webgl-program";
 
-const FLOATS_PER_SEGMENT = 8;
+const FLOATS_PER_SEGMENT = 10;
 const BYTES_PER_FLOAT = Float32Array.BYTES_PER_ELEMENT;
 
 const ORBIT_GUIDE_VERTEX_SHADER = `#version 300 es
 precision highp float;
-const float ELEVATION_RESPONSE_FACTOR = 0.53;
-const float ZOOM_RESPONSE_FACTOR = 0.15;
 const float STROKE_WIDTH = 1.725;
+const float REAR_GUIDE_VERTICAL_OFFSET = 0.04;
 in vec3 a_start;
 in vec3 a_end;
 in vec2 a_revealRange;
+in float a_viewAligned;
+in float a_opacity;
 uniform vec3 u_center;
 uniform vec3 u_anchor;
 uniform vec2 u_screenCenter;
@@ -30,6 +31,7 @@ out float v_sidePixels;
 out float v_segmentLength;
 out float v_revealPosition;
 flat out float v_halfWidth;
+flat out float v_opacity;
 
 mat3 rotationX(float angle) {
   float c = cos(angle);
@@ -64,16 +66,18 @@ vec4 projectPoint(vec3 position) {
 
 void main() {
   mat3 cameraRotation = rotationX(-u_pitch) * rotationY(-u_yaw);
-  mat3 guideRotation = rotationX(-u_pitch * ELEVATION_RESPONSE_FACTOR) * rotationY(-u_yaw);
-  vec4 startClip = projectPoint(transformPoint(a_start, cameraRotation));
-  vec4 endClip = projectPoint(transformPoint(a_end, cameraRotation));
-  vec4 guideStartClip = projectPoint(transformPoint(a_start, guideRotation));
-  vec4 guideEndClip = projectPoint(transformPoint(a_end, guideRotation));
-  vec4 anchorClip = projectPoint(transformPoint(u_anchor, guideRotation));
+  mat3 alignment = rotationY(u_yaw * a_viewAligned);
+  vec3 start = u_anchor + alignment * (a_start - u_anchor);
+  vec3 end = u_anchor + alignment * (a_end - u_anchor);
+  vec4 startClip = projectPoint(transformPoint(start, cameraRotation));
+  vec4 endClip = projectPoint(transformPoint(end, cameraRotation));
+  vec4 anchorClip = projectPoint(transformPoint(u_anchor, cameraRotation));
   vec2 anchorNdc = anchorClip.xy / anchorClip.w;
-  float zoomResponse = pow(u_zoom, 1.0 - ZOOM_RESPONSE_FACTOR);
-  vec2 startNdc = u_screenCenter + (guideStartClip.xy / guideStartClip.w - anchorNdc) * zoomResponse;
-  vec2 endNdc = u_screenCenter + (guideEndClip.xy / guideEndClip.w - anchorNdc) * zoomResponse;
+  vec2 startNdc = u_screenCenter + startClip.xy / startClip.w - anchorNdc;
+  vec2 endNdc = u_screenCenter + endClip.xy / endClip.w - anchorNdc;
+  float rearOffset = REAR_GUIDE_VERTICAL_OFFSET * min(u_aspect, 1.0) * a_viewAligned;
+  startNdc.y -= rearOffset;
+  endNdc.y -= rearOffset;
 
   vec2 deltaPixels = (endNdc - startNdc) * u_viewport * 0.5;
   float segmentLength = max(length(deltaPixels), 0.001);
@@ -93,6 +97,7 @@ void main() {
   v_sidePixels = side * halfWidth;
   v_segmentLength = segmentLength;
   v_revealPosition = mix(a_revealRange.x, a_revealRange.y, along);
+  v_opacity = a_opacity;
 }`;
 
 const ORBIT_GUIDE_FRAGMENT_SHADER = `#version 300 es
@@ -102,6 +107,7 @@ in float v_sidePixels;
 in float v_segmentLength;
 in float v_revealPosition;
 flat in float v_halfWidth;
+flat in float v_opacity;
 out vec4 outColor;
 uniform sampler2D u_depthTexture;
 uniform vec2 u_viewport;
@@ -118,7 +124,7 @@ void main() {
   float reveal = u_revealProgress >= 1.0 ? 1.0 :
     (u_revealProgress <= 0.0 ? 0.0 :
       1.0 - smoothstep(u_revealProgress * 1.1 - 0.1, u_revealProgress * 1.1, v_revealPosition));
-  float alpha = coverage * 0.6 * visibility * reveal;
+  float alpha = coverage * 0.6 * visibility * reveal * v_opacity;
   outColor = vec4(vec3(0.52) * alpha, alpha);
 }`;
 
@@ -152,6 +158,8 @@ export class OrbitGuideRenderer {
     private readonly startLocation: number;
     private readonly endLocation: number;
     private readonly revealRangeLocation: number;
+    private readonly viewAlignedLocation: number;
+    private readonly opacityLocation: number;
     private readonly uniforms: OrbitGuideUniforms;
 
     /**
@@ -185,6 +193,8 @@ export class OrbitGuideRenderer {
             this.startLocation = this.requireAttribute("a_start");
             this.endLocation = this.requireAttribute("a_end");
             this.revealRangeLocation = this.requireAttribute("a_revealRange");
+            this.viewAlignedLocation = this.requireAttribute("a_viewAligned");
+            this.opacityLocation = this.requireAttribute("a_opacity");
             this.uniforms = {
                 center: this.requireUniform("u_center"),
                 anchor: this.requireUniform("u_anchor"),
@@ -276,11 +286,13 @@ export class OrbitGuideRenderer {
     private uploadSegments(segments: readonly OrbitGuideSegment[]): void {
         const values = new Float32Array(segments.length * FLOATS_PER_SEGMENT);
         let offset = 0;
-        for (const { start, end, revealStart, revealEnd } of segments) {
+        for (const { start, end, revealStart, revealEnd, viewAligned, opacity } of segments) {
             for (const coordinate of start) values[offset++] = coordinate;
             for (const coordinate of end) values[offset++] = coordinate;
             values[offset++] = revealStart;
             values[offset++] = revealEnd;
+            values[offset++] = viewAligned ? 1 : 0;
+            values[offset++] = opacity;
         }
         const gl = this.gl;
         gl.bindVertexArray(this.vertexArray);
@@ -289,6 +301,8 @@ export class OrbitGuideRenderer {
         this.bindInstanceAttribute(this.startLocation, 3, 0);
         this.bindInstanceAttribute(this.endLocation, 3, 3 * BYTES_PER_FLOAT);
         this.bindInstanceAttribute(this.revealRangeLocation, 2, 6 * BYTES_PER_FLOAT);
+        this.bindInstanceAttribute(this.viewAlignedLocation, 1, 8 * BYTES_PER_FLOAT);
+        this.bindInstanceAttribute(this.opacityLocation, 1, 9 * BYTES_PER_FLOAT);
         gl.bindVertexArray(null);
         this.segmentCount = segments.length;
     }

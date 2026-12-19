@@ -5,13 +5,15 @@ import { MODEL_FRAGMENT_SHADER, MODEL_VERTEX_SHADER } from "./model-shaders";
 import { ModelDepthTarget } from "./model-depth-target";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 import { createLineArtFrame, createLineArtFrameScratch } from "./line-art-frame";
-import { createOrbitGuideSegments } from "./orbit-guide-geometry";
+import { createOrbitGuideSegments, createRearOrbitArcSegments } from "./orbit-guide-geometry";
 import { OrbitGuideRenderer } from "./orbit-guide-renderer";
 import { createProgram } from "./webgl-program";
 import { StrokeTarget } from "./stroke-target";
 
 const MAX_RENDER_PIXEL_RATIO = 1.5;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
+const GUIDE_RADIUS_NORMALIZED = 0.9;
+const GUIDE_MIN_SCREEN_CENTER_Y = -0.7;
 const MATERIAL_OPACITY_SCALE = 0.35;
 const CREASE_THRESHOLD_DEGREES = 180;
 const LINE_ART_RENDER_OPTIONS = { preserveState: false, maxCoverage: true } as const;
@@ -190,22 +192,31 @@ export class WebGLModelRenderer {
             this.lineArt = new LineArtEffect(context, lineArtMeshes, {
                 creaseThresholdDegrees: CREASE_THRESHOLD_DEGREES
             });
-            const guideRadius =
-                Math.hypot((bounds.maxX - bounds.minX) * 0.5, (bounds.maxZ - bounds.minZ) * 0.5) *
-                2.2;
+            const guideRadius = GUIDE_RADIUS_NORMALIZED / this.scale;
             const guideBaseline = bounds.minY - (bounds.maxY - bounds.minY) * 0.005;
             const guideAnchor: Vector3 = [center[0], guideBaseline, center[2]];
             const aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 1;
             const fit = Math.min(aspect, 1);
             const guideScreenCenter: [number, number] = [
                 0,
-                ((guideBaseline - center[1]) * Math.cos(camera.pitch) * this.scale * fit) /
-                    (BASE_ORTHOGRAPHIC_HALF_HEIGHT * camera.zoom) +
-                    GUIDE_SCREEN_VERTICAL_OFFSET_NDC
+                Math.max(
+                    GUIDE_MIN_SCREEN_CENTER_Y,
+                    ((guideBaseline - center[1]) * Math.cos(camera.pitch) * this.scale * fit) /
+                        (BASE_ORTHOGRAPHIC_HALF_HEIGHT * camera.zoom) +
+                        GUIDE_SCREEN_VERTICAL_OFFSET_NDC
+                )
             ];
             this.orbitGuide = new OrbitGuideRenderer(
                 context,
-                createOrbitGuideSegments(center[0], guideBaseline, center[2], guideRadius),
+                [
+                    ...createOrbitGuideSegments(center[0], guideBaseline, center[2], guideRadius),
+                    ...createRearOrbitArcSegments(
+                        center[0],
+                        guideBaseline,
+                        center[2],
+                        guideRadius * 0.75
+                    )
+                ],
                 guideAnchor,
                 guideScreenCenter
             );

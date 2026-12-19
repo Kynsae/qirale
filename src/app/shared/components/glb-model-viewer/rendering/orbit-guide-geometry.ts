@@ -9,6 +9,8 @@ export interface OrbitGuideSegment {
     end: [number, number, number];
     revealStart: number;
     revealEnd: number;
+    viewAligned: boolean;
+    opacity: number;
 }
 
 /**
@@ -28,7 +30,9 @@ export function createOrbitCircleSegments(
             start: point(startAngle),
             end: point(endAngle),
             revealStart: i / CIRCLE_SEGMENTS,
-            revealEnd: (i + 1) / CIRCLE_SEGMENTS
+            revealEnd: (i + 1) / CIRCLE_SEGMENTS,
+            viewAligned: false,
+            opacity: 1
         });
     }
     return segments;
@@ -39,6 +43,33 @@ export function createOrbitCircleSegments(
     function point(angle: number): [number, number, number] {
         return [centerX + Math.cos(angle) * radius, baselineY, centerZ + Math.sin(angle) * radius];
     }
+}
+
+/** Builds the unmarked rear half of a circle, anchored to the viewer's direction. */
+export function createRearOrbitArcSegments(
+    centerX: number,
+    baselineY: number,
+    centerZ: number,
+    radius: number
+): OrbitGuideSegment[] {
+    const segmentCount = CIRCLE_SEGMENTS / 2;
+    const segments: OrbitGuideSegment[] = [];
+    const point = (angle: number): [number, number, number] => [
+        centerX + Math.cos(angle) * radius,
+        baselineY,
+        centerZ + Math.sin(angle) * radius
+    ];
+    for (let i = 0; i < segmentCount; i++) {
+        segments.push({
+            start: point(Math.PI + (i / segmentCount) * Math.PI),
+            end: point(Math.PI + ((i + 1) / segmentCount) * Math.PI),
+            revealStart: i / segmentCount,
+            revealEnd: (i + 1) / segmentCount,
+            viewAligned: true,
+            opacity: 0.55
+        });
+    }
+    return segments;
 }
 
 /**
@@ -61,7 +92,9 @@ export function createOrbitGuideSegments(
             start: markerStart,
             end: markerEnd,
             revealStart: i / MARKER_COUNT,
-            revealEnd: i / MARKER_COUNT
+            revealEnd: i / MARKER_COUNT,
+            viewAligned: false,
+            opacity: 1
         });
     }
     return segments;
