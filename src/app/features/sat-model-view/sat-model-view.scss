@@ -15,6 +15,7 @@
     pointer-events: none;
     transform: scale(0.9);
 
+    will-change: transform;
     transition: modal(opacity, transform);
 
     &__canvas {
@@ -29,6 +30,10 @@
 }
 
 .dashboard {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
     pointer-events: none;
 }
 
@@ -118,4 +123,11 @@
             border-color: var(--surface-500);
         }
     }
+}
+
+.footer {
+    color: var(--surface-500);
+    font-size: 10px;
+    text-transform: uppercase;
+    text-align: center;
 }

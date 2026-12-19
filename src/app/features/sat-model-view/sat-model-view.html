@@ -31,7 +31,7 @@
         </div>
 
         <div class="body">
-            <div class="sat-infos sat-infos--left" role="group" aria-label="Satellite position">
+            <div class="sat-infos sat-infos--left">
                 @for (item of leftProperties(); track item.name) {
                     <div class="sat-infos__property">
                         <p class="sat-infos__label">{{ item.name }}</p>
@@ -44,7 +44,7 @@
                 }
             </div>
 
-            <div class="sat-infos sat-infos--right" role="group" aria-label="Satellite details">
+            <div class="sat-infos sat-infos--right">
                 @for (item of rightProperties(); track item.name) {
                     <div class="sat-infos__property">
                         <p class="sat-infos__label">{{ item.name }}</p>
@@ -56,6 +56,10 @@
                     }
                 }
             </div>
+        </div>
+
+        <div class="footer">
+            <p>models may be approximate and differ from reality</p>
         </div>
     </div>
 </div>
