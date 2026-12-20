@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
-import { NumericInput } from "../numeric-input/numeric-input";
+import { NumericInput } from "../../components/numeric-input/numeric-input";
 
 /**
  * Defines the date picker menu class.

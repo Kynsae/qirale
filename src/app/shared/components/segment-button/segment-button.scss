@@ -1,0 +1,50 @@
+@use "transitions" as *;
+
+$padding: 2px;
+
+.container {
+    position: relative;
+    display: flex;
+    isolation: isolate;
+    background-color: var(--surface-200);
+    border-radius: var(--border-radius-md);
+    padding: $padding;
+}
+
+.indicator {
+    position: absolute;
+    z-index: -1;
+    inset-block: $padding;
+    left: $padding;
+    width: calc((100% - $padding * 2) / var(--option-count));
+    border-radius: calc(var(--border-radius-md) - $padding);
+    background-color: var(--surface-200);
+    transform: translateX(calc(var(--active-index) * 100%));
+    transition: main(transform);
+    pointer-events: none;
+}
+
+.el {
+    display: flex;
+    position: relative;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 0;
+    padding: var(--space-xs);
+    text-transform: uppercase;
+    border-radius: var(--border-radius-md);
+    color: var(--surface-500);
+    transition: main(color);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--surface-600);
+    }
+
+    &--active {
+        color: var(--surface-800) !important;
+        cursor: default;
+    }
+}

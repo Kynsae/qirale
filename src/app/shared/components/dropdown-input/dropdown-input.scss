@@ -1,0 +1,32 @@
+@use "transitions" as *;
+
+.container {
+    display: flex;
+    justify-content: space-between;
+
+    background-color: var(--surface-200);
+    border: 1px solid transparent;
+    padding: calc(var(--space-xs) + 1px);
+    padding-left: var(--space-sm);
+    border-radius: var(--border-radius-md);
+    cursor: pointer;
+
+    transition: main(border-color);
+
+    &:hover {
+        border-color: var(--surface-100);
+    }
+}
+
+.label {
+    color: var(--surface-500);
+}
+
+.value {
+    display: flex;
+    gap: var(--space-xs);
+}
+
+.icon-xs {
+    color: var(--surface-500);
+}

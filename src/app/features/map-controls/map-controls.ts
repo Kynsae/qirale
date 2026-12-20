@@ -31,6 +31,7 @@ import { SatellitePositionStore } from "../map-view/state/satellite-position.sto
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
 import { OrbitPredictionMenu } from "../../shared/context-menu/orbit-prediction-menu/orbit-prediction-menu";
 import { ORBIT_PREDICTION_DEFAULT_REVOLUTIONS } from "../map-view/engine/orbit/satellite-position.model";
+import { ColorizeMenu } from "../../shared/context-menu/colorize-menu/colorize-menu";
 
 /**
  * Defines the map control view type.
@@ -432,6 +433,16 @@ export class MapControls {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 
         void this.contextMenuManager.show(OrbitPredictionMenu, rect.left, parent.bottom, {
+            vertical: ContextMenuVerticalAlignment.BOTTOM,
+            horizontal: ContextMenuHorizontalAlignment.LEFT
+        });
+    }
+
+    protected openColorizeMenu(element: HTMLElement, event: MouseEvent): void {
+        const parent = element.getBoundingClientRect();
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+
+        void this.contextMenuManager.show(ColorizeMenu, rect.left, parent.bottom, {
             vertical: ContextMenuVerticalAlignment.BOTTOM,
             horizontal: ContextMenuHorizontalAlignment.LEFT
         });

@@ -6,7 +6,7 @@ import {
     ORBIT_PREDICTION_MAX_REVOLUTIONS,
     ORBIT_PREDICTION_MIN_REVOLUTIONS
 } from "../../../features/map-view/engine/orbit/satellite-position.model";
-import { NumericInput } from "../numeric-input/numeric-input";
+import { NumericInput } from "../../components/numeric-input/numeric-input";
 
 @Component({
     imports: [BaseContextMenu, NumericInput],

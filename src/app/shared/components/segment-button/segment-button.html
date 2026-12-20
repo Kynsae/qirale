@@ -1,0 +1,11 @@
+<div [style.--option-count]="options().length" [style.--active-index]="activeIndex()" class="container">
+    @if (activeIndex() >= 0) {
+        <span class="indicator"></span>
+    }
+
+    @for (option of options(); track $index) {
+        <div (click)="setActive(option)" [class.el--active]="$index === activeIndex()" class="el">
+            {{ option }}
+        </div>
+    }
+</div>

@@ -1,0 +1,13 @@
+<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
+    <div class="container">
+        <p class="title">COLORIZE</p>
+        <p class="description">SELECT A PROPERTY BELOW TO VISUALLY CHANGE COLORS</p>
+
+        <app-segment-button 
+            [options]="PROPERTY_TYPES"
+            [(activeOption)]="currentPropertyType"
+        ></app-segment-button>
+
+        <app-dropdown-input></app-dropdown-input>
+    </div>
+</app-base-context-menu>
