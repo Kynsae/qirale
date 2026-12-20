@@ -3,11 +3,64 @@
         <p class="title">COLORIZE</p>
         <p class="description">SELECT A PROPERTY BELOW TO VISUALLY CHANGE COLORS</p>
 
-        <app-segment-button 
+        <app-segment-button
             [options]="PROPERTY_TYPES"
-            [(activeOption)]="currentPropertyType"
+            [activeOption]="currentPropertyType()"
+            (activeOptionChange)="setPropertyType($event)"
         ></app-segment-button>
 
-        <app-dropdown-input></app-dropdown-input>
+        <div [style.height.px]="activeViewHeight()" class="view-viewport">
+            @for (propertyType of PROPERTY_TYPES; track propertyType; let index = $index) {
+                <div
+                    #propertyView
+                    [style.--view-index]="index"
+                    [style.--active-index]="PROPERTY_TYPES.indexOf(currentPropertyType())"
+                    class="view"
+                >
+                    <app-dropdown-input></app-dropdown-input>
+
+                    @if (propertyType == "category") {
+                        <div class="category-list">
+                            <div class="category">
+                                <div class="category__color"></div>
+                                STARLINK
+                            </div>
+
+                            <div class="category">
+                                <div class="category__color"></div>
+                                STARLINK
+                            </div>
+                        </div>
+                    }
+
+                    @if (propertyType == "value") {
+                        <div class="gradient">
+                            <div>
+                                <p class="gradient__label">MEDIAN</p>
+                                <p>5678</p>
+                            </div>
+
+                            <div class="gradient__bar-container">
+                                <div class="gradient__edge"></div>
+                                <div class="gradient__bar"></div>
+                                <div class="gradient__edge"></div>
+                            </div>
+
+                            <div class="gradient__labels">
+                                <div>
+                                    <p class="gradient__label">MIN</p>
+                                    <p>1234</p>
+                                </div>
+
+                                <div>
+                                    <p class="gradient__label">MAX</p>
+                                    <p>8900</p>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
     </div>
 </app-base-context-menu>

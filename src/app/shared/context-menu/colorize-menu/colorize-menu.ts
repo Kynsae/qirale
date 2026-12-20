@@ -1,13 +1,20 @@
-import { Component, input, signal } from "@angular/core";
+import {
+    afterRenderEffect,
+    Component,
+    ElementRef,
+    input,
+    signal,
+    viewChildren
+} from "@angular/core";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
-import { DropdownInput } from "../../components/dropdown-input/dropdown-input";
 import { SegmentButton } from "../../components/segment-button/segment-button";
+import { DropdownInput } from "../../components/dropdown-input/dropdown-input";
 
 @Component({
     imports: [
         BaseContextMenu,
-        DropdownInput,
-        SegmentButton
+        SegmentButton,
+        DropdownInput
     ],
     selector: "app-colorize-menu",
     styleUrl: "./colorize-menu.scss",
@@ -20,4 +27,21 @@ export class ColorizeMenu {
 
     protected readonly PROPERTY_TYPES = ["category", "value"];
     protected readonly currentPropertyType = signal<string>("category");
+    protected readonly activeViewHeight = signal(0);
+
+    private readonly propertyViews = viewChildren<ElementRef<HTMLElement>>("propertyView");
+
+    constructor() {
+        afterRenderEffect({
+            earlyRead: () => {
+                const activeIndex = this.PROPERTY_TYPES.indexOf(this.currentPropertyType());
+                return this.propertyViews()[activeIndex]?.nativeElement.offsetHeight ?? 0;
+            },
+            write: (height) => this.activeViewHeight.set(height())
+        });
+    }
+
+    protected setPropertyType(propertyType: string): void {
+        this.currentPropertyType.set(propertyType);
+    }
 }

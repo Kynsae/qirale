@@ -1,15 +1,97 @@
+@use "transitions" as *;
+
 .container {
     display: flex;
     flex-direction: column;
     gap: var(--space-xs);
-    
+
     width: 250px;
-    height: 300px;
     padding: var(--space-xs);
+}
+
+.view-viewport {
+    position: relative;
+    overflow: hidden;
+    transition: main(height);
+    margin-top: var(--space-xs);
+}
+
+.view {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    transform: translateX(calc((var(--view-index) - var(--active-index)) * 100%));
+    transition: main(transform);
 }
 
 .description {
     color: var(--surface-500);
     font-size: 12px;
     margin-bottom: var(--space-sm);
+}
+
+.category-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+
+    padding: var(--space-sm);
+}
+
+.category {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+
+    &__color {
+        background-color: red;
+        width: 20px;
+        aspect-ratio: 1;
+        border-radius: var(--border-radius-sm);
+    }
+}
+
+.gradient {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+
+    margin-top: var(--space-sm);
+
+    &__bar-container {
+        display: flex;
+        gap: var(--space-xs);
+
+        height: 30px;
+    }
+
+    &__edge {
+        width: 10px;
+        height: 100%;
+
+        background-color: red;
+        border-radius: var(--border-radius-md);
+    }
+
+    &__bar {
+        width: 100%;
+        height: 100%;
+
+        border-radius: var(--border-radius-md);
+        background: linear-gradient(90deg,rgba(181, 136, 117, 1) 0%, rgba(195, 58, 0, 1) 100%);
+    }
+
+    &__labels {
+        display: flex;
+        justify-content: space-between;
+
+        > *:last-child {
+            text-align: right;
+        }
+    }
+
+    &__label {
+        color: var(--surface-500);
+    }
 }
