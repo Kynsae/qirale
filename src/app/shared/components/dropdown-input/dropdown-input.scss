@@ -24,9 +24,18 @@
 
 .value {
     display: flex;
+    align-items: center;
     gap: var(--space-xs);
+    min-width: 0;
+    text-align: right;
 }
 
 .icon-xs {
+    flex: 0 0 auto;
     color: var(--surface-500);
+    transition: main(transform);
+
+    &--open {
+        transform: rotate(-180deg);
+    }
 }

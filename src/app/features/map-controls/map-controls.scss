@@ -25,6 +25,55 @@
     width: 100%;
 }
 
+.color-legend {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 500px;
+
+    &__box {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    &__gradient {
+        width: 300px;
+        margin: var(--space-xs);
+        font-size: calc(1em - 1px);
+        line-height: 1lh;
+    }
+
+    &__swatches {
+        flex: 0 0 auto;
+        max-width: 150px;
+        overflow-x: auto;
+        padding: var(--space-xs);
+    }
+
+    &__swatch-track {
+        display: flex;
+        width: max-content;
+        gap: var(--space-md);
+    }
+
+    &__swatch-item {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        width: max-content;
+        gap: var(--space-xs);
+        white-space: nowrap;
+    }
+
+    &__swatch {
+        flex: 0 0 16px;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--border-radius-sm);
+    }
+}
+
 .toolbar {
     --search-box-width: 150px;
 

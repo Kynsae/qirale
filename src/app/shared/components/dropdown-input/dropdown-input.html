@@ -1,9 +1,7 @@
 <div class="container">
     <p class="label">PROPERTY</p>
-
     <div class="value">
-        NETWORK
-
-        <app-svg-viewer class="icon-xs" icon="chevron_bottom"/>
+        {{ value() }}
+        <app-svg-viewer class="icon-xs" [class.icon-xs--open]="isOpen()" icon="chevron_bottom" />
     </div>
 </div>

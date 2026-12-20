@@ -1,0 +1,114 @@
+:host {
+    display: block;
+}
+
+.gradient {
+    --gradient-edge-width: 10px;
+    --gradient-bar-height: 30px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+
+    &--inline {
+        --gradient-bar-height: 1lh;
+        flex-direction: row;
+        align-items: center;
+        min-width: 0;
+
+        .gradient__meter {
+            flex: 1;
+            min-width: 42px;
+        }
+    }
+
+    &__inline-value {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__meter {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-xs);
+    }
+
+    &__marker-track {
+        position: relative;
+        margin-inline: calc(var(--gradient-edge-width) + var(--space-xs));
+    }
+
+    &__marker {
+        position: relative;
+        z-index: 1;
+        width: 0;
+
+        &::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: calc(0px - var(--space-xs) - var(--gradient-bar-height));
+            border-left: 1px dashed var(--surface-500);
+        }
+    }
+
+    &__median {
+        position: relative;
+        left: 5px;
+        width: max-content;
+        max-width: 115px;
+        overflow-wrap: anywhere;
+        &--left {
+            left: auto;
+            right: 5px;
+            transform: translateX(-100%);
+            text-align: right;
+        }
+    }
+
+    &__bar-container {
+        display: flex;
+        gap: var(--space-xs);
+        height: var(--gradient-bar-height);
+    }
+
+    &__edge {
+        flex: 0 0 var(--gradient-edge-width);
+        height: 100%;
+        background-color: var(--gradient-start);
+        border-radius: var(--border-radius-md);
+
+        &:last-child {
+            background-color: var(--gradient-end);
+        }
+    }
+
+    &__bar {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        border-radius: var(--border-radius-md);
+        background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+    }
+
+    &__labels {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-xs);
+        > * {
+            min-width: 0;
+            max-width: 50%;
+            overflow-wrap: anywhere;
+        }
+        > *:last-child {
+            text-align: right;
+        }
+    }
+
+    &__label {
+        color: var(--surface-500);
+    }
+}

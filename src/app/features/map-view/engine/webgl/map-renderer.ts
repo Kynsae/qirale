@@ -263,6 +263,11 @@ export class MapRenderer implements MapRendererPort {
         this.satelliteLayer.setPositions(snapshot);
     }
 
+    setSatelliteColors(colors: Uint8Array): void {
+        if (this.isDestroyed || this.isFailed) return;
+        this.satelliteLayer.setSatelliteColors(colors);
+    }
+
     /** Sets the selected satellite decay estimate and the catalog rows hidden after decay. */
     setDecayState(
         prediction: SatelliteDecayPrediction | null,

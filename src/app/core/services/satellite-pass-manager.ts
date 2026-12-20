@@ -1,20 +1,22 @@
 import { Service, inject } from "@angular/core";
 import {
     degreesToRadians,
-    ecfToEci,
-    ecfToLookAngles,
-    eciToGeodetic,
     eciToEcf,
     geodeticToEcf,
     gstime,
     json2satrec,
     propagate,
-    radiansToDegrees,
     type OMMJsonObject,
     type SatRec
 } from "satellite.js";
 import type { Satellite } from "../models/satellite/satellite.model";
 import { restoreSatelliteEpochPrecision } from "../utils/satellite-epoch";
+import {
+    calculateSatelliteMetrics,
+    createSatelliteMetricsContext,
+    type SatelliteMetrics
+} from "../utils/satellite-metrics";
+export type { SatelliteMetrics } from "../utils/satellite-metrics";
 import { UserLocationManager } from "./user-location-manager";
 
 const PASS_SEARCH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -40,22 +42,6 @@ interface CachedNextPass {
     expiresAt: number;
     pass: SatellitePass | null;
 }
-
-/**
- * Describes the satellite metrics contract.
- */
-export interface SatelliteMetrics {
-    latitude: number;
-    longitude: number;
-    azimuthDegrees: number | null;
-    elevationDegrees: number | null;
-    speedKmh: number;
-    altitudeKm: number;
-    brightnessPercent: number | null;
-}
-
-const EARTH_RADIUS_KM = 6378.137;
-const BRIGHTNESS_REFERENCE_RANGE_KM = 500;
 
 /**
  * Calculates satellite pass times and current orbital metrics.
@@ -220,163 +206,15 @@ export class SatellitePassManager {
         atTime = Date.now()
     ): SatelliteMetrics | null {
         if (!satellite) return null;
-
         const satrec = this.createSatRec(satellite);
         if (!satrec) return null;
-
         const date = new Date(atTime);
         const propagated = propagate(satrec, date, { communityDecayCheckEnabled: true });
         if (!propagated?.position || !propagated.velocity) return null;
-        const gmst = gstime(date);
-
-        const speedKmPerSecond = Math.hypot(
-            propagated.velocity.x,
-            propagated.velocity.y,
-            propagated.velocity.z
+        return calculateSatelliteMetrics(
+            propagated,
+            createSatelliteMetricsContext(date, this.userLocationManager.location())
         );
-        const geodeticPosition = eciToGeodetic(propagated.position, gmst);
-        const altitudeKm = geodeticPosition.height;
-        const observerCoordinates = this.userLocationManager.location();
-        const lookAngles = observerCoordinates
-            ? ecfToLookAngles(
-                  {
-                      latitude: degreesToRadians(observerCoordinates[0]),
-                      longitude: degreesToRadians(observerCoordinates[1]),
-                      height: 0
-                  },
-                  eciToEcf(propagated.position, gmst)
-              )
-            : null;
-        if (
-            !Number.isFinite(speedKmPerSecond) ||
-            !Number.isFinite(geodeticPosition.latitude) ||
-            !Number.isFinite(geodeticPosition.longitude) ||
-            !Number.isFinite(altitudeKm)
-        ) {
-            return null;
-        }
-
-        return {
-            latitude: radiansToDegrees(geodeticPosition.latitude),
-            longitude: radiansToDegrees(geodeticPosition.longitude),
-            azimuthDegrees: lookAngles ? radiansToDegrees(lookAngles.azimuth) : null,
-            elevationDegrees: lookAngles ? radiansToDegrees(lookAngles.elevation) : null,
-            speedKmh: speedKmPerSecond * 3600,
-            altitudeKm,
-            brightnessPercent: this.calculateBrightnessPercent(propagated.position, date, gmst)
-        };
-    }
-
-    /**
-     * Estimates relative brightness from phase and inverse-square range falloff.
-     */
-    private calculateBrightnessPercent(
-        satellitePosition: { x: number; y: number; z: number },
-        date: Date,
-        gmst: number
-    ): number | null {
-        const coordinates = this.userLocationManager.location();
-        if (!coordinates) return null;
-
-        const observer = {
-            latitude: degreesToRadians(coordinates[0]),
-            longitude: degreesToRadians(coordinates[1]),
-            height: 0
-        };
-        const observerEcf = geodeticToEcf(observer);
-        const observerEci = ecfToEci(observerEcf, gmst);
-        const satelliteEcf = eciToEcf(satellitePosition, gmst);
-        const lookAngles = ecfToLookAngles(observer, satelliteEcf);
-        const rangeKm = lookAngles.rangeSat;
-        if (!Number.isFinite(rangeKm) || rangeKm <= 0) return null;
-
-        if (lookAngles.elevation < 0) return 0;
-
-        const sunDirection = this.getSunDirection(date);
-        const satelliteToObserver = {
-            x: observerEci.x - satellitePosition.x,
-            y: observerEci.y - satellitePosition.y,
-            z: observerEci.z - satellitePosition.z
-        };
-        const observerDistance = Math.hypot(
-            satelliteToObserver.x,
-            satelliteToObserver.y,
-            satelliteToObserver.z
-        );
-        if (observerDistance === 0) return null;
-
-        const satelliteObserverUnit = {
-            x: satelliteToObserver.x / observerDistance,
-            y: satelliteToObserver.y / observerDistance,
-            z: satelliteToObserver.z / observerDistance
-        };
-
-        const alongSunAxis =
-            satellitePosition.x * sunDirection.x +
-            satellitePosition.y * sunDirection.y +
-            satellitePosition.z * sunDirection.z;
-        const behindEarth = alongSunAxis < 0;
-        const distanceFromShadowAxis = Math.hypot(
-            satellitePosition.x - alongSunAxis * sunDirection.x,
-            satellitePosition.y - alongSunAxis * sunDirection.y,
-            satellitePosition.z - alongSunAxis * sunDirection.z
-        );
-        if (behindEarth && distanceFromShadowAxis < EARTH_RADIUS_KM) return 0;
-
-        const cosinePhase = Math.max(
-            -1,
-            Math.min(
-                1,
-                sunDirection.x * satelliteObserverUnit.x +
-                    sunDirection.y * satelliteObserverUnit.y +
-                    sunDirection.z * satelliteObserverUnit.z
-            )
-        );
-        const phaseAngle = Math.acos(cosinePhase);
-        const phaseFraction =
-            (Math.sin(phaseAngle) + (Math.PI - phaseAngle) * Math.cos(phaseAngle)) / Math.PI;
-        const rangeFactor = Math.pow(BRIGHTNESS_REFERENCE_RANGE_KM / rangeKm, 2);
-
-        return Math.round(Math.max(0, Math.min(100, phaseFraction * rangeFactor * 100)));
-    }
-
-    /**
-     * Returns sun direction.
-     */
-    private getSunDirection(date: Date): { x: number; y: number; z: number } {
-        const julianDate = date.getTime() / 86_400_000 + 2_440_587.5;
-        const daysSinceJ2000 = julianDate - 2_451_545;
-        const meanLongitude = this.toRadians(
-            this.normalizeDegrees(280.46 + 0.9856474 * daysSinceJ2000)
-        );
-        const meanAnomaly = this.toRadians(
-            this.normalizeDegrees(357.528 + 0.9856003 * daysSinceJ2000)
-        );
-        const eclipticLongitude =
-            meanLongitude +
-            this.toRadians(1.915) * Math.sin(meanAnomaly) +
-            this.toRadians(0.02) * Math.sin(2 * meanAnomaly);
-        const obliquity = this.toRadians(23.439 - 0.0000004 * daysSinceJ2000);
-
-        return {
-            x: Math.cos(eclipticLongitude),
-            y: Math.cos(obliquity) * Math.sin(eclipticLongitude),
-            z: Math.sin(obliquity) * Math.sin(eclipticLongitude)
-        };
-    }
-
-    /**
-     * Normalizes degrees.
-     */
-    private normalizeDegrees(degrees: number): number {
-        return ((degrees % 360) + 360) % 360;
-    }
-
-    /**
-     * Converts degrees to radians.
-     */
-    private toRadians(degrees: number): number {
-        return (degrees * Math.PI) / 180;
     }
 
     /**

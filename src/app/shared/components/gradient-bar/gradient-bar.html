@@ -1,0 +1,44 @@
+<div
+    class="gradient"
+    [class.gradient--inline]="layout() === 'inline'"
+    [style.--gradient-start]="colors().start"
+    [style.--gradient-end]="colors().end"
+>
+    @if (layout() === "inline") {
+        <p class="gradient__inline-value">{{ minValue() }}</p>
+    }
+    <div class="gradient__meter">
+        @if (layout() !== "inline") {
+            <div class="gradient__marker-track">
+                <div class="gradient__marker" [style.left.%]="medianPosition() * 100">
+                    <div
+                        class="gradient__median"
+                        [class.gradient__median--left]="medianPosition() > 0.5"
+                    >
+                        <p class="gradient__label">MEDIAN</p>
+                        <p>{{ medianValue() }}</p>
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="gradient__bar-container">
+            <div class="gradient__edge"></div>
+            <div class="gradient__bar"></div>
+            <div class="gradient__edge"></div>
+        </div>
+    </div>
+    @if (layout() === "inline") {
+        <p class="gradient__inline-value">{{ maxValue() }}</p>
+    } @else {
+        <div class="gradient__labels">
+            <div>
+                <p class="gradient__label">MIN</p>
+                <p>{{ minValue() }}</p>
+            </div>
+            <div>
+                <p class="gradient__label">MAX</p>
+                <p>{{ maxValue() }}</p>
+            </div>
+        </div>
+    }
+</div>

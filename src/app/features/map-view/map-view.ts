@@ -18,6 +18,7 @@ import { MapApi } from "./state/map-api";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../core/services/app-loader-manager";
 import { SatelliteDecayStore } from "../satellite-decay/satellite-decay.store";
+import { ColorizeStore } from "./colorize/colorize.store";
 
 /**
  * Provides the map view.
@@ -44,6 +45,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     private readonly simulationClockManager = inject(SimulationClockManager);
     private readonly appLoaderManager = inject(AppLoaderManager);
     private readonly satelliteDecay = inject(SatelliteDecayStore);
+    private readonly colorize = inject(ColorizeStore);
 
     /**
      * SIGNALS
@@ -69,6 +71,10 @@ export class MapView implements AfterViewInit, OnDestroy {
      * Creates a new map view instance.
      */
     constructor() {
+        effect(() => {
+            const colors = this.colorize.colorization().colors;
+            if (this.mapApi.ready()) this.renderer?.setSatelliteColors(colors);
+        });
         this.satellitePositions.positionStream
             .pipe(takeUntilDestroyed())
             .subscribe((event) => this.renderer?.setSatellitePositionStreamEvent(event));

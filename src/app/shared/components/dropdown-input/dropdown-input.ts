@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, input } from "@angular/core";
 import { SVGViewer } from "../icon/svg-viewer";
 
 @Component({
@@ -7,4 +7,7 @@ import { SVGViewer } from "../icon/svg-viewer";
     styleUrl: "./dropdown-input.scss",
     templateUrl: "./dropdown-input.html"
 })
-export class DropdownInput {}
+export class DropdownInput {
+    public readonly value = input("SELECT PROPERTY");
+    public readonly isOpen = input(false);
+}

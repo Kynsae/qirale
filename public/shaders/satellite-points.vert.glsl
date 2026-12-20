@@ -5,6 +5,7 @@ precision highp int;
 layout(location = 0) in vec4 a_state;
 layout(location = 1) in float a_opacity;
 layout(location = 2) in vec2 a_sampleTiming;
+layout(location = 3) in vec3 a_color;
 
 uniform sampler2D u_satelliteSamples;
 uniform int u_satellitesPerTextureRow;
@@ -32,6 +33,7 @@ flat out float v_isHovered;
 flat out float v_pointSize;
 flat out float v_renderedSize;
 flat out float v_opacity;
+flat out vec3 v_color;
 
 const float PI = 3.1415926535897932384626433832795;
 const float EARTH_POLAR_RADIUS_RATIO = 0.9966471893352525;
@@ -161,6 +163,7 @@ vec2 interpolateMapPosition(float progress) {
 }
 
 void main() {
+  v_color = a_color;
   v_opacity = a_opacity;
   v_isHovered = gl_VertexID == u_hoveredSatelliteIndex && a_state.x > 0.5 ? 1.0 : 0.0;
   bool hasPositionOverride = gl_VertexID == u_positionOverrideIndex;

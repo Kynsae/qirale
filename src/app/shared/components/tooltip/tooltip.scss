@@ -63,6 +63,10 @@
     padding: var(--space-sm);
     font-size: 12px;
 
+    p {
+        white-space: pre-line;
+    }
+
     &.content--left {
         padding-right: 0;
         border-right: 0;

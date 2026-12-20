@@ -97,6 +97,7 @@ export class SatelliteLayer {
     private readonly satelliteStateBuffer: WebGLBuffer;
     private readonly satelliteOpacityBuffer: WebGLBuffer;
     private readonly satelliteTimingBuffer: WebGLBuffer;
+    private readonly satelliteColorBuffer: WebGLBuffer;
     private readonly satelliteSamplesPerTextureRow: number;
     private readonly satelliteSamplesTextureWidth: number;
     private readonly maxTextureSize: number;
@@ -126,6 +127,7 @@ export class SatelliteLayer {
     private activeSatelliteMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteValidPositionMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteCatalogIndices: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
+    private catalogColors: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private hiddenSatelliteCatalogIndices: ReadonlySet<number> = new Set();
     private satelliteDrawOrderPositions = new Uint32Array(0);
     private selectedSatelliteCatalogIndex: number | null = null;
@@ -186,6 +188,7 @@ export class SatelliteLayer {
         this.satelliteStateBuffer = resources.stateBuffer;
         this.satelliteOpacityBuffer = resources.opacityBuffer;
         this.satelliteTimingBuffer = resources.timingBuffer;
+        this.satelliteColorBuffer = resources.colorBuffer;
     }
 
     /**
@@ -353,6 +356,26 @@ export class SatelliteLayer {
             shaders.orbitVertex,
             shaders.orbitFragment
         );
+    }
+
+    /** Sets RGB colors indexed by satellite catalog index. */
+    setSatelliteColors(colors: Uint8Array): void {
+        if (this.catalogColors === colors) return;
+        this.catalogColors = colors;
+        this.uploadSatelliteColors();
+        this.onInvalidate();
+    }
+
+    private uploadSatelliteColors(): void {
+        const colors = new Uint8Array(this.satelliteCount * 3);
+        colors.fill(255);
+        for (let index = 0; index < this.satelliteCount; index += 1) {
+            const catalogOffset = this.satelliteCatalogIndices[index]! * 3;
+            if (catalogOffset + 2 >= this.catalogColors.length) continue;
+            colors.set(this.catalogColors.subarray(catalogOffset, catalogOffset + 3), index * 3);
+        }
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.satelliteColorBuffer);
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, colors, this.gl.DYNAMIC_DRAW);
     }
 
     /**
@@ -526,6 +549,7 @@ export class SatelliteLayer {
         this.activeSatelliteMask = snapshot.activeSatelliteMask;
         this.satelliteValidPositionMask = snapshot.validPositionMask;
         this.satelliteCatalogIndices = snapshot.catalogIndices;
+        if (!satelliteLayoutUnchanged) this.uploadSatelliteColors();
         this.satelliteStateRevision = snapshot.revision;
         this.satelliteSampleTime = snapshot.sampleTime;
         this.satelliteSampleDurationMs = snapshot.sampleDurationMs;
@@ -599,7 +623,11 @@ export class SatelliteLayer {
         this.satellitePositions.set(chunk.positions, positionOffset);
         this.satelliteValidPositionMask.set(chunk.validPositionMask, chunk.start);
         this.activeSatelliteMask.set(chunk.activeSatelliteMask, chunk.start);
+        const catalogIndicesChanged = chunk.catalogIndices.some(
+            (index, offset) => this.satelliteCatalogIndices[chunk.start + offset] !== index
+        );
         this.satelliteCatalogIndices.set(chunk.catalogIndices, chunk.start);
+        if (catalogIndicesChanged) this.uploadSatelliteColors();
 
         let stateChanged = false;
         for (let satellite = 0; satellite < satelliteCount; satellite += 1) {
@@ -1362,6 +1390,7 @@ export class SatelliteLayer {
         this.gl.deleteBuffer(this.satelliteStateBuffer);
         this.gl.deleteBuffer(this.satelliteOpacityBuffer);
         this.gl.deleteBuffer(this.satelliteTimingBuffer);
+        this.gl.deleteBuffer(this.satelliteColorBuffer);
         if (this.selectedOrbit) {
             this.gl.deleteVertexArray(this.selectedOrbit.vertexArray);
             this.gl.deleteBuffer(this.selectedOrbit.buffer);
@@ -1786,6 +1815,7 @@ export class SatelliteLayer {
         stateBuffer: WebGLBuffer;
         opacityBuffer: WebGLBuffer;
         timingBuffer: WebGLBuffer;
+        colorBuffer: WebGLBuffer;
     } {
         const vertexArray = this.gl.createVertexArray();
         const firstSamplesTexture = this.gl.createTexture();
@@ -1794,6 +1824,7 @@ export class SatelliteLayer {
         const stateBuffer = this.gl.createBuffer();
         const opacityBuffer = this.gl.createBuffer();
         const timingBuffer = this.gl.createBuffer();
+        const colorBuffer = this.gl.createBuffer();
         if (
             !vertexArray ||
             !firstSamplesTexture ||
@@ -1801,7 +1832,8 @@ export class SatelliteLayer {
             !drawOrderBuffer ||
             !stateBuffer ||
             !opacityBuffer ||
-            !timingBuffer
+            !timingBuffer ||
+            !colorBuffer
         ) {
             if (vertexArray) this.gl.deleteVertexArray(vertexArray);
             if (firstSamplesTexture) this.gl.deleteTexture(firstSamplesTexture);
@@ -1810,6 +1842,7 @@ export class SatelliteLayer {
             if (stateBuffer) this.gl.deleteBuffer(stateBuffer);
             if (opacityBuffer) this.gl.deleteBuffer(opacityBuffer);
             if (timingBuffer) this.gl.deleteBuffer(timingBuffer);
+            if (colorBuffer) this.gl.deleteBuffer(colorBuffer);
             throw new Error("Could not allocate the WebGL2 satellite marker resources.");
         }
 
@@ -1849,6 +1882,10 @@ export class SatelliteLayer {
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, timingBuffer);
         this.gl.bufferData(this.gl.ARRAY_BUFFER, 0, this.gl.DYNAMIC_DRAW);
         this.configureSatelliteAttribute(2, 2, 0, 2 * bytesPerFloat);
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, colorBuffer);
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, 0, this.gl.DYNAMIC_DRAW);
+        this.gl.enableVertexAttribArray(3);
+        this.gl.vertexAttribPointer(3, 3, this.gl.UNSIGNED_BYTE, true, 3, 0);
         this.gl.bindVertexArray(null);
         return {
             vertexArray,
@@ -1856,7 +1893,8 @@ export class SatelliteLayer {
             samplesTextures,
             stateBuffer,
             opacityBuffer,
-            timingBuffer
+            timingBuffer,
+            colorBuffer
         };
     }
 

@@ -1,5 +1,5 @@
 <app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
-    <div class="container">
+    <div #container class="container">
         <p class="title">COLORIZE</p>
         <p class="description">SELECT A PROPERTY BELOW TO VISUALLY CHANGE COLORS</p>
 
@@ -7,60 +7,97 @@
             [options]="PROPERTY_TYPES"
             [activeOption]="currentPropertyType()"
             (activeOptionChange)="setPropertyType($event)"
-        ></app-segment-button>
+        />
 
-        <div [style.height.px]="activeViewHeight()" class="view-viewport">
-            @for (propertyType of PROPERTY_TYPES; track propertyType; let index = $index) {
+        <div class="property" (click)="togglePopup($event)">
+            <app-dropdown-input [value]="selectedLabel()" [isOpen]="popupOpen()" />
+        </div>
+
+        @if (popupOpen()) {
+            <div
+                class="property-popup"
+                [style.top.px]="popupTop()"
+                [style.bottom.px]="popupBottom()"
+                [style.max-height.px]="popupMaxHeight()"
+                (click)="$event.stopPropagation()"
+            >
                 <div
-                    #propertyView
-                    [style.--view-index]="index"
-                    [style.--active-index]="PROPERTY_TYPES.indexOf(currentPropertyType())"
-                    class="view"
+                    class="property-popup__option"
+                    [class.property-popup__option--active]="colorize.selection() === null"
+                    (click)="clear()"
                 >
-                    <app-dropdown-input></app-dropdown-input>
-
-                    @if (propertyType == "category") {
-                        <div class="category-list">
-                            <div class="category">
-                                <div class="category__color"></div>
-                                STARLINK
-                            </div>
-
-                            <div class="category">
-                                <div class="category__color"></div>
-                                STARLINK
-                            </div>
+                    NONE
+                </div>
+                @if (currentPropertyType() === "category") {
+                    @for (option of CATEGORY_PROPERTIES; track option.key) {
+                        <div
+                            class="property-popup__option"
+                            [class.property-popup__option--active]="
+                                colorize.selection()?.kind === 'category' &&
+                                colorize.selection()?.property === option.key
+                            "
+                            (click)="selectCategory(option.key)"
+                        >
+                            {{ option.label }}
                         </div>
                     }
-
-                    @if (propertyType == "value") {
-                        <div class="gradient">
-                            <div>
-                                <p class="gradient__label">MEDIAN</p>
-                                <p>5678</p>
-                            </div>
-
-                            <div class="gradient__bar-container">
-                                <div class="gradient__edge"></div>
-                                <div class="gradient__bar"></div>
-                                <div class="gradient__edge"></div>
-                            </div>
-
-                            <div class="gradient__labels">
-                                <div>
-                                    <p class="gradient__label">MIN</p>
-                                    <p>1234</p>
-                                </div>
-
-                                <div>
-                                    <p class="gradient__label">MAX</p>
-                                    <p>8900</p>
-                                </div>
-                            </div>
+                } @else {
+                    @for (option of VALUE_PROPERTIES; track option.key) {
+                        <div
+                            class="property-popup__option"
+                            [class.property-popup__option--active]="
+                                colorize.selection()?.kind === 'value' &&
+                                colorize.selection()?.property === option.key
+                            "
+                            (click)="selectValue(option.key)"
+                        >
+                            {{ option.label }}
                         </div>
+                    }
+                }
+            </div>
+        }
+
+        @if (colorize.selection(); as selection) {
+            @if (selection.kind === "category" && currentPropertyType() === "category") {
+                <div class="category-list">
+                    @for (category of colorize.colorization().categories; track category.label) {
+                        <div class="category">
+                            <div
+                                class="category__color"
+                                [style.background-color]="category.color"
+                            ></div>
+                            <span class="category__label">{{ category.label }}</span>
+                            <span class="category__count">{{ formatCount(category.count) }}</span>
+                        </div>
+                    } @empty {
+                        <p class="empty">NO DATA</p>
                     }
                 </div>
             }
-        </div>
+            @if (selection.kind === "value" && currentPropertyType() === "value") {
+                @if (colorize.locationRequired()) {
+                    <div class="empty location-action">
+                        LOCATION REQUIRED
+                        <app-button (click)="requestLocation()" type="primary" size="compact">SET LOCATION</app-button>
+                    </div>
+                } @else if (colorize.calculating()) {
+                    <p class="empty">CALCULATING VALUES</p>
+                } @else if (colorize.error(); as error) {
+                    <p class="empty">{{ error }}</p>
+                } @else if (colorize.colorization().numeric; as stats) {
+                    <app-gradient-bar
+                        class="value-gradient"
+                        [colors]="GRADIENT_COLORS"
+                        [minValue]="formatValue(stats.min, selection.property)"
+                        [medianValue]="formatValue(stats.median, selection.property)"
+                        [maxValue]="formatValue(stats.max, selection.property)"
+                        [medianPosition]="stats.position"
+                    />
+                } @else {
+                    <p class="empty">NO DATA</p>
+                }
+            }
+        }
     </div>
 </app-base-context-menu>

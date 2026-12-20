@@ -47,7 +47,12 @@
                 icon="orbit_predict"
             />
 
-            <app-svg-viewer (click)="openColorizeMenu(tools, $event)" class="icon-xs box__el" icon="analytics" />
+            <app-svg-viewer
+                (click)="openColorizeMenu(tools, $event)"
+                [class.box__el--tracking]="colorizeSelection() !== null"
+                class="icon-xs box__el"
+                icon="analytics"
+            />
         </div>
 
         <div class="v-spacer"></div>
@@ -91,6 +96,50 @@
             />
         </div>
     </div>
+
+    @if (colorizeSelection(); as selection) {
+        @if (selection.kind === "value" || colorize.colorization().categories.length) {
+            <div class="color-legend">
+                <div class="box color-legend__box">
+                    @if (selection.kind === "category") {
+                        @let categories = colorize.colorization().categories;
+                        <div
+                            class="color-legend__swatches"
+                            [style.width.px]="swatchWidth()"
+                            (scroll)="onCategorySwatchLeave()"
+                        >
+                            <div #swatchTrack class="color-legend__swatch-track">
+                                @for (category of categories; track category.label) {
+                                    <div class="color-legend__swatch-item">
+                                        <div
+                                            class="color-legend__swatch"
+                                            [style.background-color]="category.color"
+                                            (mouseenter)="onCategorySwatchEnter($event, category)"
+                                            (mouseleave)="onCategorySwatchLeave()"
+                                        ></div>
+                                        <span>{{ category.label }}</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    } @else {
+                        @let stats = colorize.colorization().numeric;
+                        <app-gradient-bar
+                            class="color-legend__gradient"
+                            layout="inline"
+                            [colors]="GRADIENT_COLORS"
+                            [minValue]="
+                                stats ? formatColorizeValue(stats.min, selection.property) : '—'
+                            "
+                            [maxValue]="
+                                stats ? formatColorizeValue(stats.max, selection.property) : '—'
+                            "
+                        />
+                    }
+                </div>
+            </div>
+        }
+    }
 
     <div class="time-control">
         <div #timeControl class="box">

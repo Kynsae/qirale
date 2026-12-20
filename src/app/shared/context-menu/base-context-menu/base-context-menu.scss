@@ -21,14 +21,23 @@
     width: max-content;
     padding: var(--space-xs);
 
-    background-color: var(--surface-050);
     border: 1px solid var(--surface-300);
     border-radius: var(--border-radius);
-    backdrop-filter: blur(var(--blur-interface));
     box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
 
     transform: scale(1);
     transition: main(opacity, transform);
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background-color: var(--surface-050);
+        backdrop-filter: blur(var(--blur-interface));
+        pointer-events: none;
+    }
 
     &--hidden {
         opacity: 0;

@@ -6,6 +6,7 @@ flat in float v_isHovered;
 flat in float v_pointSize;
 flat in float v_renderedSize;
 flat in float v_opacity;
+flat in vec3 v_color;
 uniform float u_hoverRingGap;
 uniform float u_hoverRingWidth;
 out vec4 outColor;
@@ -25,5 +26,6 @@ void main() {
                       u_hoverRingWidth * 0.5 + edgeWidth,
                       ringDistance));
   float opacity = max(pointAlpha * v_opacity, ringAlpha);
-  outColor = vec4(vec3(1.0), opacity);
+  vec3 color = ringAlpha > pointAlpha * v_opacity ? vec3(1.0) : v_color;
+  outColor = vec4(color, opacity);
 }
