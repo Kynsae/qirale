@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" role="img" aria-labelledby="title desc">
+  <title id="title">Map layers placeholder</title><desc id="desc">Placeholder graphic for map overlays including labels, sunlight, grid, and satellite coverage.</desc>
+  <rect width="560" height="300" rx="18" fill="#11171d"/><path d="M16 60h528" stroke="#29343d"/>
+  <text x="28" y="38" fill="#97a7b1" font-family="monospace" font-size="13" letter-spacing="2">QIRALE / MAP LAYERS</text>
+  <rect x="415" y="20" width="117" height="24" rx="12" fill="#252d32"/><text x="473" y="36" text-anchor="middle" fill="#f28b62" font-family="monospace" font-size="10" letter-spacing="1">IMAGE PLACEHOLDER</text>
+  <rect x="29" y="82" width="248" height="164" rx="10" fill="#14232a" stroke="#34434a"/>
+  <path d="M29 161h248M153 82v164M75 82v164M214 82v164M29 121h248M29 202h248" stroke="#48606a" stroke-width="1" opacity=".65"/>
+  <path d="M56 130 81 111l29 10 17 23-8 18-21 4-11 25-23-4-10-25zm94-30 27 8 8 23-19 10-16-13zm42 80 18-22 31 5 18 25-15 24-34-4z" fill="#476d62"/>
+  <path d="M37 232c42-84 91-129 150-135 32-3 56 7 76 28" fill="none" stroke="#f18858" stroke-width="2" stroke-dasharray="4 6"/>
+  <circle cx="194" cy="107" r="21" fill="#ffd28a" opacity=".14"/><circle cx="194" cy="107" r="7" fill="#ffd28a"/>
+  <rect x="299" y="82" width="232" height="164" rx="10" fill="#192229" stroke="#34434a"/><text x="319" y="108" fill="#f28b62" font-family="monospace" font-size="11">VISIBLE LAYERS</text><path d="M319 122h190" stroke="#34434a"/>
+  <g font-family="monospace" font-size="11" fill="#d5dfe1"><text x="340" y="151">SATELLITE COVERAGE</text><text x="340" y="180">COORDINATE GRID</text><text x="340" y="209">SUNLIGHT</text><text x="340" y="238">COUNTRY LABELS</text></g>
+  <g fill="#ef7548"><rect x="320" y="140" width="12" height="12" rx="3"/><rect x="320" y="169" width="12" height="12" rx="3"/><rect x="320" y="198" width="12" height="12" rx="3"/><rect x="320" y="227" width="12" height="12" rx="3"/></g>
+  <text x="28" y="278" fill="#d9e1e4" font-family="monospace" font-size="12" letter-spacing="1">OVERLAYS · GEOGRAPHIC CONTEXT</text>
+</svg>

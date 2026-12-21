@@ -1,6 +1,6 @@
-const SATELLITE_DATA_BASE_URL = "https://cdn.qirale.com/data/satellites/";
+import { cdnUrl } from "./cdn-url";
 
 /** Resolves a public satellite dataset file on the satellite data CDN. */
 export function satelliteDataUrl(fileName: string): string {
-    return new URL(fileName, SATELLITE_DATA_BASE_URL).toString();
+    return cdnUrl(`data/satellites/${fileName}`);
 }
