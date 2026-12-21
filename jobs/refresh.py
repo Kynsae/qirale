@@ -19,6 +19,7 @@ from scripts.merge_satellite_data import build_output
 
 LOGGER = logging.getLogger(__name__)
 SPACE_TRACK_BASE_URL = "https://www.space-track.org"
+SATELLITE_DATA_OBJECT_PREFIX = "data/satellites"
 CSV_CACHE_CONTROL = "public, max-age=300, s-maxage=300"
 
 DATASETS = {
@@ -93,36 +94,6 @@ def create_object_storage_client():
     )
 
 
-def satellite_data_key_prefix(bucket: str) -> str:
-    """Return an object prefix relative to the bucket, stripping accidental bucket prefixes."""
-    prefix = os.environ.get("S3_KEY_PREFIX", "data/satellites").strip("/")
-    bucket_name = bucket.strip("/")
-    bucket_prefix = f"{bucket_name}/"
-    configured_prefix = prefix
-
-    while prefix:
-        if prefix == bucket_name:
-            prefix = ""
-        elif prefix.startswith(bucket_prefix):
-            prefix = prefix[len(bucket_prefix) :].strip("/")
-        else:
-            break
-
-    if prefix != configured_prefix:
-        LOGGER.warning(
-            "S3_KEY_PREFIX included the bucket name; using bucket-relative prefix %r. "
-            "Set S3_KEY_PREFIX without %r.",
-            prefix,
-            bucket_name,
-        )
-    return prefix
-
-
-def satellite_data_object_key(prefix: str, filename: str) -> str:
-    """Build an object key, allowing an empty prefix to publish at the bucket root."""
-    return f"{prefix}/{filename}" if prefix else filename
-
-
 def publish_file(client, bucket: str, source_path: Path, object_key: str) -> None:
     client.upload_file(
         str(source_path),
@@ -140,7 +111,6 @@ def publish_file(client, bucket: str, source_path: Path, object_key: str) -> Non
 def refresh_satellite_data() -> dict[str, int]:
     """Fetch, merge, validate, then publish the catalog and constellation CSVs."""
     bucket = os.environ["S3_BUCKET"]
-    key_prefix = satellite_data_key_prefix(bucket)
     s3 = create_object_storage_client()
 
     with tempfile.TemporaryDirectory(prefix="qirale-satellite-refresh-") as temp_dir:
@@ -177,13 +147,13 @@ def refresh_satellite_data() -> dict[str, int]:
             s3,
             bucket,
             constellations_path,
-            satellite_data_object_key(key_prefix, "constellations.csv"),
+            f"{SATELLITE_DATA_OBJECT_PREFIX}/constellations.csv",
         )
         publish_file(
             s3,
             bucket,
             catalog_path,
-            satellite_data_object_key(key_prefix, "catalog.csv"),
+            f"{SATELLITE_DATA_OBJECT_PREFIX}/catalog.csv",
         )
 
     return {
