@@ -16,40 +16,23 @@
 
 ## About The Project
 
-- <b>Explore three views</b>
-  Switch between a 3D globe, a flat world map, and a polar sky plot.
+- <b>Explore three views: </b>Switch between a 3D globe, a flat world map, and a polar sky plot.
 
-- <b>Find objects fast</b>
-<br>
-Search by name or COSPAR and NORAD identifiers. Filter, Sort.
+- <b>Find objects fast: </b>Search by name or COSPAR and NORAD identifiers. Filter, Sort.
 
-- <b>Move through time</b>
-<br>
-Choose a simulation date and time, change speed, or reset to now.
+- <b>Move through time: </b>Choose a simulation date and time, change speed, or reset to now.
 
-- <b>Follow and predict orbits</b>
-<br>
-Follow a selected object across the map or globe, and draw its predicted path.
+- <b>Follow and predict orbits: </b>Follow a selected object across the map or globe, and draw its predicted path.
 
-- <b>Detailed object data</b>
-<br>
-Find as much information you may want to for each object.
+- <b>Detailed object data: </b>Find as much information you may want to for each object.
 
-- <b>Check local passes</b>
-<br>
-See satellites above the horizon at your location with polar sky plot.
+- <b>Check local passes: </b>See satellites above the horizon at your location with polar sky plot.
 
-- <b>Compare the catalog</b>
-<br>
-Color satellites by categories or by values such as altitude and speed. Legends show categories and numeric ranges.
+- <b>Compare the catalog: </b>Color satellites by categories or by values such as altitude and speed. Legends show categories and numeric ranges.
 
-- <b>Customize map layers</b>
-<br>
-Toggle satellite coverage, the coordinate grid, sunlight, and geographic labels to add context to the globe and map.
+- <b>Customize map layers: </b>Toggle satellite coverage, the coordinate grid, sunlight, and geographic labels to add context to the globe and map.
 
-- <b>Explore re-entry estimates</b>
-<br>
-For a selected object with a predicted decay. TDM
+- <b>Explore re-entry estimates: </b>For a selected object with a predicted decay. TDM
 
 
 ## Run Locally
