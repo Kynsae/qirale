@@ -24,7 +24,7 @@ Set these for the **Production** environment:
 | `S3_ACCESS_KEY_ID` | S3-compatible write key ID, restricted to this bucket. |
 | `S3_SECRET_ACCESS_KEY` | S3-compatible write key secret. |
 | `S3_REGION` | S3 region; defaults to `auto`, which is used by R2. |
-| `S3_KEY_PREFIX` | Optional key prefix; defaults to `data/satellites`. |
+| `S3_KEY_PREFIX` | Optional folder prefix inside the bucket; defaults to `data/satellites`. Do not include the bucket name. |
 
 The bucket or CDN must allow public reads for the two CSV paths and allow CORS
 `GET` requests from the production app origin. Configure CDN/browser caching to
