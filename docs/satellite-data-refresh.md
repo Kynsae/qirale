@@ -1,9 +1,11 @@
 # Satellite data refresh
 
-Vercel runs `api/refresh.py` once daily at 18:23 UTC. The function fetches the
-latest Space-Track GP and SATCAT CSV files, runs `scripts/merge_satellite_data.py`,
-then uploads the generated catalog and the constellation mapping to the configured
-S3-compatible object store. The public object paths must resolve at
+Vercel runs the private Python schedule `satellite-data.daily-refresh` from
+`jobs/refresh.py` once daily, scheduled for 18:23 UTC. Vercel may start it within
+the scheduler's jitter window. It fetches the latest Space-Track GP and
+SATCAT CSV files, runs `scripts/merge_satellite_data.py`, then uploads the generated
+catalog and the constellation mapping to the configured S3-compatible object store.
+The public object paths must resolve at
 `https://dns.qirale.com/data/satellites/catalog.csv` and
 `https://dns.qirale.com/data/satellites/constellations.csv`.
 
@@ -13,7 +15,6 @@ Set these for the **Production** environment:
 
 | Variable | Purpose |
 | --- | --- |
-| `CRON_SECRET` | Random secret Vercel sends as a bearer token to the scheduled endpoint. |
 | `SPACETRACK_USERNAME` | Space-Track account username. |
 | `SPACETRACK_PASSWORD` | Space-Track account password. |
 | `S3_ENDPOINT_URL` | S3 API endpoint, e.g. `https://<account-id>.r2.cloudflarestorage.com` for Cloudflare R2. |
@@ -27,7 +28,6 @@ The bucket or CDN must allow public reads for the two CSV paths and allow CORS
 `GET` requests from the production app origin. Configure CDN/browser caching to
 respect the uploaded five-minute `Cache-Control` header.
 
-The refresh endpoint is public at `/api/refresh`, but rejects requests unless
-`Authorization: Bearer <CRON_SECRET>` matches the configured secret. To run it
-manually, send a GET request with that header. The job only publishes after both
+The schedule is a private Vercel target with no public refresh endpoint. Run it
+manually from **Observability > Schedules**. The job only publishes after both
 supplier files pass CSV validation and the merge produces a non-empty catalog.

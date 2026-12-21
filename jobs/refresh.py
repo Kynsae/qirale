@@ -1,19 +1,18 @@
-"""Refresh the public satellite CSVs from Space-Track and publish them to object storage."""
+"""Fetch, merge, and publish the daily Space-Track satellite catalogs."""
 
 from __future__ import annotations
 
 import csv
-import hmac
-import json
 import logging
 import os
 import tempfile
-from http.server import BaseHTTPRequestHandler
+from datetime import timedelta
 from pathlib import Path
 
 import boto3
 import requests
 from botocore.config import Config
+from vercel.schedules import ScheduleMetadata, schedule
 
 from scripts.merge_satellite_data import build_output
 
@@ -85,7 +84,7 @@ def create_space_track_session() -> requests.Session:
 
 
 def create_object_storage_client():
-    """Create an S3-compatible client (for example, Cloudflare R2)."""
+    """Create an S3-compatible client for Cloudflare R2."""
     return boto3.client(
         "s3",
         endpoint_url=os.environ["S3_ENDPOINT_URL"],
@@ -142,8 +141,7 @@ def refresh_satellite_data() -> dict[str, int]:
         if catalog_rows == 0 or not catalog_path.is_file() or catalog_path.stat().st_size == 0:
             raise ValueError("The merge produced an empty satellite catalog")
 
-        # Publish the mapping first and the catalog last. Both come from this
-        # deployment, and the catalog is only replaced after the merge succeeds.
+        # Publish the mapping first and the catalog last, after successful conversion.
         publish_file(
             s3,
             bucket,
@@ -165,39 +163,18 @@ def refresh_satellite_data() -> dict[str, int]:
     }
 
 
-class handler(BaseHTTPRequestHandler):
-    """Vercel Cron endpoint. Only requests carrying CRON_SECRET can run it."""
-
-    def do_GET(self) -> None:
-        expected_secret = os.environ.get("CRON_SECRET", "")
-        provided_authorization = self.headers.get("Authorization", "")
-        expected_authorization = f"Bearer {expected_secret}"
-
-        if not expected_secret or not hmac.compare_digest(
-            provided_authorization, expected_authorization
-        ):
-            self._send_json(401, {"ok": False, "error": "Unauthorized"})
-            return
-
-        try:
-            result = refresh_satellite_data()
-        except Exception:
-            LOGGER.exception("Satellite catalog refresh failed.")
-            self._send_json(500, {"ok": False, "error": "Refresh failed"})
-            return
-
-        self._send_json(200, {"ok": True, **result})
-
-    def _send_json(self, status: int, payload: dict) -> None:
-        body = json.dumps(payload).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-
-if __name__ == "__main__":
-    # Enables a local manual run without going through the HTTP handler.
-    print(json.dumps(refresh_satellite_data()))
+@schedule(
+    cron="23 18 * * *",
+    name="daily-refresh",
+    max_duration=timedelta(minutes=5),
+)
+def refresh_satellite_data_schedule(metadata: ScheduleMetadata) -> None:
+    """Run privately through Vercel Schedules, once daily after Space-Track SATCAT updates."""
+    LOGGER.info(
+        "Starting %s for scheduled time %s (execution %s).",
+        metadata.name,
+        metadata.scheduled_at.isoformat(),
+        metadata.execution_id,
+    )
+    result = refresh_satellite_data()
+    LOGGER.info("Satellite data refresh completed: %s", result)

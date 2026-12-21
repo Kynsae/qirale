@@ -1,15 +1,10 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
-    "crons": [
-        {
-            "path": "/api/refresh",
-            "schedule": "23 18 * * *"
-        }
-    ],
-    "functions": {
-        "api/refresh.py": {
-            "maxDuration": "max",
-            "includeFiles": "{scripts/__init__.py,scripts/merge_satellite_data.py,public/data/satellites/constellations.csv}"
+    "schedules": {
+        "satellite-data": {
+            "root": ".",
+            "entrypoint": "jobs.refresh",
+            "runtime": "python"
         }
     }
 }
