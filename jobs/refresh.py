@@ -8,6 +8,7 @@ import os
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 import boto3
 import requests
@@ -84,9 +85,25 @@ def create_space_track_session() -> requests.Session:
 
 def create_object_storage_client():
     """Create an S3-compatible client for Cloudflare R2."""
+    configured_endpoint = os.environ["S3_ENDPOINT_URL"].strip()
+    parsed_endpoint = urlsplit(configured_endpoint)
+    if not parsed_endpoint.scheme or not parsed_endpoint.netloc:
+        raise ValueError("S3_ENDPOINT_URL must be an absolute URL to the R2 account endpoint")
+
+    # The bucket is passed separately to upload_file. A path such as /qirale
+    # here would become an extra path segment before the bucket in S3 requests.
+    if parsed_endpoint.path.strip("/"):
+        LOGGER.warning(
+            "Ignoring path %r in S3_ENDPOINT_URL; the bucket is supplied separately.",
+            parsed_endpoint.path,
+        )
+    endpoint_url = urlunsplit(
+        (parsed_endpoint.scheme, parsed_endpoint.netloc, "", "", "")
+    )
+
     return boto3.client(
         "s3",
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
+        endpoint_url=endpoint_url,
         aws_access_key_id=os.environ["S3_ACCESS_KEY_ID"],
         aws_secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
         region_name=os.environ.get("S3_REGION", "auto"),
@@ -113,7 +130,7 @@ def refresh_satellite_data() -> dict[str, int]:
     bucket = os.environ["S3_BUCKET"]
     s3 = create_object_storage_client()
 
-    with tempfile.TemporaryDirectory(prefix="qirale-satellite-refresh-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="satellite-refresh-") as temp_dir:
         temp_path = Path(temp_dir)
         gp_path = temp_path / "gp.csv"
         satcat_path = temp_path / "satcat.csv"
