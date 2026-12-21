@@ -8,8 +8,8 @@ catalog and the constellation mapping to the configured S3-compatible object sto
 The mapping data is defined in `scripts/constellation_data.py`; regenerate the
 checked-in CSV with `python -m scripts.constellation_data` when editing it.
 The public object paths must resolve at
-`https://dns.qirale.com/data/satellites/catalog.csv` and
-`https://dns.qirale.com/data/satellites/constellations.csv`.
+`https://cdn.qirale.com/data/satellites/catalog.csv` and
+`https://cdn.qirale.com/data/satellites/constellations.csv`.
 
 ## Vercel environment variables
 
