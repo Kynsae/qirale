@@ -1,6 +1,6 @@
 import { httpResource } from "@angular/common/http";
 import { Service } from "@angular/core";
-import { publicAssetUrl } from "../../../core/utils/public-asset-url";
+import { satelliteDataUrl } from "../../../core/utils/satellite-data-url";
 import { parseConstellationCatalogCsv } from "./parse-constellation-catalog-csv";
 
 /**
@@ -9,7 +9,7 @@ import { parseConstellationCatalogCsv } from "./parse-constellation-catalog-csv"
 @Service()
 export class ConstellationCatalogData {
     readonly catalog = httpResource.text(
-        () => publicAssetUrl("data/satellites/constellations.csv"),
+        () => satelliteDataUrl("constellations.csv"),
         {
             defaultValue: [],
             parse: parseConstellationCatalogCsv

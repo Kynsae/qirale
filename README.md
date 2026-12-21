@@ -37,6 +37,7 @@ The app uses satellite data from Space-Track and map data from Natural Earth.
 
 - [Space-Track SATCAT data](https://www.space-track.org/basicspacedata/query/class/satcat/format/csv)
 - [Space-Track GP data](https://www.space-track.org/basicspacedata/query/class/gp/format/csv)
+- [Satellite data refresh setup](docs/satellite-data-refresh.md) describes the scheduled Vercel refresh and storage configuration.
 - Natural Earth 1:50m [Admin 0 countries](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/)
   and [populated places](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-populated-places/)
   provide map geometry and labels. Natural Earth data are in the public domain
