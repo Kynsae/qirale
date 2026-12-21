@@ -1,5 +1,4 @@
 import {
-    afterRenderEffect,
     Component,
     computed,
     DestroyRef,
@@ -8,7 +7,6 @@ import {
     inject,
     input,
     output,
-    signal,
     viewChild
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -35,11 +33,7 @@ import { OrbitPredictionMenu } from "../../shared/context-menu/orbit-prediction-
 import { ORBIT_PREDICTION_DEFAULT_REVOLUTIONS } from "../map-view/engine/orbit/satellite-position.model";
 import { ColorizeMenu } from "../../shared/context-menu/colorize-menu/colorize-menu";
 import { ColorizeStore } from "../map-view/colorize/colorize.store";
-import {
-    GRADIENT_COLORS,
-    formatColorizeValue,
-    type CategoryLegend
-} from "../map-view/colorize/colorize";
+import { GRADIENT_COLORS, formatColorizeValue } from "../map-view/colorize/colorize";
 import { GradientBar } from "../../shared/components/gradient-bar/gradient-bar";
 
 /**
@@ -68,14 +62,12 @@ export class MapControls {
     private readonly doc = inject(DOCUMENT);
     private readonly userLocationManager = inject(UserLocationManager);
     private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>("searchInput");
-    private readonly swatchTrack = viewChild<ElementRef<HTMLElement>>("swatchTrack");
     protected readonly satellitePositions = inject(SatellitePositionStore);
     protected readonly satelliteCatalog = inject(SatelliteCatalogStore);
     protected readonly colorize = inject(ColorizeStore);
     protected readonly colorizeSelection = this.colorize.selection;
     protected readonly GRADIENT_COLORS = GRADIENT_COLORS;
     protected readonly formatColorizeValue = formatColorizeValue;
-    private readonly formatCount = new Intl.NumberFormat("en").format;
     protected readonly mapApi = inject(MapApi);
     private readonly polarPlotCamera = inject(PolarPlotCamera);
     protected readonly simulationClockManager = inject(SimulationClockManager);
@@ -90,7 +82,6 @@ export class MapControls {
      * SIGNALS
      */
     protected readonly currentView = computed<MapControlView>(() => this.mapApi.activeView());
-    protected readonly swatchWidth = signal<number | null>(null);
     protected readonly hasUserLocation = computed(
         () => this.userLocationManager.location() !== null
     );
@@ -117,23 +108,6 @@ export class MapControls {
      * Creates a new map controls instance.
      */
     constructor() {
-        afterRenderEffect({
-            read: (onCleanup) => {
-                this.colorize.colorization().categories;
-                const track = this.swatchTrack()?.nativeElement;
-                if (!track) return;
-
-                this.swatchWidth.set(track.getBoundingClientRect().width);
-                if (typeof ResizeObserver === "undefined") return;
-
-                const observer = new ResizeObserver(([entry]) => {
-                    this.swatchWidth.set(entry.contentRect.width);
-                });
-                observer.observe(track);
-                onCleanup(() => observer.disconnect());
-            }
-        });
-
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((event) => this.onGlobalKeydown(event));
@@ -194,16 +168,6 @@ export class MapControls {
     protected onMapToolMouseEnter(event: MouseEvent, text: string): void {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
         this.tooltipManager.show(text, rect, TooltipAlignment.BOTTOM);
-    }
-
-    protected onCategorySwatchEnter(event: MouseEvent, category: CategoryLegend): void {
-        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        const count = `${this.formatCount(category.count)} ${category.count === 1 ? "OBJECT" : "OBJECTS"}`;
-        this.tooltipManager.show(`${category.label}\n${count}`, rect, TooltipAlignment.BOTTOM);
-    }
-
-    protected onCategorySwatchLeave(): void {
-        this.tooltipManager.hide();
     }
 
     /**
