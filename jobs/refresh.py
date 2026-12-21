@@ -14,11 +14,10 @@ import requests
 from botocore.config import Config
 from vercel.schedules import ScheduleMetadata, schedule
 
+from scripts.constellation_data import write_constellations_csv
 from scripts.merge_satellite_data import build_output
 
 LOGGER = logging.getLogger(__name__)
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CONSTELLATIONS_PATH = PROJECT_ROOT / "public" / "data" / "satellites" / "constellations.csv"
 SPACE_TRACK_BASE_URL = "https://www.space-track.org"
 SATELLITE_DATA_KEY_PREFIX = os.environ.get("S3_KEY_PREFIX", "data/satellites").strip("/")
 CSV_CACHE_CONTROL = "public, max-age=300, s-maxage=300"
@@ -119,6 +118,8 @@ def refresh_satellite_data() -> dict[str, int]:
         gp_path = temp_path / "gp.csv"
         satcat_path = temp_path / "satcat.csv"
         catalog_path = temp_path / "catalog.csv"
+        constellations_path = temp_path / "constellations.csv"
+        write_constellations_csv(constellations_path)
 
         with create_space_track_session() as session:
             gp_url, gp_required_fields = DATASETS["gp.csv"]
@@ -136,7 +137,7 @@ def refresh_satellite_data() -> dict[str, int]:
             gp_path,
             satcat_path,
             catalog_path,
-            CONSTELLATIONS_PATH,
+            constellations_path,
         )
         if catalog_rows == 0 or not catalog_path.is_file() or catalog_path.stat().st_size == 0:
             raise ValueError("The merge produced an empty satellite catalog")
@@ -145,7 +146,7 @@ def refresh_satellite_data() -> dict[str, int]:
         publish_file(
             s3,
             bucket,
-            CONSTELLATIONS_PATH,
+            constellations_path,
             f"{SATELLITE_DATA_KEY_PREFIX}/constellations.csv",
         )
         publish_file(
