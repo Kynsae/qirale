@@ -1,4 +1,4 @@
-![QIRALE](public/seo/banner.webp)
+![QIRALE](docs/images/banner.webp)
 
 <div align="center">
   <h1>
@@ -11,7 +11,7 @@
 </div>
 
 
-<br>![QIRALE](public/seo/app.png)
+<br>![QIRALE](docs/images/app.png)
 
 
 ## About The Project
