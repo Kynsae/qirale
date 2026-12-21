@@ -17,8 +17,8 @@
 ## About The Project
 
 - <b>Explore three views</b>
-<br>
 Switch between a 3D globe, a flat world map, and a polar sky plot.
+<br>
 
 - <b>Find objects fast</b>
 <br>
