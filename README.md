@@ -1,6 +1,17 @@
-# Qirale
+![QIRALE](public/seo/banner.webp)
 
-An Angular satellite viewer with native WebGL2 map and globe rendering.
+<div align="center">
+  <h1>
+    QIRALE
+  </h1>
+
+  <p>An Angular satellite viewer with native WebGL2 map and globe rendering.</p>
+</div>
+
+
+## Features
+
+
 
 ## Project layout
 
