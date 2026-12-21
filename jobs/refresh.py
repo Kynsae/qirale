@@ -15,8 +15,8 @@ import requests
 from botocore.config import Config
 from vercel.schedules import ScheduleMetadata, schedule
 
-from scripts.constellation_data import write_constellations_csv
-from scripts.merge_satellite_data import build_output
+from .constellation_data import write_constellations_csv
+from .merge_satellite_data import build_output
 
 LOGGER = logging.getLogger(__name__)
 SPACE_TRACK_BASE_URL = "https://www.space-track.org"

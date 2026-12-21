@@ -1,7 +1,7 @@
 """Constellation mappings and CSV generation for the app and refresh job.
 
 Keep the checked-in public CSV generated from this module with:
-    python -m scripts.constellation_data
+    python -m jobs.constellation_data
 """
 
 from __future__ import annotations

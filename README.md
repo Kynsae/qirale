@@ -15,7 +15,7 @@ An Angular satellite viewer with native WebGL2 map and globe rendering.
 - `public/shaders/` contains the GLSL vertex and fragment shaders.
 - `data/space-track/` contains the GP and SATCAT inputs used to generate the app's compact satellite catalog; these source files are not copied into production builds.
 - `data/natural-earth/` contains the Natural Earth source DBFs used to generate map labels; they are not copied into production builds.
-- `scripts/merge_satellite_data.py` generates the satellite catalog from the Space-Track GP and SATCAT CSV files.
+- `jobs/merge_satellite_data.py` generates the satellite catalog from the Space-Track GP and SATCAT CSV files.
 - `scripts/generate_map_labels.py` generates the map-label CSVs from the Natural Earth populated-places and country DBFs.
 - [`docs/map-data.md`](docs/map-data.md) describes the map-label conversion pipeline and how to reproduce its datasets.
 

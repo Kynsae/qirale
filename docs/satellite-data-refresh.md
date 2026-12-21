@@ -3,10 +3,10 @@
 Vercel runs the private Python schedule `satellite-data.daily-refresh` from
 `jobs/refresh.py` once daily, scheduled for 18:23 UTC. Vercel may start it within
 the scheduler's jitter window. It fetches the latest Space-Track GP and
-SATCAT CSV files, runs `scripts/merge_satellite_data.py`, then uploads the generated
+SATCAT CSV files, runs `jobs/merge_satellite_data.py`, then uploads the generated
 catalog and the constellation mapping to the configured S3-compatible object store.
-The mapping data is defined in `scripts/constellation_data.py`; regenerate the
-checked-in CSV with `python -m scripts.constellation_data` when editing it.
+The mapping data is defined in `jobs/constellation_data.py`; regenerate the
+checked-in CSV with `python -m jobs.constellation_data` when editing it.
 The public object paths must resolve at
 `https://cdn.qirale.com/data/satellites/catalog.csv` and
 `https://cdn.qirale.com/data/satellites/constellations.csv`.
