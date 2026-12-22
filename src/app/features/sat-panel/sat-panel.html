@@ -12,8 +12,10 @@
             @if (hasPreviewModel()) {
                 <img
                     (click)="openSatelliteModelView()"
+                    (error)="onPreviewImageError()"
                     class="preview__model"
-                    src="images/satellite-model-preview.png"
+                    [src]="previewImageSource()"
+                    [alt]="(_satellite()?.name ?? 'Satellite') + ' model preview'"
                 />
                 <p class="preview__label">OPEN 3D MODEL</p>
             }

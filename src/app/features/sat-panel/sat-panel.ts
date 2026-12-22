@@ -18,6 +18,7 @@ import { TimeSlider } from "../../shared/components/time-slider/time-slider";
 import { SatInlineProperty } from "../../shared/components/sat-inline-property/sat-inline-property";
 import { SatelliteModelViewManager } from "../sat-model-view/satellite-model-view-manager";
 import { resolveSatelliteModelSource } from "../sat-model-view/satellite-model/satellite-model.asset";
+import { publicAssetUrl } from "../../core/utils/public-asset-url";
 import { TooltipAlignment, TooltipManager } from "../../core/services/tooltip-manager";
 import { Button } from "../../shared/components/button/button";
 import { UserLocationManager } from "../../core/services/user-location-manager";
@@ -89,10 +90,26 @@ export class SatPanel implements AfterViewInit, OnDestroy {
 
     protected readonly satelliteTitleVisible = signal(true);
 
-    protected readonly hasPreviewModel = computed(() => {
+    private readonly modelPreviewSource = computed(() => {
         const satellite = this._satellite();
-        return satellite !== null && resolveSatelliteModelSource(satellite) !== null;
+        const modelSource = resolveSatelliteModelSource(satellite);
+        if (!modelSource) return null;
+
+        const modelName = modelSource
+            .slice(modelSource.lastIndexOf("/") + 1)
+            .replace(/\.glb$/i, "");
+        return publicAssetUrl(`data/satellites/previews/${modelName}.png`);
     });
+
+    protected readonly previewImageSource = linkedSignal(() => this.modelPreviewSource());
+    protected readonly hasPreviewModel = computed(() => this.modelPreviewSource() !== null);
+
+    protected onPreviewImageError(): void {
+        const fallbackSource = publicAssetUrl("images/satellite-model-preview.png");
+        if (this.previewImageSource() !== fallbackSource) {
+            this.previewImageSource.set(fallbackSource);
+        }
+    }
 
     public ngAfterViewInit(): void {
         this.titleVisibilityObserver = new IntersectionObserver(
