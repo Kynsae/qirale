@@ -98,7 +98,7 @@ export class SatPanel implements AfterViewInit, OnDestroy {
         const modelName = modelSource
             .slice(modelSource.lastIndexOf("/") + 1)
             .replace(/\.glb$/i, "");
-        return publicAssetUrl(`data/satellites/previews/${modelName}.png`);
+        return publicAssetUrl(`data/satellites/previews/${modelName}.webp`);
     });
 
     protected readonly previewImageSource = linkedSignal(() => this.modelPreviewSource());
