@@ -2,6 +2,10 @@ import type { MapCameraView } from "./map-camera";
 import { mercatorY } from "../geometry/projection";
 import { createShaderProgram } from "./shader-program";
 import { WebGLBindings } from "./webgl-bindings";
+import GRID_GLOBE_VERTEX_SHADER from "@shaders/grid-globe.vert.glsl";
+import GRID_GLOBE_FRAGMENT_SHADER from "@shaders/grid-globe.frag.glsl";
+import GRID_MERCATOR_VERTEX_SHADER from "@shaders/grid-mercator.vert.glsl";
+import GRID_MERCATOR_FRAGMENT_SHADER from "@shaders/grid-mercator.frag.glsl";
 
 const GRID_INTERVAL_LEVELS_DEGREES = [5, 10, 15, 20, 30, 45, 90];
 const GRID_TARGET_SPACING_CSS_PIXELS = 280;
@@ -10,86 +14,6 @@ const GRID_MIN_LONGITUDE_DEGREES = -180;
 const GRID_MAX_LONGITUDE_DEGREES = 180;
 const GRID_MAX_LATITUDE_DEGREES = 85;
 const GRID_COLOR: [number, number, number, number] = [1, 1, 1, 0.2];
-
-const GRID_GLOBE_VERTEX_SHADER = `#version 300 es
-precision highp float;
-
-layout(location = 0) in vec3 a_spherePosition;
-layout(location = 1) in vec2 a_lineData;
-uniform mat3 u_rotation;
-uniform vec2 u_globeScale;
-uniform vec2 u_centerOffset;
-out float v_viewDepth;
-out float v_dashPosition;
-flat out float v_isSolid;
-
-void main() {
-  vec3 viewPoint = u_rotation * a_spherePosition;
-  v_viewDepth = viewPoint.z;
-  v_dashPosition = a_lineData.x;
-  v_isSolid = a_lineData.y;
-  gl_Position = vec4(
-    viewPoint.x * u_globeScale.x + u_centerOffset.x,
-    viewPoint.y * u_globeScale.y + u_centerOffset.y,
-    0.0,
-    1.0
-  );
-}`;
-
-const GRID_GLOBE_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-in float v_viewDepth;
-in float v_dashPosition;
-flat in float v_isSolid;
-uniform vec4 u_color;
-uniform float u_dashPeriod;
-out vec4 outColor;
-
-void main() {
-  if (v_viewDepth < 0.0) discard;
-  if (v_isSolid < 0.5 && mod(v_dashPosition, u_dashPeriod) > u_dashPeriod * 0.65) discard;
-  outColor = u_color;
-}`;
-
-const GRID_MERCATOR_VERTEX_SHADER = `#version 300 es
-precision highp float;
-
-layout(location = 0) in vec2 a_mapPosition;
-layout(location = 1) in vec2 a_lineData;
-uniform vec2 u_mapScale;
-uniform vec2 u_centerOffset;
-uniform vec2 u_center;
-uniform float u_centerMercatorY;
-uniform float u_wrapOffset;
-out float v_dashPosition;
-flat out float v_isSolid;
-
-void main() {
-  float relativeLongitude = a_mapPosition.x + u_wrapOffset - u_center.x;
-  v_dashPosition = a_lineData.x;
-  v_isSolid = a_lineData.y;
-  gl_Position = vec4(
-    relativeLongitude * u_mapScale.x + u_centerOffset.x,
-    (a_mapPosition.y - u_centerMercatorY) * u_mapScale.y + u_centerOffset.y,
-    0.0,
-    1.0
-  );
-}`;
-
-const GRID_MERCATOR_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-in float v_dashPosition;
-flat in float v_isSolid;
-uniform vec4 u_color;
-uniform float u_dashPeriod;
-out vec4 outColor;
-
-void main() {
-  if (v_isSolid < 0.5 && mod(v_dashPosition, u_dashPeriod) > u_dashPeriod * 0.65) discard;
-  outColor = u_color;
-}`;
 
 /**
  * Describes the grid positions contract.

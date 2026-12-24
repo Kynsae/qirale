@@ -39,6 +39,9 @@
                                 "output": "assets/draco"
                             }
                         ],
+                        "loader": {
+                            ".glsl": "text"
+                        },
                         "styles": ["src/styles.scss"]
                     },
                     "configurations": {
