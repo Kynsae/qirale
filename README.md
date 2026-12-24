@@ -11,7 +11,7 @@
 </div>
 
 
-<br>![QIRALE](docs/images/app.png)
+<br>![QIRALE](docs/images/app.mp4)
 
 
 ## About The Project
