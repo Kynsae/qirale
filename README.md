@@ -11,7 +11,7 @@
 </div>
 
 
-<br>![QIRALE](docs/images/app.webp)
+<br>![QIRALE](docs/images/app_1.webp)
 
 
 ## About The Project
@@ -34,6 +34,15 @@
 
 - <b>Explore re-entry estimates: </b>For a selected object with a predicted decay. TDM
 
+
+## Decay Prediction
+
+![Impact Prediction](docs/images/app_2.webp)
+
+
+## 3D Models
+
+![Satellite 3D Models](docs/images/app_3.webp)
 
 ## Run Locally
 
