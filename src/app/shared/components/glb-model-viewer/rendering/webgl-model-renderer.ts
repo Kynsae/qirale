@@ -14,10 +14,10 @@ const MAX_RENDER_PIXEL_RATIO = 1.5;
 const GUIDE_SCREEN_VERTICAL_OFFSET_NDC = 0.06;
 const GUIDE_RADIUS_NORMALIZED = 0.9;
 const GUIDE_MIN_SCREEN_CENTER_Y = -0.7;
-const MATERIAL_OPACITY_SCALE = 0.35;
+const MATERIAL_OPACITY_SCALE = 0.4;
 const CREASE_THRESHOLD_DEGREES = 180;
 const LINE_ART_RENDER_OPTIONS = { preserveState: false, maxCoverage: true } as const;
-const REVEAL_DURATION_MS = 2000;
+const REVEAL_DURATION_MS = 1900;
 
 /**
  * Describes the gpu mesh contract.
