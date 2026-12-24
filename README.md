@@ -11,38 +11,43 @@
 </div>
 
 
-<br>![QIRALE](docs/images/app_1.webp)
-
-
 ## About The Project
 
-- <b>Explore three views: </b>Switch between a 3D globe, a flat world map, and a polar sky plot.
+### Follow and predict orbits
+Follow a selected object across the map or globe, and draw its predicted path.
+
+![QIRALE](docs/images/app_1.webp)
+
+### Compare the catalog
+Color satellites by categories or by values such as altitude and speed. Legends show categories and numeric ranges.
+
+![Colorize](docs/images/app_5.webp)
+
+### Decay Prediction (BETA)
+For a selected object with a predicted decay.
+
+![Impact Prediction](docs/images/app_2.webp)
+
+### 3D Models
+See some satellites in 3D inside your browser.
+
+![Satellite 3D Models](docs/images/app_3.webp)
+
+### Skymap
+See satellites above the horizon at your location with polar sky plot.
+
+![Skymap](docs/images/app_4.webp)
+
+
+### And More
 
 - <b>Find objects fast: </b>Search by name or COSPAR and NORAD identifiers. Filter, Sort.
 
 - <b>Move through time: </b>Choose a simulation date and time, change speed, or reset to now.
 
-- <b>Follow and predict orbits: </b>Follow a selected object across the map or globe, and draw its predicted path.
-
 - <b>Detailed object data: </b>Find as much information you may want to for each object.
 
-- <b>Check local passes: </b>See satellites above the horizon at your location with polar sky plot.
-
-- <b>Compare the catalog: </b>Color satellites by categories or by values such as altitude and speed. Legends show categories and numeric ranges.
-
 - <b>Customize map layers: </b>Toggle satellite coverage, the coordinate grid, sunlight, and geographic labels to add context to the globe and map.
-
-- <b>Explore re-entry estimates: </b>For a selected object with a predicted decay. TDM
-
-
-## Decay Prediction
-
-![Impact Prediction](docs/images/app_2.webp)
-
-
-## 3D Models
-
-![Satellite 3D Models](docs/images/app_3.webp)
 
 ## Run Locally
 
