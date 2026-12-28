@@ -1,8 +1,5 @@
 import type { LineArtMesh } from "./types.js";
 
-/**
- * Provides the value value.
- */
 export const EDGE_INSTANCE_FLOATS = 14;
 
 /**

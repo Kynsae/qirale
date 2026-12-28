@@ -11,9 +11,6 @@ import {
 } from "./polygon-topology";
 import { mercatorY } from "./projection";
 
-/**
- * CONSTANTS
- */
 const MESH_SIMPLIFICATION_TOLERANCE = 0.0001;
 const GLOBE_TESSELLATION_DIVISIONS = 1;
 const GLOBE_TESSELLATION_THRESHOLD_RADIANS = (10 * Math.PI) / 180;
@@ -482,7 +479,6 @@ function interpolatePoint(a: GeoPoint, b: GeoPoint, fraction: number): GeoPoint 
 
 /**
  * Checks whether a polygon ring encloses the south pole.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function isSouthPolarCap(ring: GeoPoint[]): boolean {
     if (ring.length < 4) return false;

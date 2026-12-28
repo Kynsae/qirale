@@ -1,11 +1,5 @@
 import type { GeoPoint } from "./map-geometry.model";
 
-/**
- * CONSTANTS
- */
-/**
- * Provides the value value.
- */
 export const GEOMETRY_EPSILON = 1e-10;
 
 /**

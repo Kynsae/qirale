@@ -8,9 +8,6 @@ import {
     unwrapRing
 } from "../geometry/polygon-topology";
 
-/**
- * CONSTANTS
- */
 const SHAPEFILE_HEADER_BYTES = 100;
 const POLYGON_SHAPE_TYPE = 5;
 

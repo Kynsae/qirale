@@ -26,9 +26,6 @@ export type SatelliteSort = {
     direction: "ASC" | "DESC";
 } | null;
 
-/**
- * CONSTANTS
- */
 const EMPTY_SATELLITES: readonly Satellite[] = [];
 const EMPTY_FILTERS: SatelliteFilters = {
     networks: [],

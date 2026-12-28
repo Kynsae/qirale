@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from "@angular/core";
 import { SimulationClockManager } from "../../../core/services/simulation-clock-manager";
 import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 import { NumericInput } from "../../components/numeric-input/numeric-input";
+import { clamp } from "../../../core/utils/math";
 
 /**
  * Defines the date picker menu class.
@@ -128,14 +129,6 @@ function daysInMonth(year: number, month: number): number {
 }
 
 /**
- * Clamps a value between its minimum and maximum bounds.
- * @param value - Value to use for this operation.
- */
-function clamp(value: number, minimum: number, maximum: number): number {
-    return Math.max(minimum, Math.min(value, maximum));
-}
-
-/**
  * Shifts a UTC timestamp by the requested number of years.
  * @param date - Date used by this operation.
  */
@@ -223,7 +216,6 @@ function getAllowedDayRange(
 
 /**
  * Checks whether the date precedes the requested month and day.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function isBeforeMonthAndDay(month: number, day: number, boundary: Date): boolean {
     return (
@@ -234,7 +226,6 @@ function isBeforeMonthAndDay(month: number, day: number, boundary: Date): boolea
 
 /**
  * Checks whether the date follows the requested month and day.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function isAfterMonthAndDay(month: number, day: number, boundary: Date): boolean {
     return (

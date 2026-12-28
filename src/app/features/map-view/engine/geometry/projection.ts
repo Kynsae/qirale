@@ -1,10 +1,4 @@
-/**
- * CONSTANTS
- */
 // Latitude clamp in degrees; this value projects to Mercator Y = ±π.
-/**
- * Provides the value value.
- */
 export const MERCATOR_MAX_LATITUDE = 85.0511287798066;
 const WGS84_SEMI_MAJOR_AXIS_KM = 6378.137;
 const WGS84_SEMI_MINOR_AXIS_KM = 6356.7523142;

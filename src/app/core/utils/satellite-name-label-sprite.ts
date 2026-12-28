@@ -1,18 +1,6 @@
-/**
- * Provides the value value.
- */
 export const SATELLITE_NAME_LABEL_FONT_SIZE_CSS_PIXELS = 11;
-/**
- * Provides the value value.
- */
 export const SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS = 4;
-/**
- * Provides the value value.
- */
 export const SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS = 12;
-/**
- * Provides the value value.
- */
 export const SATELLITE_NAME_LABEL_POSITION_OFFSET_CSS_PIXELS =
     SATELLITE_NAME_LABEL_OFFSET_CSS_PIXELS - SATELLITE_NAME_LABEL_PADDING_CSS_PIXELS;
 

@@ -113,9 +113,6 @@ export const ORBIT_PREDICTION_MAX_REVOLUTIONS = 9;
 export const ORBIT_PREDICTION_DEFAULT_REVOLUTIONS = 1;
 
 /**
- * CONSTANTS
- */
-/**
  * Stride used for satellite orbit position data.
  */
 export const SATELLITE_ORBIT_POSITION_STRIDE = 5;
@@ -199,59 +196,26 @@ export type SatellitePropagationResponse =
     | { type: "error"; catalogRevision: number; message: string };
 
 /**
- * CONSTANTS
- */
-/**
  * Packed orbital field indexes transferred from the satellite CSV-backed model.
  */
 export const ORBIT_EPOCH = 0;
-/**
- * Provides the value value.
- */
 export const ORBIT_MEAN_MOTION = 1;
-/**
- * Provides the value value.
- */
 export const ORBIT_ECCENTRICITY = 2;
-/**
- * Provides the value value.
- */
 export const ORBIT_INCLINATION = 3;
-/**
- * Provides the value value.
- */
 export const ORBIT_RA_OF_ASC_NODE = 4;
-/**
- * Provides the value value.
- */
 export const ORBIT_ARG_OF_PERICENTER = 5;
-/**
- * Provides the value value.
- */
 export const ORBIT_MEAN_ANOMALY = 6;
-/**
- * Provides the value value.
- */
 export const ORBIT_BSTAR = 7;
-/**
- * Provides the value value.
- */
 export const ORBIT_NORAD_ID = 8;
 /**
  * Stride used for orbital element data.
  */
 export const ORBITAL_ELEMENT_STRIDE = 9;
-/**
- * Provides the value value.
- */
 export const SATELLITE_POSITION_SAMPLE_COUNT = 24;
 /**
  * Each sample stores globe xyz and unwrapped longitude; Mercator y values follow in a separate block.
  */
 export const SATELLITE_POSITION_SAMPLE_STRIDE = 4;
-/**
- * Provides the value value.
- */
 export const SATELLITE_POSITION_MERCATOR_OFFSET =
     SATELLITE_POSITION_SAMPLE_COUNT * SATELLITE_POSITION_SAMPLE_STRIDE;
 /**

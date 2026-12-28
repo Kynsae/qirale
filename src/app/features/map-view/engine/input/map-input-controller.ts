@@ -1,6 +1,3 @@
-/**
- * CONSTANTS
- */
 const INERTIA_DECAY_TIME_MS = 300;
 const MIN_INERTIA_SPEED = 0.015;
 const MAX_INERTIA_SPEED = 2.5;

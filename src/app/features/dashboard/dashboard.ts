@@ -7,7 +7,6 @@ import { SearchPanel } from "../satellite-catalog/components/search-panel/search
 import { SatPanel } from "../sat-panel/sat-panel";
 import { SatellitePositionStore } from "../map-view/state/satellite-position.store";
 import { MapControls } from "../map-controls/map-controls";
-import { MenuBar } from "../menu-bar/menu-bar";
 import { PolarPlotView } from "../polar-plot-view/polar-plot-view";
 import { MapApi } from "../map-view/state/map-api";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
@@ -18,7 +17,7 @@ import type { Satellite } from "../../core/models/satellite/satellite.model";
  * Defines the dashboard class.
  */
 @Component({
-    imports: [MapView, PolarPlotView, SearchPanel, SatPanel, MapControls, MenuBar],
+    imports: [MapView, PolarPlotView, SearchPanel, SatPanel, MapControls],
     selector: "app-dashboard",
     styleUrl: "./dashboard.scss",
     templateUrl: "./dashboard.html"

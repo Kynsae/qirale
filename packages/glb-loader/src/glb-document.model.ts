@@ -1,14 +1,5 @@
-/**
- * Provides the value value.
- */
 export const DRACO_EXTENSION_NAME = "KHR_draco_mesh_compression" as const;
-/**
- * Provides the value value.
- */
 export const WEBP_TEXTURE_EXTENSION_NAME = "EXT_texture_webp" as const;
-/**
- * Provides the value value.
- */
 export const TRIANGLES_PRIMITIVE_MODE = 4;
 
 /**

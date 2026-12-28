@@ -1,4 +1,5 @@
 import { OrbitCamera } from "./orbit-camera";
+import { clamp } from "../../../../core/utils/math";
 
 /**
  * Describes the pointer position contract.
@@ -360,12 +361,4 @@ export class OrbitControls {
         if (!first || !second) return 0;
         return Math.hypot(first.x - second.x, first.y - second.y);
     }
-}
-
-/**
- * Clamps a value between its minimum and maximum bounds.
- * @param value - Value to use for this operation.
- */
-function clamp(value: number, minimum: number, maximum: number): number {
-    return Math.max(minimum, Math.min(maximum, value));
 }

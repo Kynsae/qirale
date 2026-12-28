@@ -114,7 +114,6 @@ export function serializeGpsCoordinates([latitude, longitude]: GPSCoordinates): 
 
 /**
  * Unwraps longitudes so adjacent coordinates remain continuous.
- * @param value - Value to use for this operation.
  */
 function unwrapCoordinates(value: string): string {
     if (value.startsWith("[") && value.endsWith("]")) return value.slice(1, -1).trim();
@@ -132,7 +131,6 @@ function unwrapCoordinates(value: string): string {
 
 /**
  * Parses decimal coordinate.
- * @param value - Value to use for this operation.
  */
 function parseDecimalCoordinate(
     value: string,

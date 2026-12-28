@@ -62,7 +62,6 @@ export class OrbitCamera {
 
     /**
      * Checks whether the camera has finished moving.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get isSettled(): boolean {
         return (

@@ -1,6 +1,3 @@
-/**
- * Provides the value value.
- */
 export const SATELLITE_APPEARANCE = Object.freeze({
     pointSizeCssPixels: Object.freeze({ selected: 10, emphasized: 2.5, deemphasized: 1.5 }),
     opacity: Object.freeze({ selected: 1.0, emphasized: 0.6, deemphasized: 0.15 }),

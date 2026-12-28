@@ -68,7 +68,6 @@ export function normalizeOptions(
 
 /**
  * Validates opacity.
- * @param value - Value to use for this operation.
  */
 function validateOpacity(name: string, value: number): void {
     if (!Number.isFinite(value) || value < 0 || value > 1) {

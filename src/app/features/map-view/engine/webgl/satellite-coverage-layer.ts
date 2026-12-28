@@ -43,7 +43,6 @@ export class SatelliteCoverageLayer {
 
     /**
      * Checks whether the coverage layer is visible.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get isVisible(): boolean {
         return this.opacity > 0;

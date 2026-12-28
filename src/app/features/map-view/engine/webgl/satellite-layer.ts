@@ -21,16 +21,14 @@ import {
 import { findSatellitePositionIndex } from "../orbit/satellite-position-index";
 import { earthFixedToMercator, latitudeFromMercatorY, mercatorY } from "../geometry/projection";
 import type { MapShaderSources } from "../assets/map-assets.model";
-import { clamp, type MapCameraView } from "./map-camera";
+import type { MapCameraView } from "./map-camera";
+import { clamp } from "../../../../core/utils/math";
 import type { SatelliteCoveragePosition } from "./satellite-coverage-layer";
 import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
 import { SATELLITE_APPEARANCE, getSatelliteParticleAppearance } from "../satellite-appearance";
 import type { SatelliteDecayPrediction } from "../../../satellite-decay/satellite-decay.model";
 
-/**
- * CONSTANTS
- */
 const SATELLITE_APPEARANCE_SMOOTHING_MS = 200;
 const SATELLITE_HOVER_HIT_RADIUS_CSS_PIXELS = 15;
 const SATELLITE_HOVER_RING_GAP_CSS_PIXELS = SATELLITE_APPEARANCE.hoverRing.gapCssPixels;
@@ -193,7 +191,6 @@ export class SatelliteLayer {
 
     /**
      * Checks whether the rendering resources are ready.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get isReady(): boolean {
         return Boolean(this.satelliteProgram && this.orbitProgram);
@@ -201,7 +198,6 @@ export class SatelliteLayer {
 
     /**
      * Checks whether satellites is available.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get hasSatellites(): boolean {
         return this.satelliteCount > 0;
@@ -209,7 +205,6 @@ export class SatelliteLayer {
 
     /**
      * Checks whether selected orbit is available.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get hasSelectedOrbit(): boolean {
         return (
@@ -220,7 +215,6 @@ export class SatelliteLayer {
 
     /**
      * Checks whether active animations is available.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get hasActiveAnimations(): boolean {
         return this.appearanceAnimationActive;
@@ -2153,7 +2147,6 @@ function interpolateOrbitComponent(
 
 /**
  * Applies smoothstep interpolation to a normalized value.
- * @param value - Value to use for this operation.
  */
 function smoothstep(value: number): number {
     const clampedValue = clamp(value, 0, 1);

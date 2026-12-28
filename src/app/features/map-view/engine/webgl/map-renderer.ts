@@ -42,9 +42,6 @@ import type {
 } from "../../state/map-api";
 export type { MapViewMode } from "../../models/map-view-mode";
 
-/**
- * CONSTANTS
- */
 const BACKGROUND_COLOR: [number, number, number, number] = [0.0, 0.0, 0.0, 1];
 const SATELLITE_DECAY_AREA_COLOR: [number, number, number, number] = [1, 74 / 255, 33 / 255, 0.3];
 const SATELLITE_DECAY_OUTLINE_COLOR: [number, number, number, number] = [1, 74 / 255, 33 / 255, 0];

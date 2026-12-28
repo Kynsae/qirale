@@ -5,9 +5,6 @@ import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
 import { MAP_BORDER_COLOR } from "./map-colors";
 
-/**
- * CONSTANTS
- */
 const LAND_COLOR: [number, number, number, number] = [0.15, 0.15, 0.15, 1];
 
 /**
@@ -63,7 +60,6 @@ export class MapSurfaceLayer {
 
     /**
      * Checks whether the rendering resources are ready.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get isReady(): boolean {
         return Boolean(

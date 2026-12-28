@@ -70,7 +70,6 @@ export class WebGLBindings {
 
     /**
      * Sets uniform1f.
-     * @param value - Value to use for this operation.
      */
     setUniform1f(program: WebGLProgram, name: string, value: number): void {
         if (!this.shouldSetUniform(program, name, "1f", value)) return;
@@ -79,7 +78,6 @@ export class WebGLBindings {
 
     /**
      * Sets uniform1i.
-     * @param value - Value to use for this operation.
      */
     setUniform1i(program: WebGLProgram, name: string, value: number): void {
         if (!this.shouldSetUniform(program, name, "1i", value)) return;
@@ -104,7 +102,6 @@ export class WebGLBindings {
 
     /**
      * Sets uniform4f.
-     * @param value - Value to use for this operation.
      */
     setUniform4f(
         program: WebGLProgram,
@@ -133,7 +130,6 @@ export class WebGLBindings {
 
     /**
      * Sets uniform matrix3fv.
-     * @param value - Value to use for this operation.
      */
     setUniformMatrix3fv(program: WebGLProgram, name: string, value: Float32Array): void {
         if (!this.shouldSetUniformMatrix3fv(program, name, value)) return;

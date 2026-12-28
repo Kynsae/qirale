@@ -546,7 +546,6 @@ function createRenderLocation(name: string, latitude: number, longitude: number)
 
 /**
  * Checks whether same label view is available.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function hasSameLabelView(previous: MapCameraView | undefined, view: MapCameraView): boolean {
     if (!previous) return false;
@@ -613,7 +612,6 @@ function maximumVisibleCountryRank(zoom: number): number {
 
 /**
  * Checks whether collision is available.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function hasCollision(
     bounds: LabelBounds,

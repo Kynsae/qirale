@@ -1,7 +1,4 @@
 /**
- * CONSTANTS
- */
-/**
  * Canonical list of orbital regime codes used by the application.
  */
 export const ORBITAL_REGIMES = {

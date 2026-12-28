@@ -377,7 +377,6 @@ export function gpsCoordinatesToMapCoordinate(coordinates: GPSCoordinates): MapC
 
 /**
  * Throws an error if the value is not finite.
- * @param value - Value to use for this operation.
  */
 function assertFinite(value: number, name: string): void {
     if (!Number.isFinite(value)) throw new RangeError(`${name} must be a finite number.`);
@@ -385,7 +384,6 @@ function assertFinite(value: number, name: string): void {
 
 /**
  * Throws an error if the value is not positive and finite.
- * @param value - Value to use for this operation.
  */
 function assertPositiveFinite(value: number, name: string): void {
     assertFinite(value, name);

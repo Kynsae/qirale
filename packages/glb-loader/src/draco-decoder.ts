@@ -91,7 +91,6 @@ interface DracoModule {
     DT_FLOAT32: number;
     /**
      * Releases resources held by this object.
-     * @param value - Value to use for this operation.
      */
     destroy(value: object): void;
     /**
@@ -202,7 +201,6 @@ export class DracoDecoder implements DracoMeshDecoder {
 
 /**
  * Normalizes base URL.
- * @param value - Value to use for this operation.
  */
 function normalizeBaseUrl(value: string | URL): URL {
     const baseUrl =

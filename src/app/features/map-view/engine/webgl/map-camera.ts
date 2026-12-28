@@ -1,9 +1,7 @@
 import type { MapViewMode } from "../../models/map-view-mode";
 import { latitudeFromMercatorY, mercatorY, wrapLongitude } from "../geometry/projection";
+import { clamp } from "../../../../core/utils/math";
 
-/**
- * CONSTANTS
- */
 const MERCATOR_LIMIT = Math.PI;
 const MIN_GLOBE_ZOOM = 0.02;
 const MIN_MAP_ZOOM = 1.0;
@@ -106,7 +104,6 @@ export class MapCamera {
 
     /**
      * Checks whether the camera is animating its zoom level.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get isZoomAnimating(): boolean {
         return this.targetZoom !== null;
@@ -114,7 +111,6 @@ export class MapCamera {
 
     /**
      * Checks whether the camera is animating toward a new center.
-     * @returns `true` when the condition holds; otherwise, `false`.
      */
     get isCenterAnimating(): boolean {
         return this.targetCenterLongitude !== null && this.targetCenterLatitude !== null;
@@ -736,14 +732,6 @@ export interface GlobePoint {
 }
 
 /**
- * Clamps a value between its minimum and maximum bounds.
- * @param value - Value to use for this operation.
- */
-export function clamp(value: number, min: number, max: number): number {
-    return Math.max(min, Math.min(max, value));
-}
-
-/**
  * Returns the camera movement sensitivity for globe view.
  */
 function globeMovementSensitivity(zoom: number): number {
@@ -865,7 +853,6 @@ function findGlobeOrientationForPoint(
 
 /**
  * Applies smoothstep interpolation to a normalized value.
- * @param value - Value to use for this operation.
  */
 function smoothstep(value: number): number {
     const clampedValue = clamp(value, 0, 1);

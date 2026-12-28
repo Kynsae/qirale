@@ -5,9 +5,6 @@
 
 import type { SVGPath } from "../models/icon/svg-path.model";
 
-/**
- * Provides the value value.
- */
 export const APP_ICONS = {
     analytics: [
         {

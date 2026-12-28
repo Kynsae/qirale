@@ -1,6 +1,7 @@
 import type { MeshGeometry, MeshTexture } from "@qirale/glb-loader";
 import { LineArtEffect, type LineArtMesh } from "@qirale/line-art";
 import { OrbitCamera } from "./orbit-camera";
+import { clamp } from "../../../../core/utils/math";
 import type { ModelShaderSources } from "./model-shaders";
 import { ModelDepthTarget } from "./model-depth-target";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
@@ -600,13 +601,6 @@ export class WebGLModelRenderer {
         if (!location) throw new Error(`The model shader is missing ${name}.`);
         return location;
     }
-}
-
-/**
- * Clamps a value between its minimum and maximum bounds.
- */
-function clamp(value: number, minimum: number, maximum: number): number {
-    return Math.max(minimum, Math.min(maximum, value));
 }
 
 /**

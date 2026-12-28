@@ -1,18 +1,6 @@
-/**
- * Maps a catalog object type code to the label shown in the result row.
- * @param objectType
- */
+const OBJECT_TYPE_LABELS = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"] as const;
+
+/** Maps a catalog object type code to the label shown in the result row. */
 export function objectTypeLabel(objectType: number): string {
-    switch (objectType) {
-        case 0:
-            return "PAYLOAD";
-        case 1:
-            return "ROCKET BODY";
-        case 2:
-            return "DEBRIS";
-        case 3:
-            return "UNKNOWN";
-        default:
-            return "UNKNOWN";
-    }
+    return OBJECT_TYPE_LABELS[objectType] ?? "UNKNOWN";
 }

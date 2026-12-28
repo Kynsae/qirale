@@ -4,9 +4,6 @@ import { ConstellationCatalogData } from "../../constellation-catalog/data-acces
 import { parseSatelliteCsv, type SatelliteCatalogRecord } from "./parse-satellite-csv";
 import { satelliteDataUrl } from "../../../core/utils/satellite-data-url";
 
-/**
- * CONSTANTS
- */
 const SATELLITE_CSV_PATH = "catalog.csv";
 
 /**

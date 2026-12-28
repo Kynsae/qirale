@@ -90,8 +90,6 @@ export function classifyOrbitalRegime(satellite: OrbitalRegimeInput): OrbitalReg
 
 /**
  * Checks whether the value is a finite number.
- * @param value - Value to use for this operation.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function isFiniteNumber(value: number | null): value is number {
     return value !== null && Number.isFinite(value);
@@ -99,8 +97,6 @@ function isFiniteNumber(value: number | null): value is number {
 
 /**
  * Checks whether the value falls within the requested range.
- * @param value - Value to use for this operation.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function isInRange(value: number | null, minimum: number, maximum: number): value is number {
     return isFiniteNumber(value) && value >= minimum && value <= maximum;
@@ -108,8 +104,6 @@ function isInRange(value: number | null, minimum: number, maximum: number): valu
 
 /**
  * Checks whether the value is greater than the supplied threshold.
- * @param value - Value to use for this operation.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function isGreaterThan(value: number | null, minimum: number): value is number {
     return isFiniteNumber(value) && value > minimum;

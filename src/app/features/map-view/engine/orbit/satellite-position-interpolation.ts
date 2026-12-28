@@ -1,4 +1,5 @@
 import { gstime } from "satellite.js";
+import { clamp } from "../../../../core/utils/math";
 import {
     SATELLITE_ORBIT_POSITION_STRIDE,
     SATELLITE_POSITION_MERCATOR_OFFSET,
@@ -534,12 +535,4 @@ function cross(
  */
 function wrapAngle(angle: number): number {
     return ((((angle + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
-}
-
-/**
- * Clamps a value between its minimum and maximum bounds.
- * @param value - Value to use for this operation.
- */
-function clamp(value: number, minimum: number, maximum: number): number {
-    return Math.max(minimum, Math.min(maximum, value));
 }

@@ -27,9 +27,6 @@ import {
     SATELLITE_POSITION_STRIDE
 } from "./satellite-position.model";
 
-/**
- * CONSTANTS
- */
 const POSITION_UPDATE_INTERVAL_MS = 2000;
 // Keep periodic propagation from trying to run faster than 20 times per second.
 const MAX_SIMULATION_UPDATE_STEP_MS = 50_000;
@@ -878,7 +875,6 @@ function stopRuntime(): void {
 
 /**
  * Checks whether satellite propagation is paused.
- * @returns `true` when the condition holds; otherwise, `false`.
  */
 function isPropagationPaused(): boolean {
     return documentUpdatesPaused || !simulationPlaying;

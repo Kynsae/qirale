@@ -1,8 +1,5 @@
 import { Service, computed, signal } from "@angular/core";
 
-/**
- * Provides the value value.
- */
 export const APP_LOAD_TASK_IDS = {
     satelliteCatalog: "satellite-catalog",
     mapAssets: "map-assets"

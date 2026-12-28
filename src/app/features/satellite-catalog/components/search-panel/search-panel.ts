@@ -61,9 +61,6 @@ type SortOption = {
     field: "name" | "launchDate";
 };
 
-/**
- * CONSTANTS
- */
 const FILTER_GROUPS: readonly FilterGroup[] = [
     {
         label: "object type",

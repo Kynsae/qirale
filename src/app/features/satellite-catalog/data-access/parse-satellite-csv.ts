@@ -7,9 +7,6 @@ import {
 import { objectTypeLabel } from "../../../core/utils/mapping";
 import { parseCsvRows } from "../../../core/utils/parse-csv-rows";
 
-/**
- * CONSTANTS
- */
 const SATELLITE_COLUMNS = [
     "COSPAR_ID",
     "NORAD_ID",
@@ -127,7 +124,6 @@ export function parseSatelliteCsv(csvData: string): SatelliteCatalogRecord[] {
 
 /**
  * Returns the normalized satellite network value.
- * @param value - Value to use for this operation.
  */
 function constellationIdValue(value: string, csvRowNumber: number): number | null {
     if (!value) return null;
@@ -143,7 +139,6 @@ function constellationIdValue(value: string, csvRowNumber: number): number | nul
 
 /**
  * Returns the normalized satellite type value.
- * @param value - Value to use for this operation.
  */
 function satelliteTypeValue(value: string, csvRowNumber: number): SatelliteType {
     if (!/^[0-3]$/.test(value)) {
