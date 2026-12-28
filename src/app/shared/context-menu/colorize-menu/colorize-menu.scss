@@ -1,5 +1,3 @@
-@use "transitions" as *;
-
 .container {
     position: relative;
     display: flex;
@@ -17,39 +15,6 @@
 
 .property {
     margin-top: var(--space-xs);
-}
-
-.property-popup {
-    position: absolute;
-    z-index: 2;
-    left: var(--space-xs);
-    right: var(--space-xs);
-    box-sizing: border-box;
-    overflow-y: auto;
-    padding: var(--space-xs);
-    background: var(--surface-050);
-    border: 1px solid var(--surface-300);
-    border-radius: var(--border-radius);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(var(--blur-interface));
-
-    &__option {
-        padding: var(--space-xs);
-        border-radius: var(--border-radius-md);
-        cursor: pointer;
-        color: var(--surface-500);
-
-        transition: main(background-color, color);
-
-        &:hover {
-            color: var(--surface-700);
-        }
-
-        &--active {
-            color: var(--surface-800);
-            background: var(--surface-300);
-        }
-    }
 }
 
 .category-list {

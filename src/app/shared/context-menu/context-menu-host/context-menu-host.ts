@@ -8,9 +8,10 @@ import { ContextMenuManager } from "../../../core/services/context-menu-manager"
 @Component({
     selector: "app-context-menu-host",
     imports: [NgComponentOutlet],
-    templateUrl: "./context-menu-host.html"
+    templateUrl: "./context-menu-host.html",
+    styleUrl: "./context-menu-host.scss"
 })
 export class ContextMenuHost {
     private readonly contextMenuManager = inject(ContextMenuManager);
-    protected readonly menu = this.contextMenuManager.state;
+    protected readonly menus = this.contextMenuManager.stack;
 }

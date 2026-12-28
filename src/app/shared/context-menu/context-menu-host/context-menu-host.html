@@ -1,5 +1,11 @@
-@if (menu(); as menu) {
-    <ng-container
-        *ngComponentOutlet="menu.component; inputs: menu.outletInputs(); injector: menu.injector"
-    />
+@for (menu of menus(); track menu.id; let layer = $index) {
+    <div class="context-menu-layer" [style.z-index]="1000 + layer * 2">
+        <ng-container
+            *ngComponentOutlet="
+                menu.component;
+                inputs: menu.outletInputs();
+                injector: menu.injector
+            "
+        />
+    </div>
 }

@@ -171,7 +171,7 @@ class ManagedContextMenuRef<Result = unknown> extends ContextMenuRef<Result> {
 }
 
 /**
- * Dynamically renders one context-menu component at a time and manages its lifecycle.
+ * Dynamically renders and manages a stack of context-menu components.
  */
 @Injectable({
     providedIn: "root"
@@ -189,8 +189,9 @@ export class ContextMenuManager {
     /**
      * SIGNALS
      */
-    private readonly _state = signal<StoredContextMenuInstance | null>(null);
-    public readonly state = this._state.asReadonly();
+    private readonly _stack = signal<StoredContextMenuInstance[]>([]);
+    public readonly stack = this._stack.asReadonly();
+    public readonly state = computed(() => this._stack().at(-1) ?? null);
 
     private nextId = 0;
 
@@ -204,15 +205,14 @@ export class ContextMenuManager {
                 takeUntilDestroyed(this.destroyRef)
             )
             .subscribe((event) => {
-                if (this._state()?.isOpen()) {
+                if (this.state()?.isOpen()) {
                     event.preventDefault();
                     this.close();
                 }
             });
 
         this.destroyRef.onDestroy(() => {
-            const menu = this._state();
-            if (menu) {
+            for (const menu of this._stack()) {
                 this.clearOpenTimer(menu);
                 this.clearCloseTimer(menu);
             }
@@ -240,11 +240,6 @@ export class ContextMenuManager {
         alignment: ContextMenuAlignment,
         options: ContextMenuShowOptions<Inputs> = {}
     ): Promise<Result | null> {
-        const currentMenu = this._state();
-        if (currentMenu) {
-            this.removeMenu(currentMenu, DISMISSED_RESULT);
-        }
-
         return new Promise<Result | null>((resolve) => {
             const id = ++this.nextId;
             const isOpen = signal(false);
@@ -293,7 +288,7 @@ export class ContextMenuManager {
                 resolve: (value) => resolve(value as Result | null)
             };
 
-            this._state.set(menu);
+            this._stack.update((stack) => [...stack, menu]);
             this.scheduleOpen(menu);
         });
     }
@@ -302,7 +297,7 @@ export class ContextMenuManager {
      * Closes the context menu.
      */
     public close(): void {
-        const menu = this._state();
+        const menu = this.state();
         if (menu) {
             this.beginDismissById(menu.id);
         }
@@ -428,8 +423,7 @@ export class ContextMenuManager {
      * Finds menu.
      */
     private findMenu(id: number): StoredContextMenuInstance | null {
-        const menu = this._state();
-        return menu?.id === id ? menu : null;
+        return this._stack().find((menu) => menu.id === id) ?? null;
     }
 
     /**
@@ -443,24 +437,12 @@ export class ContextMenuManager {
 
         this.clearOpenTimer(menu);
         this.clearCloseTimer(menu);
-        this._state.set(null);
+        this._stack.update((stack) => stack.filter((candidate) => candidate.id !== id));
         menu.resolve(
             menu.pendingResult === DISMISSED_RESULT || menu.pendingResult === undefined
                 ? null
                 : menu.pendingResult
         );
-    }
-
-    /**
-     * Removes menu.
-     */
-    private removeMenu(menu: StoredContextMenuInstance, result: unknown): void {
-        this.clearOpenTimer(menu);
-        this.clearCloseTimer(menu);
-        if (this._state()?.id === menu.id) {
-            this._state.set(null);
-        }
-        menu.resolve(result === DISMISSED_RESULT ? null : result);
     }
 
     /**

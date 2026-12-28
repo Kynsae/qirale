@@ -1,0 +1,37 @@
+@use "transitions" as *;
+
+:host {
+    display: contents;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: calc(100vw - 44px);
+    overflow-y: auto;
+}
+
+.option {
+    padding: var(--space-xs);
+    border-radius: var(--border-radius-md);
+    cursor: pointer;
+    color: var(--surface-500);
+
+    transition: main(background-color, color);
+
+    &:hover {
+        color: var(--surface-700);
+    }
+
+    &--active {
+        color: var(--surface-800);
+        background: var(--surface-300);
+
+        &:hover {
+            cursor: default !important;
+        }
+    }
+}

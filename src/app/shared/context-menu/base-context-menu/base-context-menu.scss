@@ -14,6 +14,7 @@
 .context-menu-shell {
     position: fixed;
     z-index: 51;
+    pointer-events: auto;
     display: flex;
     flex-direction: column;
     gap: 10px;

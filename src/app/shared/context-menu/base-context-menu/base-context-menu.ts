@@ -63,7 +63,7 @@ export class BaseContextMenu {
      */
     @HostListener("window:resize")
     protected onResize(): void {
-        this.menuRef.dismiss();
+        this.dismiss();
     }
 
     /**

@@ -1,5 +1,5 @@
 <app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
-    <div #container class="container">
+    <div class="container">
         <p class="title">COLORIZE</p>
         <p class="description">SELECT A PROPERTY BELOW TO VISUALLY CHANGE COLORS</p>
 
@@ -9,54 +9,14 @@
             (activeOptionChange)="setPropertyType($event)"
         />
 
-        <div class="property" (click)="togglePopup($event)">
-            <app-dropdown-input [value]="selectedLabel()" [isOpen]="popupOpen()" />
+        <div class="property">
+            <app-dropdown-input
+                [value]="selectedLabel()"
+                [options]="propertyOptions()"
+                [selectedKey]="selectedProperty()"
+                (selectionChange)="selectProperty($event)"
+            />
         </div>
-
-        @if (popupOpen()) {
-            <div
-                class="property-popup"
-                [style.top.px]="popupTop()"
-                [style.bottom.px]="popupBottom()"
-                [style.max-height.px]="popupMaxHeight()"
-                (click)="$event.stopPropagation()"
-            >
-                <div
-                    class="property-popup__option"
-                    [class.property-popup__option--active]="colorize.selection() === null"
-                    (click)="clear()"
-                >
-                    NONE
-                </div>
-                @if (currentPropertyType() === "category") {
-                    @for (option of CATEGORY_PROPERTIES; track option.key) {
-                        <div
-                            class="property-popup__option"
-                            [class.property-popup__option--active]="
-                                colorize.selection()?.kind === 'category' &&
-                                colorize.selection()?.property === option.key
-                            "
-                            (click)="selectCategory(option.key)"
-                        >
-                            {{ option.label }}
-                        </div>
-                    }
-                } @else {
-                    @for (option of VALUE_PROPERTIES; track option.key) {
-                        <div
-                            class="property-popup__option"
-                            [class.property-popup__option--active]="
-                                colorize.selection()?.kind === 'value' &&
-                                colorize.selection()?.property === option.key
-                            "
-                            (click)="selectValue(option.key)"
-                        >
-                            {{ option.label }}
-                        </div>
-                    }
-                }
-            </div>
-        }
 
         @if (colorize.selection(); as selection) {
             @if (selection.kind === "category" && currentPropertyType() === "category") {

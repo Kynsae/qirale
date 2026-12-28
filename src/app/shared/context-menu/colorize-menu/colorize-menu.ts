@@ -1,13 +1,4 @@
-import {
-    Component,
-    ElementRef,
-    HostListener,
-    inject,
-    input,
-    signal,
-    viewChild
-} from "@angular/core";
-import { BaseContextMenu } from "../base-context-menu/base-context-menu";
+import { Component, computed, inject, input, signal } from "@angular/core";
 import { SegmentButton } from "../../components/segment-button/segment-button";
 import { DropdownInput } from "../../components/dropdown-input/dropdown-input";
 import { GradientBar } from "../../components/gradient-bar/gradient-bar";
@@ -18,11 +9,10 @@ import {
     CATEGORY_PROPERTIES,
     GRADIENT_COLORS,
     VALUE_PROPERTIES,
-    formatColorizeValue,
-    type CategoryProperty,
-    type ValueProperty
+    formatColorizeValue
 } from "../../../features/map-view/colorize/colorize";
 import { Button } from "../../components/button/button";
+import { BaseContextMenu } from "../base-context-menu/base-context-menu";
 
 @Component({
     imports: [BaseContextMenu, SegmentButton, DropdownInput, GradientBar, Button],
@@ -45,59 +35,42 @@ export class ColorizeMenu {
     protected readonly formatValue = formatColorizeValue;
     protected readonly formatCount = new Intl.NumberFormat("en").format;
     protected readonly currentPropertyType = signal(this.colorize.selection()?.kind ?? "category");
-    protected readonly popupOpen = signal(false);
-    protected readonly popupTop = signal<number | null>(null);
-    protected readonly popupBottom = signal<number | null>(null);
-    protected readonly popupMaxHeight = signal(240);
-    private readonly container = viewChild.required<ElementRef<HTMLElement>>("container");
+    protected readonly propertyOptions = computed(() =>
+        this.currentPropertyType() === "category" ? CATEGORY_PROPERTIES : VALUE_PROPERTIES
+    );
+    protected readonly selectedProperty = computed(() => {
+        const selection = this.colorize.selection();
+        if (!selection) {
+            return null;
+        }
 
-    @HostListener("document:click")
-    protected closePopup(): void {
-        this.popupOpen.set(false);
-    }
+        return selection.kind === this.currentPropertyType() ? selection.property : undefined;
+    });
 
     protected setPropertyType(propertyType: string): void {
         if (propertyType === "category" || propertyType === "value") {
             this.currentPropertyType.set(propertyType);
-            this.popupOpen.set(false);
         }
     }
 
-    protected togglePopup(event: MouseEvent): void {
-        event.stopPropagation();
-        if (this.popupOpen()) {
-            this.popupOpen.set(false);
+    protected selectProperty(property: string | null): void {
+        if (property === null) {
+            this.colorize.select(null);
             return;
         }
-        const trigger = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        const container = this.container().nativeElement.getBoundingClientRect();
-        const below = window.innerHeight - trigger.bottom - 13;
-        const above = trigger.top - 13;
-        if (below >= 180 || below >= above) {
-            this.popupTop.set(trigger.bottom - container.top + 4);
-            this.popupBottom.set(null);
-            this.popupMaxHeight.set(Math.max(40, Math.min(280, below - 4)));
-        } else {
-            this.popupTop.set(null);
-            this.popupBottom.set(container.bottom - trigger.top + 4);
-            this.popupMaxHeight.set(Math.max(40, Math.min(280, above - 4)));
+
+        if (this.currentPropertyType() === "category") {
+            const option = CATEGORY_PROPERTIES.find((item) => item.key === property);
+            if (option) {
+                this.colorize.select({ kind: "category", property: option.key });
+            }
+            return;
         }
-        this.popupOpen.set(true);
-    }
 
-    protected selectCategory(property: CategoryProperty): void {
-        this.colorize.select({ kind: "category", property });
-        this.popupOpen.set(false);
-    }
-
-    protected selectValue(property: ValueProperty): void {
-        this.colorize.select({ kind: "value", property });
-        this.popupOpen.set(false);
-    }
-
-    protected clear(): void {
-        this.colorize.select(null);
-        this.popupOpen.set(false);
+        const option = VALUE_PROPERTIES.find((item) => item.key === property);
+        if (option) {
+            this.colorize.select({ kind: "value", property: option.key });
+        }
     }
 
     protected requestLocation(): void {

@@ -1,7 +1,8 @@
-<div class="container">
+<div #control (click)="togglePopup($event)" class="container">
     <p class="label">PROPERTY</p>
+
     <div class="value">
         {{ value() }}
-        <app-svg-viewer class="icon-xs" [class.icon-xs--open]="isOpen()" icon="chevron_bottom" />
+        <app-svg-viewer class="icon-xs" [class.icon-xs--open]="popupOpen()" icon="chevron_bottom" />
     </div>
 </div>

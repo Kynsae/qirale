@@ -1,0 +1,17 @@
+<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
+    <div class="container" [style.max-height.px]="maxHeight()">
+        <div class="option" [class.option--active]="selectedKey() === null" (click)="select(null)">
+            NONE
+        </div>
+
+        @for (option of options(); track option.key) {
+            <div
+                class="option"
+                [class.option--active]="selectedKey() === option.key"
+                (click)="select(option.key)"
+            >
+                {{ option.label }}
+            </div>
+        }
+    </div>
+</app-base-context-menu>
