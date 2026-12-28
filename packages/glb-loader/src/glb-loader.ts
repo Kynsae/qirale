@@ -28,7 +28,7 @@ export class GlbLoader {
      * Creates a new GLB loader instance.
      * @param options - Options that configure this operation.
      */
-    constructor(options: GlbLoaderOptions = {}) {
+    public constructor(options: GlbLoaderOptions = {}) {
         if (!options || typeof options !== "object") {
             throw new TypeError("GLB loader options must be an object.");
         }
@@ -52,7 +52,7 @@ export class GlbLoader {
     /**
      * Fetches a GLB URL and decodes its mesh primitives. Relative URLs use the host's base URL.
      */
-    async load(source: string | URL, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
+    public async load(source: string | URL, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
         this.throwIfAborted(options.signal);
         if (typeof fetch !== "function") throw new Error("The browser Fetch API is required.");
         const response = await fetch(
@@ -70,7 +70,7 @@ export class GlbLoader {
     /**
      * Parses and decodes an existing GLB buffer without performing a network request.
      */
-    async parse(buffer: ArrayBuffer, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
+    public async parse(buffer: ArrayBuffer, options: GlbLoadOptions = {}): Promise<MeshGeometry[]> {
         return this.parseBuffer(buffer, options);
     }
 

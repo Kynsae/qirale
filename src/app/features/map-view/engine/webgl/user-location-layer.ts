@@ -29,7 +29,7 @@ export class UserLocationLayer {
     /**
      * Creates a new user location layer instance.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings
     ) {
@@ -77,7 +77,7 @@ export class UserLocationLayer {
     /**
      * Compiles the user-location shaders.
      */
-    loadShaders(shaders: MapShaderSources): void {
+    public loadShaders(shaders: MapShaderSources): void {
         this.program = createShaderProgram(
             this.gl,
             shaders.userLocationVertex,
@@ -88,7 +88,7 @@ export class UserLocationLayer {
     /**
      * Updates the user location marker.
      */
-    setLocation(location: GPSCoordinates | null): void {
+    public setLocation(location: GPSCoordinates | null): void {
         this.hasLocation = location !== null;
         if (!location) return;
 
@@ -128,7 +128,7 @@ export class UserLocationLayer {
     /**
      * Draws the current layer.
      */
-    draw(view: MapCameraView): void {
+    public draw(view: MapCameraView): void {
         const program = this.program;
         if (!program || !this.hasLocation) return;
 
@@ -179,7 +179,7 @@ export class UserLocationLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteVertexArray(this.vertexArray);
         this.gl.deleteBuffer(this.positionBuffer);
         this.gl.deleteBuffer(this.markerBuffer);

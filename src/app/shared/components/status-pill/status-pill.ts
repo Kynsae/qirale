@@ -47,7 +47,7 @@ export class StatusPill {
     /**
      * Creates a new status pill instance.
      */
-    constructor() {
+    public constructor() {
         effect(() => {
             this.isOpen.set(this.status() !== null);
         });

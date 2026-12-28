@@ -52,7 +52,7 @@ export class SelectedSatelliteLabelLayer {
     /**
      * Creates a new selected satellite label layer instance.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         styleSource: HTMLElement
     ) {
@@ -81,7 +81,7 @@ export class SelectedSatelliteLabelLayer {
     /**
      * Updates the selected satellite label.
      */
-    setLabel(label: string): void {
+    public setLabel(label: string): void {
         if (this.label === label) return;
         this.label = label;
     }
@@ -89,7 +89,7 @@ export class SelectedSatelliteLabelLayer {
     /**
      * Draws the current layer.
      */
-    draw(position: { x: number; y: number } | null, view: MapCameraView): void {
+    public draw(position: { x: number; y: number } | null, view: MapCameraView): void {
         if (!position || !this.label) return;
         if (
             position.x < 0 ||
@@ -138,7 +138,7 @@ export class SelectedSatelliteLabelLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteTexture(this.texture);
         this.gl.deleteBuffer(this.vertexBuffer);
         this.gl.deleteVertexArray(this.vertexArray);

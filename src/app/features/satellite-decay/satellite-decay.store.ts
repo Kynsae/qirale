@@ -66,7 +66,7 @@ export class SatelliteDecayStore {
     private lastRequestedSatelliteId: string | null = null;
     private lastRequestedFingerprint: string | null = null;
 
-    constructor() {
+    public constructor() {
         if (typeof Worker !== "undefined") {
             try {
                 this.worker = new Worker(new URL("./satellite-decay.worker", import.meta.url), {

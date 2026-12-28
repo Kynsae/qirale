@@ -15,7 +15,7 @@ export class PolarPlotCamera {
     /**
      * Changes the zoom for by.
      */
-    zoomBy(factor: number): void {
+    public zoomBy(factor: number): void {
         if (!Number.isFinite(factor) || factor <= 0) return;
         this.zoomState.update((zoom) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor)));
     }
@@ -23,7 +23,7 @@ export class PolarPlotCamera {
     /**
      * Resets the current state.
      */
-    reset(): void {
+    public reset(): void {
         this.zoomState.set(DEFAULT_ZOOM);
     }
 }

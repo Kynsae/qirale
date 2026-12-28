@@ -197,7 +197,7 @@ export class ContextMenuManager {
     /**
      * Creates a new context menu manager instance.
      */
-    constructor() {
+    public constructor() {
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(
                 filter((event) => event.key === "Escape" && !event.repeat),

@@ -124,7 +124,7 @@ export class WebGLModelRenderer {
      * Creates a new web GL model renderer instance.
      * @param onError - Callback invoked by this operation.
      */
-    constructor(
+    public constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly geometry: MeshGeometry[],
         shaders: ModelShaderSources,
@@ -251,7 +251,7 @@ export class WebGLModelRenderer {
     }
 
     /** Waits for textures before starting the model reveal. */
-    async revealWhenReady(): Promise<void> {
+    public async revealWhenReady(): Promise<void> {
         try {
             await this.texturesReady;
         } catch {
@@ -278,7 +278,7 @@ export class WebGLModelRenderer {
     /**
      * Renders the web GL model view.
      */
-    render(): void {
+    public render(): void {
         if (this.isDestroyed) return;
         if (!this.lineArt || !this.orbitGuide || !this.depthTarget || !this.strokeTarget) {
             throw new Error("The model renderer is missing a required render resource.");
@@ -346,7 +346,7 @@ export class WebGLModelRenderer {
     /**
      * Finds the satellite nearest to the pointer position.
      */
-    pick(clientX: number, clientY: number): Vector3 | undefined {
+    public pick(clientX: number, clientY: number): Vector3 | undefined {
         const rect = this.canvas.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return undefined;
 
@@ -401,7 +401,7 @@ export class WebGLModelRenderer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         if (this.isDestroyed) return;
         this.isDestroyed = true;
         if (this.revealFrame !== undefined) cancelAnimationFrame(this.revealFrame);

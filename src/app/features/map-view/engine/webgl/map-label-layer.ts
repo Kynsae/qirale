@@ -99,7 +99,7 @@ export class MapLabelLayer {
      * Creates a new map label layer instance.
      * @param onInvalidate - Callback invoked by this operation.
      */
-    constructor(
+    public constructor(
         private readonly labelsCanvas: HTMLCanvasElement,
         styleSource: HTMLElement,
         private readonly onInvalidate: () => void
@@ -120,7 +120,7 @@ export class MapLabelLayer {
     /**
      * Loads the map assets required by this layer.
      */
-    loadAssets(cities: readonly MapCity[], countryLabels: readonly MapCountryLabel[]): void {
+    public loadAssets(cities: readonly MapCity[], countryLabels: readonly MapCountryLabel[]): void {
         this.clearLabelSprites();
         this.cities = cities
             .map((city) => ({
@@ -146,7 +146,7 @@ export class MapLabelLayer {
     /**
      * Sets labels enabled.
      */
-    setLabelsEnabled(enabled: boolean): void {
+    public setLabelsEnabled(enabled: boolean): void {
         if (this.labelsEnabled === enabled) return;
         this.labelsEnabled = enabled;
         if (!enabled) this.clearLabelSprites();
@@ -155,7 +155,7 @@ export class MapLabelLayer {
     }
 
     /** Sets the label center to the impact area's current projected position. */
-    setImpactAreaLabel(position: SatelliteCoveragePosition | null, color: string): void {
+    public setImpactAreaLabel(position: SatelliteCoveragePosition | null, color: string): void {
         const globeRadius = position
             ? Math.hypot(
                   position.globePosition.x,
@@ -195,7 +195,7 @@ export class MapLabelLayer {
     /**
      * Draws labels.
      */
-    drawLabels(view: MapCameraView): void {
+    public drawLabels(view: MapCameraView): void {
         const context = this.labelContext;
         if (this.spritePixelRatio !== view.pixelRatio) {
             this.clearLabelSprites();
@@ -372,7 +372,7 @@ export class MapLabelLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.labelContext.clearRect(0, 0, this.labelsCanvas.width, this.labelsCanvas.height);
         this.clearLabelSprites();
     }

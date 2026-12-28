@@ -32,7 +32,7 @@ export class SimulationClockManager {
     /**
      * Creates a new simulation clock manager instance.
      */
-    constructor() {
+    public constructor() {
         const timer = window.setInterval(this.updateClock, CLOCK_UPDATE_INTERVAL_MS);
         this.destroyRef.onDestroy(() => window.clearInterval(timer));
     }
@@ -40,7 +40,7 @@ export class SimulationClockManager {
     /**
      * Toggles simulation playback.
      */
-    togglePlayback(): void {
+    public togglePlayback(): void {
         this.synchronizeClock();
         this.playingState.update((playing) => !playing);
         this.resetAnchor();
@@ -49,21 +49,21 @@ export class SimulationClockManager {
     /**
      * Decreases the simulation playback rate.
      */
-    decreaseRate(): void {
+    public decreaseRate(): void {
         this.changeRate(-1);
     }
 
     /**
      * Increases the simulation playback rate.
      */
-    increaseRate(): void {
+    public increaseRate(): void {
         this.changeRate(1);
     }
 
     /**
      * Resets the current state.
      */
-    reset(): void {
+    public reset(): void {
         const now = Date.now();
         this.anchorSimulationTime = now;
         this.anchorMonotonicTime = monotonicNow();
@@ -75,12 +75,12 @@ export class SimulationClockManager {
     /**
      * Returns the current simulated time in milliseconds since the Unix epoch.
      */
-    getCurrentTime(): number {
+    public getCurrentTime(): number {
         return this.readCurrentTime();
     }
 
     /** Sets the next predicted satellite impact used to pace playback toward real time. */
-    setUpcomingImpactTime(timestamp: number | null): void {
+    public setUpcomingImpactTime(timestamp: number | null): void {
         const nextImpactTime = timestamp !== null && Number.isFinite(timestamp) ? timestamp : null;
         if (this.upcomingImpactTime === nextImpactTime) return;
         this.upcomingImpactTime = nextImpactTime;
@@ -91,7 +91,7 @@ export class SimulationClockManager {
     /**
      * Sets the simulated UTC date while preserving the current time of day.
      */
-    setDate(year: number, month: number, day: number): void {
+    public setDate(year: number, month: number, day: number): void {
         const date = new Date(this.readCurrentTime());
         date.setUTCFullYear(year, month, day);
         this.anchorSimulationTime = date.getTime();
@@ -102,7 +102,7 @@ export class SimulationClockManager {
     /**
      * Sets the simulated UTC time while preserving the current date.
      */
-    setTime(hours: number, minutes: number, seconds: number): void {
+    public setTime(hours: number, minutes: number, seconds: number): void {
         const date = new Date(this.readCurrentTime());
         date.setUTCHours(hours, minutes, seconds, 0);
         this.anchorSimulationTime = date.getTime();

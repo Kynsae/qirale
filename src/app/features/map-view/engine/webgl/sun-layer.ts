@@ -63,7 +63,7 @@ export class SunLayer {
     /**
      * Creates a new sun layer instance.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings,
         private readonly screenQuadBuffer: WebGLBuffer
@@ -74,7 +74,11 @@ export class SunLayer {
     /**
      * Draws behind earth.
      */
-    drawBehindEarth(view: MapCameraView, intensity: number, sunDirection: Float32Array): void {
+    public drawBehindEarth(
+        view: MapCameraView,
+        intensity: number,
+        sunDirection: Float32Array
+    ): void {
         const viewSunDirection = this.getViewSunDirection(view, intensity, sunDirection);
         if (!viewSunDirection || viewSunDirection.z >= 0) return;
         this.drawMarker(view, viewSunDirection, intensity);
@@ -83,7 +87,7 @@ export class SunLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteProgram(this.program);
     }
 

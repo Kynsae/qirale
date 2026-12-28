@@ -31,7 +31,7 @@ export class BaseContextMenu {
     /**
      * Creates a new base context menu instance.
      */
-    constructor() {
+    public constructor() {
         afterRenderEffect({
             earlyRead: () => {
                 this.isOpen();

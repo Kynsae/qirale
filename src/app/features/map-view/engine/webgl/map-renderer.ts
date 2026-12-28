@@ -154,7 +154,7 @@ export class MapRenderer implements MapRendererPort {
      * @param onFollowCancelled - Callback invoked by this operation.
      * @param getCurrentSimulationTime - Time used by this operation.
      */
-    constructor(
+    public constructor(
         private readonly canvas: HTMLCanvasElement,
         mapLabelsCanvas: HTMLCanvasElement,
         private readonly viewport: HTMLElement | null,
@@ -243,7 +243,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Loads the map assets required by this layer.
      */
-    loadAssets(assets: MapAssets): void {
+    public loadAssets(assets: MapAssets): void {
         if (this.isDestroyed || this.isFailed) return;
         this.gridLayer.loadShaders(assets.shaders);
         this.satelliteCoverageLayer.loadShaders(assets.shaders);
@@ -257,19 +257,19 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets satellite positions.
      */
-    setSatellitePositions(snapshot: SatellitePositionSnapshot | null): void {
+    public setSatellitePositions(snapshot: SatellitePositionSnapshot | null): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satellitePositionSnapshot = snapshot;
         this.satelliteLayer.setPositions(snapshot);
     }
 
-    setSatelliteColors(colors: Uint8Array): void {
+    public setSatelliteColors(colors: Uint8Array): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setSatelliteColors(colors);
     }
 
     /** Sets the selected satellite decay estimate and the catalog rows hidden after decay. */
-    setDecayState(
+    public setDecayState(
         prediction: SatelliteDecayPrediction | null,
         decayedCatalogIndices: ReadonlySet<number>
     ): void {
@@ -308,7 +308,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets view active.
      */
-    setViewActive(active: boolean): void {
+    public setViewActive(active: boolean): void {
         if (this.isDestroyed || this.isFailed || this.isViewActive === active) return;
         this.isViewActive = active;
         if (!active) {
@@ -323,7 +323,7 @@ export class MapRenderer implements MapRendererPort {
      * Sets satellite position stream event.
      * @param event - Event that triggered this operation.
      */
-    setSatellitePositionStreamEvent(event: SatellitePositionStreamEvent): void {
+    public setSatellitePositionStreamEvent(event: SatellitePositionStreamEvent): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setPositionStreamEvent(event);
     }
@@ -332,7 +332,7 @@ export class MapRenderer implements MapRendererPort {
      * Sets followed satellite.
      * @param catalogIndex - Index of the item to process.
      */
-    setFollowedSatellite(catalogIndex: number | null): void {
+    public setFollowedSatellite(catalogIndex: number | null): void {
         if (this.isDestroyed || this.isFailed) return;
         if (this.followedSatelliteCatalogIndex === catalogIndex) {
             if (catalogIndex !== null && !this.followTargetInitialized) {
@@ -356,7 +356,7 @@ export class MapRenderer implements MapRendererPort {
      * Sets selected satellite catalog index.
      * @param catalogIndex - Index of the item to process.
      */
-    setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
+    public setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.isFailed || this.isDestroyed) return;
         if (this.selectedSatelliteCatalogIndex === catalogIndex) return;
 
@@ -371,7 +371,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets selected satellite label.
      */
-    setSelectedSatelliteLabel(label: string): void {
+    public setSelectedSatelliteLabel(label: string): void {
         if (this.isDestroyed || this.isFailed) return;
         this.selectedSatelliteLabelLayer.setLabel(label);
         this.invalidateMarkers();
@@ -380,7 +380,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets labels enabled.
      */
-    setLabelsEnabled(enabled: boolean): void {
+    public setLabelsEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed) return;
         this.labelLayer.setLabelsEnabled(enabled);
     }
@@ -388,7 +388,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets grid enabled.
      */
-    setGridEnabled(enabled: boolean): void {
+    public setGridEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed || this.gridEnabled === enabled) return;
         this.gridEnabled = enabled;
         this.invalidate();
@@ -397,7 +397,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets coverage enabled.
      */
-    setCoverageEnabled(enabled: boolean): void {
+    public setCoverageEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed || this.coverageEnabled === enabled) return;
         this.coverageEnabled = enabled;
         this.satelliteCoverageLayer.setEnabled(enabled, performance.now());
@@ -407,7 +407,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets user location.
      */
-    setUserLocation(location: GPSCoordinates | null): void {
+    public setUserLocation(location: GPSCoordinates | null): void {
         if (this.isDestroyed || this.isFailed) return;
         this.userLocationLayer.setLocation(location);
         this.invalidateMarkers();
@@ -417,7 +417,7 @@ export class MapRenderer implements MapRendererPort {
      * Centers the camera on the selected satellite.
      * @param catalogIndex - Index of the item to process.
      */
-    centerOnSatellite(catalogIndex: number, snapshot: SatellitePositionSnapshot): boolean {
+    public centerOnSatellite(catalogIndex: number, snapshot: SatellitePositionSnapshot): boolean {
         this.assertActive();
         if (snapshot !== this.satellitePositionSnapshot) this.setSatellitePositions(snapshot);
         const position = this.getSatelliteCenterPosition(catalogIndex, snapshot);
@@ -437,7 +437,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Pans by.
      */
-    panBy(delta: CameraPan): void {
+    public panBy(delta: CameraPan): void {
         this.assertActive();
         this.inputController.stopInertia();
         this.stopFollowingFromManualPan();
@@ -447,7 +447,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Changes the zoom for by.
      */
-    zoomBy(factor: number): void {
+    public zoomBy(factor: number): void {
         this.assertActive();
         this.inputController.stopInertia();
         this.camera.zoomBy(factor);
@@ -456,7 +456,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Changes the zoom for to.
      */
-    zoomTo(level: number): void {
+    public zoomTo(level: number): void {
         this.assertActive();
         this.inputController.stopInertia();
         this.camera.zoomTo(level);
@@ -466,7 +466,7 @@ export class MapRenderer implements MapRendererPort {
      * Moves the camera to the requested location.
      * @param options - Options that configure this operation.
      */
-    goTo(coordinates: MapCoordinate, options?: CameraGoToOptions): void {
+    public goTo(coordinates: MapCoordinate, options?: CameraGoToOptions): void {
         this.assertActive();
         this.inputController.stopInertia();
         this.setFollowedSatellite(null);
@@ -478,7 +478,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Returns camera state.
      */
-    getCameraState(): MapCameraState {
+    public getCameraState(): MapCameraState {
         this.assertActive();
         const view = this.camera.snapshot();
         return Object.freeze({
@@ -494,7 +494,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets selected orbit.
      */
-    setSelectedOrbit(orbit: SatelliteOrbit | null): void {
+    public setSelectedOrbit(orbit: SatelliteOrbit | null): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setSelectedOrbit(orbit, this.camera.mode);
     }
@@ -502,7 +502,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets the visible future orbit horizon.
      */
-    setOrbitRevolutions(revolutions: number): void {
+    public setOrbitRevolutions(revolutions: number): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setOrbitRevolutions(revolutions);
     }
@@ -510,7 +510,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets simulation time.
      */
-    setSimulationTime(timestamp: number): void {
+    public setSimulationTime(timestamp: number): void {
         if (this.isDestroyed || this.isFailed || !Number.isFinite(timestamp)) return;
         if (this.simulationTime === timestamp) {
             this.satelliteLayer.setSimulationTime(timestamp, this.camera.mode);
@@ -529,7 +529,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Changes the active map projection mode.
      */
-    setMode(mode: MapViewMode): void {
+    public setMode(mode: MapViewMode): void {
         if (this.isDestroyed || this.isFailed) return;
         if (this.camera.mode === mode) return;
         this.inputController.stopInertia();
@@ -542,7 +542,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Sets day night enabled.
      */
-    setDayNightEnabled(enabled: boolean): void {
+    public setDayNightEnabled(enabled: boolean): void {
         if (this.isDestroyed || this.isFailed) return;
         if (this.dayNightEnabled === enabled) return;
         this.dayNightEnabled = enabled;
@@ -555,7 +555,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.isDestroyed = true;
         this.cancelScheduledFrame();
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
@@ -582,7 +582,7 @@ export class MapRenderer implements MapRendererPort {
     /**
      * Reports that the current operation failed.
      */
-    fail(_error?: unknown): void {
+    public fail(_error?: unknown): void {
         if (this.isDestroyed || this.isFailed) return;
         this.isFailed = true;
         this.inputController.destroy();

@@ -59,7 +59,7 @@ export class LineArtEffect {
      * Creates a new line art effect instance.
      * @param options - Options that configure this operation.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         meshes: readonly LineArtMesh[],
         options: LineArtOptionsUpdate = {}
@@ -95,7 +95,7 @@ export class LineArtEffect {
     /**
      * Updates only the supplied settings, preserving all other current values.
      */
-    setOptions(options: LineArtOptionsUpdate): void {
+    public setOptions(options: LineArtOptionsUpdate): void {
         this.assertActive();
         this.options = normalizeOptions(this.options, options);
     }
@@ -103,7 +103,7 @@ export class LineArtEffect {
     /**
      * Draws strokes into the currently bound color target using the host's scene depth.
      */
-    render(frame: LineArtFrame, options?: LineArtRenderOptions): void {
+    public render(frame: LineArtFrame, options?: LineArtRenderOptions): void {
         this.assertActive();
         if (options !== undefined && (!options || typeof options !== "object")) {
             throw new TypeError("Render options must be an object.");
@@ -185,7 +185,7 @@ export class LineArtEffect {
     /**
      * Releases resources owned by this effect. The context and depth texture remain caller-owned.
      */
-    dispose(): void {
+    public dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
         this.releaseResources();

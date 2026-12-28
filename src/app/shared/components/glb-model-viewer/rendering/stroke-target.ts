@@ -20,7 +20,7 @@ export class StrokeTarget {
     private width = 0;
     private height = 0;
 
-    constructor(private readonly gl: WebGL2RenderingContext) {
+    public constructor(private readonly gl: WebGL2RenderingContext) {
         const program = createProgram(
             gl,
             FULLSCREEN_TRIANGLE_VERTEX_SHADER,
@@ -56,7 +56,7 @@ export class StrokeTarget {
         gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
-    begin(width: number, height: number): void {
+    public begin(width: number, height: number): void {
         const gl = this.gl;
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
         if (this.width !== width || this.height !== height) {
@@ -91,7 +91,7 @@ export class StrokeTarget {
         gl.clear(gl.COLOR_BUFFER_BIT);
     }
 
-    present(): void {
+    public present(): void {
         const gl = this.gl;
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.disable(gl.DEPTH_TEST);
@@ -107,7 +107,7 @@ export class StrokeTarget {
         gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteFramebuffer(this.framebuffer);
         this.gl.deleteTexture(this.texture);
         this.gl.deleteProgram(this.program);

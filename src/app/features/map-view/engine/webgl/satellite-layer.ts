@@ -163,7 +163,7 @@ export class SatelliteLayer {
      * @param onInvalidate - Callback invoked by this operation.
      * @param onSatelliteClick - Callback invoked by this operation.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly canvas: HTMLCanvasElement,
         private readonly bindings: WebGLBindings,
@@ -192,21 +192,21 @@ export class SatelliteLayer {
     /**
      * Checks whether the rendering resources are ready.
      */
-    get isReady(): boolean {
+    public get isReady(): boolean {
         return Boolean(this.satelliteProgram && this.orbitProgram);
     }
 
     /**
      * Checks whether satellites is available.
      */
-    get hasSatellites(): boolean {
+    public get hasSatellites(): boolean {
         return this.satelliteCount > 0;
     }
 
     /**
      * Checks whether selected orbit is available.
      */
-    get hasSelectedOrbit(): boolean {
+    public get hasSelectedOrbit(): boolean {
         return (
             this.selectedOrbit !== undefined &&
             !this.hiddenSatelliteCatalogIndices.has(this.selectedOrbit.catalogIndex)
@@ -216,14 +216,14 @@ export class SatelliteLayer {
     /**
      * Checks whether active animations is available.
      */
-    get hasActiveAnimations(): boolean {
+    public get hasActiveAnimations(): boolean {
         return this.appearanceAnimationActive;
     }
 
     /**
      * Sets simulation time.
      */
-    setSimulationTime(timestamp: number, mode: MapCameraView["mode"]): void {
+    public setSimulationTime(timestamp: number, mode: MapCameraView["mode"]): void {
         const orbit = this.selectedOrbit;
         if (this.simulationTime === timestamp && (!orbit || orbit.mode === mode)) return;
         this.simulationTime = timestamp;
@@ -241,7 +241,7 @@ export class SatelliteLayer {
     }
 
     /** Sets the predicted decay point used to clip the selected orbit path. */
-    setDecayPrediction(prediction: SatelliteDecayPrediction | null): void {
+    public setDecayPrediction(prediction: SatelliteDecayPrediction | null): void {
         if (this.decayPrediction === prediction) return;
         this.decayPrediction = prediction;
 
@@ -263,7 +263,7 @@ export class SatelliteLayer {
     /**
      * Sets the visible future orbit horizon without requesting new propagation samples.
      */
-    setOrbitRevolutions(revolutions: number): void {
+    public setOrbitRevolutions(revolutions: number): void {
         if (!Number.isFinite(revolutions)) return;
 
         const boundedRevolutions = Math.min(
@@ -317,7 +317,9 @@ export class SatelliteLayer {
      * Returns orbit position.
      * @param catalogIndex - Index of the item to process.
      */
-    getOrbitPosition(catalogIndex: number): ReturnType<typeof interpolateSatelliteOrbitPosition> {
+    public getOrbitPosition(
+        catalogIndex: number
+    ): ReturnType<typeof interpolateSatelliteOrbitPosition> {
         if (this.hiddenSatelliteCatalogIndices.has(catalogIndex)) return null;
         const orbit = this.selectedOrbit;
         if (!orbit || orbit.catalogIndex !== catalogIndex) return null;
@@ -339,7 +341,7 @@ export class SatelliteLayer {
     /**
      * Loads the map assets required by this layer.
      */
-    loadAssets(shaders: MapShaderSources): void {
+    public loadAssets(shaders: MapShaderSources): void {
         this.satelliteProgram = createShaderProgram(
             this.gl,
             shaders.satelliteVertex,
@@ -353,7 +355,7 @@ export class SatelliteLayer {
     }
 
     /** Sets RGB colors indexed by satellite catalog index. */
-    setSatelliteColors(colors: Uint8Array): void {
+    public setSatelliteColors(colors: Uint8Array): void {
         if (this.catalogColors === colors) return;
         this.catalogColors = colors;
         this.uploadSatelliteColors();
@@ -375,7 +377,7 @@ export class SatelliteLayer {
     /**
      * Replaces the satellite position data used by the layer.
      */
-    setPositions(snapshot: SatellitePositionSnapshot | null): void {
+    public setPositions(snapshot: SatellitePositionSnapshot | null): void {
         if (!snapshot || snapshot.positions.length === 0) {
             this.satelliteCount = 0;
             this.satellitePositions = new Float32Array(0);
@@ -560,7 +562,7 @@ export class SatelliteLayer {
      * Sets position stream event.
      * @param event - Event that triggered this operation.
      */
-    setPositionStreamEvent(event: SatellitePositionStreamEvent): void {
+    public setPositionStreamEvent(event: SatellitePositionStreamEvent): void {
         if (event.type === "activeMask") {
             this.applyActiveSatelliteMask(event.activeSatelliteMask, event.revision);
             return;
@@ -681,7 +683,7 @@ export class SatelliteLayer {
      * Sets selected satellite catalog index.
      * @param catalogIndex - Index of the item to process.
      */
-    setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
+    public setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.selectedSatelliteCatalogIndex === catalogIndex) return;
         this.selectedSatelliteCatalogIndex = catalogIndex;
         this.hoveredSatelliteIndex = -1;
@@ -692,7 +694,7 @@ export class SatelliteLayer {
     }
 
     /** Updates which catalog entries are hidden after a simulated decay crossing. */
-    setHiddenSatelliteCatalogIndices(catalogIndices: ReadonlySet<number>): void {
+    public setHiddenSatelliteCatalogIndices(catalogIndices: ReadonlySet<number>): void {
         if (sameNumberSet(this.hiddenSatelliteCatalogIndices, catalogIndices)) return;
 
         this.hiddenSatelliteCatalogIndices = new Set(catalogIndices);
@@ -830,7 +832,7 @@ export class SatelliteLayer {
     /**
      * Sets selected orbit.
      */
-    setSelectedOrbit(orbit: SatelliteOrbit | null, mode: MapCameraView["mode"]): void {
+    public setSelectedOrbit(orbit: SatelliteOrbit | null, mode: MapCameraView["mode"]): void {
         const isSameSatellite =
             orbit !== null && this.selectedOrbit?.catalogIndex === orbit.catalogIndex;
         if (!orbit) {
@@ -950,7 +952,7 @@ export class SatelliteLayer {
     /**
      * Sets pointer position.
      */
-    setPointerPosition(clientX: number, clientY: number): void {
+    public setPointerPosition(clientX: number, clientY: number): void {
         this.pointerClientX = clientX;
         this.pointerClientY = clientY;
         this.hoverCheckPending = true;
@@ -960,7 +962,7 @@ export class SatelliteLayer {
     /**
      * Returns selected screen position.
      */
-    getSelectedScreenPosition(view: MapCameraView): { x: number; y: number } | null {
+    public getSelectedScreenPosition(view: MapCameraView): { x: number; y: number } | null {
         if (
             this.selectedSatelliteCatalogIndex === null ||
             this.hiddenSatelliteCatalogIndices.has(this.selectedSatelliteCatalogIndex)
@@ -1052,7 +1054,7 @@ export class SatelliteLayer {
     /**
      * Returns selected coverage position.
      */
-    getSelectedCoveragePosition(): SatelliteCoveragePosition | null {
+    public getSelectedCoveragePosition(): SatelliteCoveragePosition | null {
         if (
             this.selectedSatelliteCatalogIndex === null ||
             this.hiddenSatelliteCatalogIndices.has(this.selectedSatelliteCatalogIndex)
@@ -1090,7 +1092,7 @@ export class SatelliteLayer {
     /**
      * Clears pointer position.
      */
-    clearPointerPosition(): void {
+    public clearPointerPosition(): void {
         this.pointerClientX = null;
         this.pointerClientY = null;
         const shouldRedraw = this.hoveredSatelliteIndex >= 0;
@@ -1102,7 +1104,7 @@ export class SatelliteLayer {
      * Prepares frame.
      * @param time - Time used by this operation.
      */
-    prepareFrame(view: MapCameraView, time: number): void {
+    public prepareFrame(view: MapCameraView, time: number): void {
         this.updateHoveredSatellite(view);
         this.advanceAppearance(time);
     }
@@ -1111,7 +1113,7 @@ export class SatelliteLayer {
      * Draws orbit.
      * @param time - Time used by this operation.
      */
-    drawOrbit(view: MapCameraView, time: number): void {
+    public drawOrbit(view: MapCameraView, time: number): void {
         const orbit = this.selectedOrbit;
         const program = this.orbitProgram;
         if (!orbit || !program || this.hiddenSatelliteCatalogIndices.has(orbit.catalogIndex)) {
@@ -1191,7 +1193,7 @@ export class SatelliteLayer {
     /**
      * Draws markers.
      */
-    drawMarkers(view: MapCameraView): void {
+    public drawMarkers(view: MapCameraView): void {
         const orbitDrivenIndex = this.getOrbitDrivenSatelliteIndex();
         if (orbitDrivenIndex < 0) {
             this.drawSatellitePoints(view, 0, this.satelliteCount, undefined, true);
@@ -1213,7 +1215,7 @@ export class SatelliteLayer {
     /**
      * Draws selected marker.
      */
-    drawSelectedMarker(view: MapCameraView): void {
+    public drawSelectedMarker(view: MapCameraView): void {
         const catalogIndex = this.selectedSatelliteCatalogIndex;
         if (catalogIndex === null || this.hiddenSatelliteCatalogIndices.has(catalogIndex)) return;
 
@@ -1351,7 +1353,7 @@ export class SatelliteLayer {
     /**
      * Handles click.
      */
-    handleClick(view: MapCameraView, clientX: number, clientY: number): number | null {
+    public handleClick(view: MapCameraView, clientX: number, clientY: number): number | null {
         if (this.satelliteCount === 0) {
             this.onSatelliteClick(null);
             return null;
@@ -1375,7 +1377,7 @@ export class SatelliteLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         if (this.satelliteProgram) this.gl.deleteProgram(this.satelliteProgram);
         if (this.orbitProgram) this.gl.deleteProgram(this.orbitProgram);
         this.gl.deleteVertexArray(this.satelliteVertexArray);

@@ -1,4 +1,8 @@
-<div [style.--option-count]="options().length" [style.--active-index]="activeIndex()" class="container">
+<div
+    [style.--option-count]="options().length"
+    [style.--active-index]="activeIndex()"
+    class="container"
+>
     @if (activeIndex() >= 0) {
         <span class="indicator"></span>
     }

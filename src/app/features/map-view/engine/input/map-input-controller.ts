@@ -165,7 +165,7 @@ export class MapInputController {
      * @param onDoubleClick - Callback invoked by this operation.
      * @param onManualPanStart - Callback invoked by this operation.
      */
-    constructor(
+    public constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly onPan: (deltaX: number, deltaY: number) => void,
         private readonly onZoom: (factor: number, clientX?: number, clientY?: number) => void,
@@ -187,7 +187,7 @@ export class MapInputController {
     /**
      * Stops inertia.
      */
-    stopInertia(): void {
+    public stopInertia(): void {
         if (this.inertiaFrame !== 0) cancelAnimationFrame(this.inertiaFrame);
         this.inertiaFrame = 0;
         this.inertiaVelocityX = 0;
@@ -197,7 +197,7 @@ export class MapInputController {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.isDestroyed = true;
         this.stopInertia();
         this.canvas.removeEventListener("pointerdown", this.onPointerDown);

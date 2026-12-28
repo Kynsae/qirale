@@ -34,7 +34,7 @@ export class ModelDepthTarget {
      * @param width - Width used by this operation.
      * @param height - Height used by this operation.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         width: number,
         height: number
@@ -100,7 +100,7 @@ export class ModelDepthTarget {
     /**
      * Returns the depth texture used for the current render target.
      */
-    get depthTexture(): WebGLTexture {
+    public get depthTexture(): WebGLTexture {
         return this.depthTextureValue;
     }
 
@@ -109,7 +109,7 @@ export class ModelDepthTarget {
      * @param width - Width used by this operation.
      * @param height - Height used by this operation.
      */
-    resize(width: number, height: number): void {
+    public resize(width: number, height: number): void {
         if (this.width === width && this.height === height) return;
         this.width = width;
         this.height = height;
@@ -148,7 +148,7 @@ export class ModelDepthTarget {
      * @param width - Width used by this operation.
      * @param height - Height used by this operation.
      */
-    begin(width: number, height: number): void {
+    public begin(width: number, height: number): void {
         this.resize(width, height);
         this.gl.bindFramebuffer(
             this.gl.FRAMEBUFFER,
@@ -163,7 +163,7 @@ export class ModelDepthTarget {
     /**
      * Displays the active view.
      */
-    present(): void {
+    public present(): void {
         const gl = this.gl;
         if (this.sampleCount > 0 && this.multisampleFramebuffer) {
             gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.multisampleFramebuffer);
@@ -196,7 +196,7 @@ export class ModelDepthTarget {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteTexture(this.colorTexture);
         this.gl.deleteTexture(this.depthTextureValue);
         this.gl.deleteFramebuffer(this.framebuffer);

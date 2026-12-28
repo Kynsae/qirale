@@ -136,14 +136,14 @@ export class DracoDecoder implements DracoMeshDecoder {
     /**
      * Creates a new draco decoder instance.
      */
-    constructor(decoderBaseUrl: string | URL) {
+    public constructor(decoderBaseUrl: string | URL) {
         this.baseUrl = normalizeBaseUrl(decoderBaseUrl);
     }
 
     /**
      * Decodes the supplied compressed geometry.
      */
-    async decode(
+    public async decode(
         compressedData: Uint8Array,
         attributeIds: Record<string, number>
     ): Promise<MeshGeometry> {

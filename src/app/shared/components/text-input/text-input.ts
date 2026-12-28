@@ -34,7 +34,7 @@ export class TextInput {
     /**
      * Creates a new text input instance.
      */
-    constructor() {
+    public constructor() {
         effect(() => {
             const element = this.inputElement()?.nativeElement;
             if (!element) return;

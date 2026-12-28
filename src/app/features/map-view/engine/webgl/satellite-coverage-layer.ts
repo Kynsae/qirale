@@ -44,14 +44,14 @@ export class SatelliteCoverageLayer {
     /**
      * Checks whether the coverage layer is visible.
      */
-    get isVisible(): boolean {
+    public get isVisible(): boolean {
         return this.opacity > 0;
     }
 
     /**
      * Creates a new satellite coverage layer instance.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings,
         private readonly screenQuadBuffer: WebGLBuffer
@@ -60,7 +60,7 @@ export class SatelliteCoverageLayer {
     /**
      * Compiles the coverage shaders.
      */
-    loadShaders(shaders: MapShaderSources): void {
+    public loadShaders(shaders: MapShaderSources): void {
         const globeProgram = createShaderProgram(
             this.gl,
             COVERAGE_VERTEX_SHADER,
@@ -84,7 +84,7 @@ export class SatelliteCoverageLayer {
      * Shows or hides the layer according to the supplied state.
      * @param time - Time used by this operation.
      */
-    setEnabled(enabled: boolean, time: number): void {
+    public setEnabled(enabled: boolean, time: number): void {
         const targetOpacity = enabled ? 1 : 0;
         if (this.targetOpacity === targetOpacity) return;
 
@@ -98,7 +98,7 @@ export class SatelliteCoverageLayer {
      * Reveals coverage for a newly selected satellite.
      * @param time - Time used by this operation.
      */
-    reveal(time: number): void {
+    public reveal(time: number): void {
         if (this.targetOpacity === 0) return;
 
         this.transitionStartOpacity = 0;
@@ -111,7 +111,7 @@ export class SatelliteCoverageLayer {
      * Advances transition.
      * @param time - Time used by this operation.
      */
-    advanceTransition(time: number): boolean {
+    public advanceTransition(time: number): boolean {
         if (this.transitionStartTime === null) return false;
 
         const progress = Math.min(
@@ -135,7 +135,7 @@ export class SatelliteCoverageLayer {
     /**
      * Draws the current layer.
      */
-    draw(view: MapCameraView, position: SatelliteCoveragePosition | null): void {
+    public draw(view: MapCameraView, position: SatelliteCoveragePosition | null): void {
         if (!position || !this.isVisible) return;
 
         const radius = Math.hypot(
@@ -153,7 +153,7 @@ export class SatelliteCoverageLayer {
     }
 
     /** Draws a fixed-radius Earth surface circle with the coverage layer's appearance. */
-    drawFixedRadius(
+    public drawFixedRadius(
         view: MapCameraView,
         position: SatelliteCoveragePosition | null,
         radiusKm: number,
@@ -168,7 +168,7 @@ export class SatelliteCoverageLayer {
     }
 
     /** Draws only the outline of a fixed-radius Earth surface circle. */
-    drawFixedRadiusOutline(
+    public drawFixedRadiusOutline(
         view: MapCameraView,
         position: SatelliteCoveragePosition | null,
         radiusKm: number,
@@ -191,7 +191,7 @@ export class SatelliteCoverageLayer {
     }
 
     /** Draws a rounded hull joining two endpoint circles with tangent sides. */
-    drawVariableRadiusCorridor(
+    public drawVariableRadiusCorridor(
         view: MapCameraView,
         start: SatelliteCoveragePosition | null,
         end: SatelliteCoveragePosition | null,
@@ -228,7 +228,7 @@ export class SatelliteCoverageLayer {
     }
 
     /** Draws only the outer boundary of a rounded hull joining two endpoint circles. */
-    drawVariableRadiusCorridorOutline(
+    public drawVariableRadiusCorridorOutline(
         view: MapCameraView,
         start: SatelliteCoveragePosition | null,
         end: SatelliteCoveragePosition | null,
@@ -377,7 +377,7 @@ export class SatelliteCoverageLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         if (this.globeProgram) this.gl.deleteProgram(this.globeProgram);
         if (this.mercatorProgram) this.gl.deleteProgram(this.mercatorProgram);
     }

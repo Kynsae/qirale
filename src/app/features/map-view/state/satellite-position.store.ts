@@ -79,7 +79,7 @@ export class SatellitePositionStore implements OnDestroy {
     /**
      * Creates a new satellite position store instance.
      */
-    constructor() {
+    public constructor() {
         if (typeof Worker === "undefined") {
             console.error("Satellite markers are unavailable because Web Workers are unsupported.");
             return;
@@ -112,7 +112,7 @@ export class SatellitePositionStore implements OnDestroy {
     /**
      * Updates the satellite position store with the current catalog.
      */
-    setCatalog(satellites: readonly Satellite[]): void {
+    public setCatalog(satellites: readonly Satellite[]): void {
         if (satellites.length === 0) {
             this.stopFollowingSatellite();
             return;
@@ -144,7 +144,7 @@ export class SatellitePositionStore implements OnDestroy {
     /**
      * Sets active satellites.
      */
-    setActiveSatellites(satellites: readonly Satellite[]): void {
+    public setActiveSatellites(satellites: readonly Satellite[]): void {
         if (
             satellites.length === this.activeSatelliteIds.size &&
             satellites.every((satellite) => this.activeSatelliteIds.has(satellite.id))
@@ -191,7 +191,7 @@ export class SatellitePositionStore implements OnDestroy {
      * Sets simulation clock.
      * @param simulationTime - Time used by this operation.
      */
-    setSimulationClock(simulationTime: number, playing: boolean, rate: number): void {
+    public setSimulationClock(simulationTime: number, playing: boolean, rate: number): void {
         const sentAt = monotonicTimestamp();
         const previous = this.lastWorkerClockSync;
         let timeJump = false;
@@ -228,7 +228,7 @@ export class SatellitePositionStore implements OnDestroy {
     /**
      * Sets the selected satellite's future orbit horizon.
      */
-    setOrbitRevolutions(revolutions: number): void {
+    public setOrbitRevolutions(revolutions: number): void {
         if (!Number.isFinite(revolutions)) return;
 
         const boundedRevolutions = Math.min(
@@ -244,7 +244,7 @@ export class SatellitePositionStore implements OnDestroy {
      * Selects satellite.
      * @param catalogIndex - Index of the item to process.
      */
-    selectSatellite(catalogIndex: number): Satellite | null {
+    public selectSatellite(catalogIndex: number): Satellite | null {
         const satellite = this.catalog?.[catalogIndex];
         if (!satellite || !this.activeSatelliteIds.has(satellite.id)) return null;
         if (this.selectedSatelliteCatalogIndexState() === catalogIndex) return satellite;
@@ -261,7 +261,7 @@ export class SatellitePositionStore implements OnDestroy {
     /**
      * Clears selected satellite.
      */
-    clearSelectedSatellite(): void {
+    public clearSelectedSatellite(): void {
         const hadSelection = this.selectedSatelliteState() !== null;
         const requestId = ++this.orbitRequestId;
         this.selectedSatelliteState.set(null);
@@ -282,7 +282,7 @@ export class SatellitePositionStore implements OnDestroy {
      * Starts following satellite.
      * @param catalogIndex - Index of the item to process.
      */
-    startFollowingSatellite(catalogIndex: number): boolean {
+    public startFollowingSatellite(catalogIndex: number): boolean {
         if (!this.catalog?.[catalogIndex]) return false;
         this.followedSatelliteCatalogIndexState.set(catalogIndex);
         return true;
@@ -291,14 +291,14 @@ export class SatellitePositionStore implements OnDestroy {
     /**
      * Stops following satellite.
      */
-    stopFollowingSatellite(): void {
+    public stopFollowingSatellite(): void {
         this.followedSatelliteCatalogIndexState.set(null);
     }
 
     /**
      * Releases resources when the component is destroyed.
      */
-    ngOnDestroy(): void {
+    public ngOnDestroy(): void {
         if (typeof document !== "undefined") {
             document.removeEventListener("visibilitychange", this.handleVisibilityChange);
         }

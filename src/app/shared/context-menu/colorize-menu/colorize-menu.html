@@ -79,7 +79,9 @@
                 @if (colorize.locationRequired()) {
                     <div class="empty location-action">
                         LOCATION REQUIRED
-                        <app-button (click)="requestLocation()" type="primary" size="compact">SET LOCATION</app-button>
+                        <app-button (click)="requestLocation()" type="primary" size="compact"
+                            >SET LOCATION</app-button
+                        >
                     </div>
                 } @else if (colorize.calculating()) {
                     <p class="empty">CALCULATING VALUES</p>

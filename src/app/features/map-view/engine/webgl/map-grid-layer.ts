@@ -36,7 +36,7 @@ export class MapGridLayer {
     /**
      * Creates a new map grid layer instance.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings
     ) {
@@ -57,7 +57,7 @@ export class MapGridLayer {
     /**
      * Compiles the grid shaders.
      */
-    loadShaders(shaders: MapShaderSources): void {
+    public loadShaders(shaders: MapShaderSources): void {
         const globeProgram = createShaderProgram(
             this.gl,
             shaders.gridGlobeVertex,
@@ -79,7 +79,7 @@ export class MapGridLayer {
     /**
      * Draws the current layer.
      */
-    draw(view: MapCameraView): void {
+    public draw(view: MapCameraView): void {
         if (!this.globeProgram || !this.mercatorProgram) return;
         const gridIntervalDegrees = selectGridInterval(view);
         if (gridIntervalDegrees !== this.gridIntervalDegrees) {
@@ -97,7 +97,7 @@ export class MapGridLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteBuffer(this.globeBuffer);
         this.gl.deleteBuffer(this.mercatorBuffer);
         this.gl.deleteBuffer(this.lineDataBuffer);

@@ -107,7 +107,7 @@ export class MapControls {
     /**
      * Creates a new map controls instance.
      */
-    constructor() {
+    public constructor() {
         fromEvent<KeyboardEvent>(this.doc, "keydown", { capture: true })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((event) => this.onGlobalKeydown(event));

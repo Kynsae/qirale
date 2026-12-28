@@ -37,12 +37,12 @@ export class WebGLBindings {
     /**
      * Creates a new web GL bindings instance.
      */
-    constructor(private readonly gl: WebGL2RenderingContext) {}
+    public constructor(private readonly gl: WebGL2RenderingContext) {}
 
     /**
      * Binds mesh attributes and indices to the active vertex array.
      */
-    bindMesh(
+    public bindMesh(
         program: WebGLProgram,
         buffer: WebGLBuffer,
         attribute: string,
@@ -71,7 +71,7 @@ export class WebGLBindings {
     /**
      * Sets uniform1f.
      */
-    setUniform1f(program: WebGLProgram, name: string, value: number): void {
+    public setUniform1f(program: WebGLProgram, name: string, value: number): void {
         if (!this.shouldSetUniform(program, name, "1f", value)) return;
         this.gl.uniform1f(this.getUniformLocation(program, name), value);
     }
@@ -79,7 +79,7 @@ export class WebGLBindings {
     /**
      * Sets uniform1i.
      */
-    setUniform1i(program: WebGLProgram, name: string, value: number): void {
+    public setUniform1i(program: WebGLProgram, name: string, value: number): void {
         if (!this.shouldSetUniform(program, name, "1i", value)) return;
         this.gl.uniform1i(this.getUniformLocation(program, name), value);
     }
@@ -87,7 +87,7 @@ export class WebGLBindings {
     /**
      * Sets uniform2f.
      */
-    setUniform2f(program: WebGLProgram, name: string, x: number, y: number): void {
+    public setUniform2f(program: WebGLProgram, name: string, x: number, y: number): void {
         if (!this.shouldSetUniform(program, name, "2f", x, y)) return;
         this.gl.uniform2f(this.getUniformLocation(program, name), x, y);
     }
@@ -95,7 +95,13 @@ export class WebGLBindings {
     /**
      * Sets uniform3f.
      */
-    setUniform3f(program: WebGLProgram, name: string, x: number, y: number, z: number): void {
+    public setUniform3f(
+        program: WebGLProgram,
+        name: string,
+        x: number,
+        y: number,
+        z: number
+    ): void {
         if (!this.shouldSetUniform(program, name, "3f", x, y, z)) return;
         this.gl.uniform3f(this.getUniformLocation(program, name), x, y, z);
     }
@@ -103,7 +109,7 @@ export class WebGLBindings {
     /**
      * Sets uniform4f.
      */
-    setUniform4f(
+    public setUniform4f(
         program: WebGLProgram,
         name: string,
         value: [number, number, number, number]
@@ -114,7 +120,7 @@ export class WebGLBindings {
     /**
      * Sets uniform4f components.
      */
-    setUniform4fComponents(
+    public setUniform4fComponents(
         program: WebGLProgram,
         name: string,
         x: number,
@@ -131,7 +137,7 @@ export class WebGLBindings {
     /**
      * Sets uniform matrix3fv.
      */
-    setUniformMatrix3fv(program: WebGLProgram, name: string, value: Float32Array): void {
+    public setUniformMatrix3fv(program: WebGLProgram, name: string, value: Float32Array): void {
         if (!this.shouldSetUniformMatrix3fv(program, name, value)) return;
         this.gl.uniformMatrix3fv(this.getUniformLocation(program, name), false, value);
     }
@@ -225,7 +231,7 @@ export class WebGLBindings {
     /**
      * Returns attribute location.
      */
-    getAttributeLocation(program: WebGLProgram, name: string): number {
+    public getAttributeLocation(program: WebGLProgram, name: string): number {
         let locations = this.attributeLocations.get(program);
         if (!locations) {
             locations = new Map<string, number>();

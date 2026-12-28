@@ -51,7 +51,7 @@ export class MapSurfaceLayer {
     /**
      * Creates a new map surface layer instance.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         private readonly canvas: HTMLCanvasElement,
         private readonly bindings: WebGLBindings,
@@ -61,7 +61,7 @@ export class MapSurfaceLayer {
     /**
      * Checks whether the rendering resources are ready.
      */
-    get isReady(): boolean {
+    public get isReady(): boolean {
         return Boolean(
             this.landProgram &&
             this.mercatorOceanProgram &&
@@ -76,7 +76,7 @@ export class MapSurfaceLayer {
     /**
      * Loads the map assets required by this layer.
      */
-    loadAssets({ landMeshes, shaders }: MapAssets): void {
+    public loadAssets({ landMeshes, shaders }: MapAssets): void {
         this.landProgram = createShaderProgram(this.gl, shaders.landVertex, shaders.landFragment);
         this.mercatorOceanProgram = createShaderProgram(
             this.gl,
@@ -116,7 +116,11 @@ export class MapSurfaceLayer {
     /**
      * Draws map surface.
      */
-    drawMapSurface(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
+    public drawMapSurface(
+        view: MapCameraView,
+        dayNightAmount: number,
+        sunDirection: Float32Array
+    ): void {
         const meshes = this.meshes;
         if (!meshes) return;
 
@@ -156,7 +160,11 @@ export class MapSurfaceLayer {
     /**
      * Draws atmosphere.
      */
-    drawAtmosphere(view: MapCameraView, dayNightAmount: number, sunDirection: Float32Array): void {
+    public drawAtmosphere(
+        view: MapCameraView,
+        dayNightAmount: number,
+        sunDirection: Float32Array
+    ): void {
         if (view.mode !== "globe") return;
         const viewSunDirection = rotateGlobePoint(
             { x: sunDirection[0], y: sunDirection[1], z: sunDirection[2] },
@@ -169,7 +177,7 @@ export class MapSurfaceLayer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         if (this.landProgram) this.gl.deleteProgram(this.landProgram);
         if (this.mercatorOceanProgram) this.gl.deleteProgram(this.mercatorOceanProgram);
         if (this.mercatorSunlightProgram) this.gl.deleteProgram(this.mercatorSunlightProgram);

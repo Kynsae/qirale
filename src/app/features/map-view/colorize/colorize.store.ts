@@ -99,7 +99,7 @@ export class ColorizeStore {
     private lastClockSample: { time: number; wall: number; rate: number; playing: boolean } | null =
         null;
 
-    constructor() {
+    public constructor() {
         effect(() => {
             const selection = this.selection();
             const satellites = this.catalog.satellites();
@@ -147,7 +147,7 @@ export class ColorizeStore {
         });
     }
 
-    select(selection: ColorizeSelection | null): void {
+    public select(selection: ColorizeSelection | null): void {
         this.selectionState.set(selection);
     }
 

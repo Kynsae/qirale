@@ -13,7 +13,7 @@ export class FullscreenTriangle {
     private readonly vertexArray: WebGLVertexArrayObject;
     private readonly buffer: WebGLBuffer;
 
-    constructor(private readonly gl: WebGL2RenderingContext) {
+    public constructor(private readonly gl: WebGL2RenderingContext) {
         const vertexArray = gl.createVertexArray();
         const buffer = gl.createBuffer();
         if (!vertexArray || !buffer) {
@@ -32,13 +32,13 @@ export class FullscreenTriangle {
         gl.bindBuffer(gl.ARRAY_BUFFER, null);
     }
 
-    draw(): void {
+    public draw(): void {
         this.gl.bindVertexArray(this.vertexArray);
         this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
         this.gl.bindVertexArray(null);
     }
 
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteBuffer(this.buffer);
         this.gl.deleteVertexArray(this.vertexArray);
     }

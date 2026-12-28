@@ -28,42 +28,42 @@ export class OrbitCamera {
     /**
      * Returns the camera yaw angle.
      */
-    get yaw(): number {
+    public get yaw(): number {
         return this.yawValue;
     }
 
     /**
      * Returns the camera pitch angle.
      */
-    get pitch(): number {
+    public get pitch(): number {
         return this.pitchValue;
     }
 
     /**
      * Changes the camera zoom around the pointer position.
      */
-    get zoom(): number {
+    public get zoom(): number {
         return this.zoomValue;
     }
 
     /**
      * Returns the distance between the supplied points.
      */
-    get distance(): number {
+    public get distance(): number {
         return CAMERA_DISTANCE;
     }
 
     /**
      * Returns the current camera center.
      */
-    get center(): Float32Array {
+    public get center(): Float32Array {
         return this.centerValue;
     }
 
     /**
      * Checks whether the camera has finished moving.
      */
-    get isSettled(): boolean {
+    public get isSettled(): boolean {
         return (
             Math.abs(angleDifference(this.yawValue, this.targetYaw)) <= SETTLED_EPSILON &&
             Math.abs(this.pitchValue - this.targetPitch) <= SETTLED_EPSILON &&
@@ -77,7 +77,7 @@ export class OrbitCamera {
     /**
      * Sets home center.
      */
-    setHomeCenter(center: [number, number, number]): void {
+    public setHomeCenter(center: [number, number, number]): void {
         this.homeCenter.set(center);
         this.centerValue.set(center);
         this.targetCenter.set(center);
@@ -86,7 +86,7 @@ export class OrbitCamera {
     /**
      * Rotates the model camera from the pointer movement.
      */
-    rotate(deltaYaw: number, deltaPitch: number): void {
+    public rotate(deltaYaw: number, deltaPitch: number): void {
         if (deltaYaw !== 0 || deltaPitch !== 0) this.isResetting = false;
         this.targetYaw = wrapAngle(this.targetYaw + deltaYaw);
         this.targetPitch = Math.max(
@@ -98,7 +98,7 @@ export class OrbitCamera {
     /**
      * Changes the zoom for by.
      */
-    zoomBy(factor: number): void {
+    public zoomBy(factor: number): void {
         if (!Number.isFinite(factor) || factor <= 0) return;
         if (factor !== 1) this.isResetting = false;
         this.targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.targetZoom * factor));
@@ -107,7 +107,7 @@ export class OrbitCamera {
     /**
      * Focuses on.
      */
-    focusOn(center: [number, number, number]): void {
+    public focusOn(center: [number, number, number]): void {
         this.isResetting = false;
         this.targetCenter.set(center);
     }
@@ -115,7 +115,7 @@ export class OrbitCamera {
     /**
      * Resets the current state.
      */
-    reset(): void {
+    public reset(): void {
         this.isResetting = true;
         this.targetYaw = DEFAULT_YAW;
         this.targetPitch = DEFAULT_PITCH;
@@ -126,7 +126,7 @@ export class OrbitCamera {
     /**
      * Advances the current pose toward its target using frame-rate independent easing.
      */
-    update(deltaSeconds: number): boolean {
+    public update(deltaSeconds: number): boolean {
         const smoothingRate = this.isResetting ? RESET_SMOOTHING_RATE : SMOOTHING_RATE;
         const alpha = 1 - Math.exp(-smoothingRate * Math.min(deltaSeconds, 0.05));
         const focusAlpha = 1 - Math.exp(-FOCUS_SMOOTHING_RATE * Math.min(deltaSeconds, 0.05));

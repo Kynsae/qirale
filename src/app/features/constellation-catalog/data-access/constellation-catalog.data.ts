@@ -8,11 +8,8 @@ import { parseConstellationCatalogCsv } from "./parse-constellation-catalog-csv"
  */
 @Service()
 export class ConstellationCatalogData {
-    readonly catalog = httpResource.text(
-        () => satelliteDataUrl("constellations.csv"),
-        {
-            defaultValue: [],
-            parse: parseConstellationCatalogCsv
-        }
-    );
+    readonly catalog = httpResource.text(() => satelliteDataUrl("constellations.csv"), {
+        defaultValue: [],
+        parse: parseConstellationCatalogCsv
+    });
 }

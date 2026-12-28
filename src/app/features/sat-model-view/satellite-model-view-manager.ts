@@ -15,7 +15,7 @@ export class SatelliteModelViewManager {
     /**
      * Opens the model view for a satellite.
      */
-    openFor(satellite: Satellite): void {
+    public openFor(satellite: Satellite): void {
         this._selectedSatellite.set(satellite);
         this._isOpen.set(true);
     }
@@ -23,7 +23,7 @@ export class SatelliteModelViewManager {
     /**
      * Closes the model view and clears its selected satellite.
      */
-    close(): void {
+    public close(): void {
         this._isOpen.set(false);
         this._selectedSatellite.set(null);
     }

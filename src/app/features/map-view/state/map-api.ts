@@ -197,7 +197,7 @@ export class MapApi {
     /**
      * @internal Called by MapView when its renderer is created.
      */
-    attachRenderer(renderer: MapRendererPort): void {
+    public attachRenderer(renderer: MapRendererPort): void {
         if (this.renderer) throw new Error("A map renderer is already attached.");
         if (this.statusState() === "failed") {
             throw new MapUnavailableError("The map renderer previously failed.", this.failure);
@@ -220,7 +220,7 @@ export class MapApi {
     /**
      * @internal Called by MapView when its renderer is destroyed.
      */
-    detachRenderer(renderer: MapRendererPort): void {
+    public detachRenderer(renderer: MapRendererPort): void {
         if (this.renderer !== renderer) return;
         this.renderer = undefined;
         if (this.statusState() !== "failed") this.statusState.set("waiting");
@@ -229,7 +229,7 @@ export class MapApi {
     /**
      * @internal Records fatal startup, asset, or WebGL context errors.
      */
-    fail(error: unknown): void {
+    public fail(error: unknown): void {
         if (this.statusState() === "failed") return;
         this.failure = error;
         this.statusState.set("failed");
@@ -238,7 +238,7 @@ export class MapApi {
     /**
      * Changes the active map projection mode.
      */
-    setMode(mode: MapViewMode): void {
+    public setMode(mode: MapViewMode): void {
         this.renderer?.setMode(mode);
         this.modeState.set(mode);
         this.activeViewState.set(mode === "globe" ? "globe" : "map");
@@ -247,7 +247,7 @@ export class MapApi {
     /**
      * Sets active view.
      */
-    setActiveView(view: DashboardView): void {
+    public setActiveView(view: DashboardView): void {
         if (view === "polar") {
             this.activeViewState.set(view);
             return;
@@ -259,7 +259,7 @@ export class MapApi {
     /**
      * Sets layer enabled.
      */
-    setLayerEnabled(layer: MapLayer, enabled: boolean): void {
+    public setLayerEnabled(layer: MapLayer, enabled: boolean): void {
         const renderer = this.requireRenderer();
         switch (layer) {
             case "dayNight":
@@ -284,7 +284,7 @@ export class MapApi {
     /**
      * Focuses satellite.
      */
-    focusSatellite(satelliteId: string): boolean {
+    public focusSatellite(satelliteId: string): boolean {
         const catalogIndex = this.catalogIndexFor(satelliteId);
         if (this.activeViewState() === "polar") {
             this.satellitePositions.stopFollowingSatellite();
@@ -301,7 +301,7 @@ export class MapApi {
     /**
      * Keeps the camera centered on the selected satellite.
      */
-    followSatellite(satelliteId: string): void {
+    public followSatellite(satelliteId: string): void {
         const catalogIndex = this.catalogIndexFor(satelliteId);
         if (this.activeViewState() !== "polar") this.requireRenderer();
         if (!this.satellitePositions.startFollowingSatellite(catalogIndex)) {
@@ -312,7 +312,7 @@ export class MapApi {
     /**
      * Stops following satellite.
      */
-    stopFollowingSatellite(): void {
+    public stopFollowingSatellite(): void {
         if (this.activeViewState() !== "polar") this.requireRenderer();
         this.satellitePositions.stopFollowingSatellite();
     }
@@ -349,7 +349,7 @@ export class MapUnavailableError extends Error {
     /**
      * Creates a new map unavailable error instance.
      */
-    constructor(message: string, cause?: unknown) {
+    public constructor(message: string, cause?: unknown) {
         super(message, { cause });
         this.name = "MapUnavailableError";
     }
@@ -362,7 +362,7 @@ export class MapTargetUnavailableError extends Error {
     /**
      * Creates a new map target unavailable error instance.
      */
-    constructor(message: string) {
+    public constructor(message: string) {
         super(message);
         this.name = "MapTargetUnavailableError";
     }

@@ -43,7 +43,7 @@ export class Dashboard {
     /**
      * Creates a new dashboard instance.
      */
-    constructor() {
+    public constructor() {
         this.router.events
             .pipe(
                 filter((event): event is NavigationEnd => event instanceof NavigationEnd),

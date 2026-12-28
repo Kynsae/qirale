@@ -19,7 +19,7 @@ export class SatelliteNameLabelSprite {
     /**
      * Creates a new satellite name label sprite instance.
      */
-    constructor(styleSource: HTMLElement) {
+    public constructor(styleSource: HTMLElement) {
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d");
         if (!context) throw new Error("Could not create a 2D context for the satellite label.");
@@ -37,21 +37,21 @@ export class SatelliteNameLabelSprite {
     /**
      * Returns the width of the label sprite.
      */
-    get width(): number {
+    public get width(): number {
         return this.canvas.width;
     }
 
     /**
      * Returns the height of the label sprite.
      */
-    get height(): number {
+    public get height(): number {
         return this.canvas.height;
     }
 
     /**
      * Updates the current state.
      */
-    update(label: string, pixelRatio: number): boolean {
+    public update(label: string, pixelRatio: number): boolean {
         if (this.label === label && this.pixelRatio === pixelRatio) return false;
 
         const context = this.context;
@@ -84,7 +84,7 @@ export class SatelliteNameLabelSprite {
     /**
      * Draws the current layer.
      */
-    draw(context: CanvasRenderingContext2D, centerX: number, top: number): void {
+    public draw(context: CanvasRenderingContext2D, centerX: number, top: number): void {
         if (!this.label || this.pixelRatio <= 0) return;
         const cssWidth = this.canvas.width / this.pixelRatio;
         const cssHeight = this.canvas.height / this.pixelRatio;

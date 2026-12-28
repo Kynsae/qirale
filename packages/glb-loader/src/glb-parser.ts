@@ -13,7 +13,7 @@ export class GlbParser {
      * Parses the supplied input data.
      * @param buffer - Binary data to process.
      */
-    parse(buffer: ArrayBuffer): ParsedGlb {
+    public parse(buffer: ArrayBuffer): ParsedGlb {
         if (!buffer || typeof buffer !== "object" || !Number.isSafeInteger(buffer.byteLength)) {
             throw new TypeError("The GLB data must be an ArrayBuffer.");
         }
@@ -80,7 +80,7 @@ export class GlbParser {
      * Returns buffer view data.
      * @param bufferViewIndex - Index of the item to process.
      */
-    getBufferViewData(glb: ParsedGlb, bufferViewIndex: number): Uint8Array {
+    public getBufferViewData(glb: ParsedGlb, bufferViewIndex: number): Uint8Array {
         if (!Number.isInteger(bufferViewIndex) || bufferViewIndex < 0) {
             throw new Error(`The GLB contains an invalid binary buffer view (${bufferViewIndex}).`);
         }

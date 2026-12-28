@@ -70,7 +70,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     /**
      * Creates a new map view instance.
      */
-    constructor() {
+    public constructor() {
         effect(() => {
             const colors = this.colorize.colorization().colors;
             if (this.mapApi.ready()) this.renderer?.setSatelliteColors(colors);
@@ -148,7 +148,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     /**
      * Initializes behavior that depends on the component view.
      */
-    ngAfterViewInit(): void {
+    public ngAfterViewInit(): void {
         try {
             this.renderer = new MapRenderer(
                 this.mapCanvas().nativeElement,
@@ -226,7 +226,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     /**
      * Releases resources when the component is destroyed.
      */
-    ngOnDestroy(): void {
+    public ngOnDestroy(): void {
         const renderer = this.renderer;
         if (!renderer) return;
         this.mapApi.detachRenderer(renderer);

@@ -45,7 +45,7 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
     /**
      * Initializes behavior that depends on the component view.
      */
-    ngAfterViewInit(): void {
+    public ngAfterViewInit(): void {
         this.isViewReady = true;
         void this.loadModel();
     }
@@ -53,14 +53,14 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
     /**
      * Updates the component when its inputs change.
      */
-    ngOnChanges(): void {
+    public ngOnChanges(): void {
         if (this.isViewReady) void this.loadModel();
     }
 
     /**
      * Releases resources when the component is destroyed.
      */
-    ngOnDestroy(): void {
+    public ngOnDestroy(): void {
         this.isDestroyed = true;
         this.loadVersion += 1;
         this.loadController?.abort();

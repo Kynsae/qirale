@@ -270,7 +270,7 @@ export class OrbitControls {
      * @param onChange - Callback invoked by this operation.
      * @param onDoubleClickModel - Callback invoked by this operation.
      */
-    constructor(
+    public constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly camera: OrbitCamera,
         private readonly onChange: () => void,
@@ -291,7 +291,7 @@ export class OrbitControls {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.isDestroyed = true;
         if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
         document.removeEventListener("visibilitychange", this.onVisibilityChange);

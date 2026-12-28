@@ -23,7 +23,7 @@ export class MapAssetsData {
     /**
      * Loads the requested resource.
      */
-    async load(): Promise<MapAssets> {
+    public async load(): Promise<MapAssets> {
         const shapefileUrl = publicAssetUrl("data/map/ne_50m_admin_0_countries.shp");
 
         try {

@@ -211,7 +211,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     /**
      * Creates a new polar plot view instance.
      */
-    constructor() {
+    public constructor() {
         this.satellitePositions.positionStream
             .pipe(takeUntilDestroyed())
             .subscribe(() => this.requestDraw());
@@ -239,7 +239,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     /**
      * Initializes behavior that depends on the component view.
      */
-    ngAfterViewInit(): void {
+    public ngAfterViewInit(): void {
         this.initialized = true;
         const canvas = this.canvas().nativeElement;
         this.drawingContext = canvas.getContext("2d");
@@ -258,7 +258,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     /**
      * Releases resources when the component is destroyed.
      */
-    ngOnDestroy(): void {
+    public ngOnDestroy(): void {
         this.resizeObserver?.disconnect();
         if (!this.resizeObserver) window.removeEventListener("resize", this.resizeCanvas);
         if (this.animationFrame !== 0) cancelAnimationFrame(this.animationFrame);

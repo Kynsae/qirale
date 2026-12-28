@@ -126,7 +126,7 @@ export class SatPanel implements AfterViewInit, OnDestroy {
     /**
      * Creates a new sat panel instance.
      */
-    constructor() {
+    public constructor() {
         afterRenderEffect({
             write: () => {
                 const satellite = this.satellite();

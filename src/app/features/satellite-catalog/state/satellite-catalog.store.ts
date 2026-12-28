@@ -244,7 +244,7 @@ export class SatelliteCatalogStore {
     /**
      * Creates a new satellite catalog store instance.
      */
-    constructor() {
+    public constructor() {
         effect(() => {
             const status = this.loadStatus();
             if (status === "resolved") {
@@ -262,14 +262,14 @@ export class SatelliteCatalogStore {
     /**
      * Sets search query.
      */
-    setSearchQuery(query: string): void {
+    public setSearchQuery(query: string): void {
         this._searchQuery.set(query);
     }
 
     /**
      * Applies the selected catalog filters.
      */
-    setFilters(filters: SatelliteFilters): void {
+    public setFilters(filters: SatelliteFilters): void {
         this._filters.set({
             networks: [...filters.networks],
             objectTypes: [...filters.objectTypes],
@@ -280,7 +280,7 @@ export class SatelliteCatalogStore {
     /**
      * Changes the satellite catalog sort order.
      */
-    setSort(sort: SatelliteSort): void {
+    public setSort(sort: SatelliteSort): void {
         this._sort.set(sort);
     }
 }

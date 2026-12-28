@@ -20,7 +20,7 @@ export class AppLoaderManager {
     /**
      * Defines the expected startup work before child components begin loading it.
      */
-    configure(taskIds: readonly AppLoadTaskId[]): void {
+    public configure(taskIds: readonly AppLoadTaskId[]): void {
         const pendingTasks = new Set<string>();
         for (const id of taskIds) {
             if (!id.trim()) throw new Error("App load task IDs must not be empty.");
@@ -34,14 +34,14 @@ export class AppLoaderManager {
     /**
      * Marks a loading task as complete.
      */
-    completeTask(id: string): void {
+    public completeTask(id: string): void {
         this.finishTask(id);
     }
 
     /**
      * Marks a loading task as failed.
      */
-    failTask(id: string): void {
+    public failTask(id: string): void {
         this.finishTask(id);
     }
 

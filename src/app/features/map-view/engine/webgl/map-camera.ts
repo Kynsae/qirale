@@ -90,7 +90,7 @@ export class MapCamera {
      * Creates a new map camera instance.
      * @param onInvalidate - Callback invoked by this operation.
      */
-    constructor(
+    public constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly onInvalidate: () => void
     ) {}
@@ -98,21 +98,21 @@ export class MapCamera {
     /**
      * Returns the current map camera mode.
      */
-    get mode(): MapViewMode {
+    public get mode(): MapViewMode {
         return this.modeValue;
     }
 
     /**
      * Checks whether the camera is animating its zoom level.
      */
-    get isZoomAnimating(): boolean {
+    public get isZoomAnimating(): boolean {
         return this.targetZoom !== null;
     }
 
     /**
      * Checks whether the camera is animating toward a new center.
      */
-    get isCenterAnimating(): boolean {
+    public get isCenterAnimating(): boolean {
         return this.targetCenterLongitude !== null && this.targetCenterLatitude !== null;
     }
 
@@ -121,7 +121,7 @@ export class MapCamera {
      * @param width - Width used by this operation.
      * @param height - Height used by this operation.
      */
-    resize(
+    public resize(
         width: number,
         height: number,
         pixelRatio: number,
@@ -145,7 +145,7 @@ export class MapCamera {
     /**
      * Changes the active map projection mode.
      */
-    setMode(mode: MapViewMode): void {
+    public setMode(mode: MapViewMode): void {
         if (this.modeValue === mode) return;
         this.targetZoom = null;
         this.zoomAnimationStartedAt = null;
@@ -161,7 +161,7 @@ export class MapCamera {
     /**
      * Centers the camera on the requested location.
      */
-    centerOnLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+    public centerOnLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
         this.startCenterAnimation(this.resolveCenterTarget(longitude, latitude, globePosition));
         this.onInvalidate();
     }
@@ -169,7 +169,11 @@ export class MapCamera {
     /**
      * Smoothly centers on a location, then keeps the camera centered on its latest position.
      */
-    startFollowingLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+    public startFollowingLocation(
+        longitude: number,
+        latitude: number,
+        globePosition?: GlobePoint
+    ): void {
         this.followTarget = this.resolveCenterTarget(longitude, latitude, globePosition);
         this.centerOnLocation(longitude, latitude, globePosition);
     }
@@ -177,7 +181,11 @@ export class MapCamera {
     /**
      * Updates the moving target without restarting the initial centering animation.
      */
-    updateFollowLocation(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+    public updateFollowLocation(
+        longitude: number,
+        latitude: number,
+        globePosition?: GlobePoint
+    ): void {
         if (!this.followTarget) return;
 
         const referenceLongitude = (this.centerLongitudeDegrees * Math.PI) / 180;
@@ -200,7 +208,7 @@ export class MapCamera {
     /**
      * Stops following location.
      */
-    stopFollowingLocation(): void {
+    public stopFollowingLocation(): void {
         this.followTarget = null;
         this.cancelCenterAnimation();
     }
@@ -208,7 +216,11 @@ export class MapCamera {
     /**
      * Updates center target.
      */
-    updateCenterTarget(longitude: number, latitude: number, globePosition?: GlobePoint): void {
+    public updateCenterTarget(
+        longitude: number,
+        latitude: number,
+        globePosition?: GlobePoint
+    ): void {
         if (!this.isCenterAnimating) return;
         const target = this.resolveCenterTarget(
             longitude,
@@ -227,7 +239,7 @@ export class MapCamera {
      * Advances center.
      * @param time - Time used by this operation.
      */
-    advanceCenter(time: number): void {
+    public advanceCenter(time: number): void {
         const targetLongitude = this.targetCenterLongitude;
         const targetLatitude = this.targetCenterLatitude;
         if (targetLongitude === null || targetLatitude === null) return;
@@ -260,7 +272,7 @@ export class MapCamera {
     /**
      * Moves the camera center to the latest followed satellite position.
      */
-    advanceFollow(): void {
+    public advanceFollow(): void {
         const target = this.followTarget;
         if (!target || this.isCenterAnimating) return;
 
@@ -272,7 +284,7 @@ export class MapCamera {
     /**
      * Moves the camera center by the supplied screen-space distance.
      */
-    pan(deltaX: number, deltaY: number): void {
+    public pan(deltaX: number, deltaY: number): void {
         this.cancelCenterAnimation();
         const bounds = this.canvas.getBoundingClientRect();
         const pixelRatioX = this.width / Math.max(bounds.width, 1);
@@ -309,7 +321,7 @@ export class MapCamera {
     /**
      * Changes the zoom for by.
      */
-    zoomBy(factor: number, clientX?: number, clientY?: number): void {
+    public zoomBy(factor: number, clientX?: number, clientY?: number): void {
         const currentTarget = this.targetZoom ?? this.zoom;
         this.startZoomAnimation(currentTarget * factor, clientX, clientY, null);
     }
@@ -317,7 +329,7 @@ export class MapCamera {
     /**
      * Changes the zoom for to.
      */
-    zoomTo(zoom: number, clientX?: number, clientY?: number): void {
+    public zoomTo(zoom: number, clientX?: number, clientY?: number): void {
         this.startZoomAnimation(zoom, clientX, clientY, CAMERA_ANIMATION_DURATION_MS);
     }
 
@@ -361,7 +373,7 @@ export class MapCamera {
      * Advances zoom.
      * @param time - Time used by this operation.
      */
-    advanceZoom(time: number): void {
+    public advanceZoom(time: number): void {
         const targetZoom = this.targetZoom;
         if (targetZoom === null) return;
 
@@ -419,7 +431,7 @@ export class MapCamera {
     /**
      * Returns the current camera state.
      */
-    snapshot(): MapCameraView {
+    public snapshot(): MapCameraView {
         const centerLongitude = (this.centerLongitudeDegrees * Math.PI) / 180;
         const centerLatitude = (this.centerLatitudeDegrees * Math.PI) / 180;
         const cached = this.cachedSnapshot;

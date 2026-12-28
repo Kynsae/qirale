@@ -42,7 +42,7 @@ export class OrbitGuideRenderer {
     /**
      * Creates a new orbit guide renderer instance.
      */
-    constructor(
+    public constructor(
         private readonly gl: WebGL2RenderingContext,
         segments: readonly OrbitGuideSegment[],
         private readonly anchor: [number, number, number],
@@ -104,7 +104,7 @@ export class OrbitGuideRenderer {
      * @param width - Width used by this operation.
      * @param height - Height used by this operation.
      */
-    render(
+    public render(
         camera: OrbitCamera,
         center: Float32Array,
         scale: number,
@@ -151,7 +151,7 @@ export class OrbitGuideRenderer {
     /**
      * Releases resources held by this object.
      */
-    destroy(): void {
+    public destroy(): void {
         this.gl.deleteBuffer(this.buffer);
         this.gl.deleteVertexArray(this.vertexArray);
         this.gl.deleteProgram(this.program);
