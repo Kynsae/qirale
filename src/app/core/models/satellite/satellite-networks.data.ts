@@ -1,7 +1,4 @@
 /**
- * CONSTANTS
- */
-/**
  * Special network value used when a satellite name does not match a constellation.
  */
 export const SATELLITE_NETWORKS = {

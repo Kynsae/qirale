@@ -82,7 +82,7 @@ The app uses publicly available satellite and map data. [Satellite data refresh 
 
 - [Space-Track SATCAT data](https://www.space-track.org/basicspacedata/query/class/satcat/format/csv)
 - [Space-Track GP data](https://www.space-track.org/basicspacedata/query/class/gp/format/csv)
-- [GCAT spacecraft platforms](https://planet4589.org/space/gcat/web/platforms/index.html)
+- [GCAT spacecraft platforms (crosscheck only)](https://planet4589.org/space/gcat/web/platforms/index.html)
 
 ### Maps
 
