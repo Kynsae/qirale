@@ -4,6 +4,7 @@ import type { LandMeshes } from "../engine/geometry/map-geometry.model";
 import { parseCitiesCsv } from "./parse-cities-csv";
 import { parseCountriesCsv } from "./parse-countries-csv";
 import { publicAssetUrl } from "../../../core/utils/public-asset-url";
+import { loadShaderSource } from "../../../core/utils/load-shader-source";
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "../../../core/services/app-loader-manager";
 
 /**
@@ -45,7 +46,15 @@ export class MapAssetsData {
                 satelliteVertex,
                 satelliteFragment,
                 orbitVertex,
-                orbitFragment
+                orbitFragment,
+                gridGlobeVertex,
+                gridGlobeFragment,
+                gridMercatorVertex,
+                gridMercatorFragment,
+                userLocationVertex,
+                userLocationFragment,
+                coverageGlobeFragment,
+                coverageMercatorFragment
             ] = await Promise.all([
                 this.buildLandMeshesInWorker(shapefileUrl),
                 loadCities(),
@@ -65,7 +74,15 @@ export class MapAssetsData {
                 loadShaderSource("satellite-points.vert.glsl"),
                 loadShaderSource("satellite-points.frag.glsl"),
                 loadShaderSource("satellite-orbit.vert.glsl"),
-                loadShaderSource("satellite-orbit.frag.glsl")
+                loadShaderSource("satellite-orbit.frag.glsl"),
+                loadShaderSource("grid-globe.vert.glsl"),
+                loadShaderSource("grid-globe.frag.glsl"),
+                loadShaderSource("grid-mercator.vert.glsl"),
+                loadShaderSource("grid-mercator.frag.glsl"),
+                loadShaderSource("user-location.vert.glsl"),
+                loadShaderSource("user-location.frag.glsl"),
+                loadShaderSource("coverage-globe.frag.glsl"),
+                loadShaderSource("coverage-mercator.frag.glsl")
             ]);
 
             return {
@@ -88,7 +105,15 @@ export class MapAssetsData {
                     satelliteVertex,
                     satelliteFragment,
                     orbitVertex,
-                    orbitFragment
+                    orbitFragment,
+                    gridGlobeVertex,
+                    gridGlobeFragment,
+                    gridMercatorVertex,
+                    gridMercatorFragment,
+                    userLocationVertex,
+                    userLocationFragment,
+                    coverageGlobeFragment,
+                    coverageMercatorFragment
                 }
             };
         } catch (error) {
@@ -171,26 +196,4 @@ async function loadMapCsv(fileName: string, datasetName: string): Promise<string
         );
     }
     return response.text();
-}
-
-/**
- * Loads shader source.
- */
-async function loadShaderSource(fileName: string): Promise<string> {
-    const url = publicAssetUrl(`shaders/${fileName}`);
-    const response = await fetch(url, { cache: "no-cache" });
-    if (!response.ok) {
-        throw new Error(
-            `Could not load the local shader source "${fileName}" from ${response.url || url} (HTTP ${response.status}).`
-        );
-    }
-    const source = (await response.text()).replace(/^\uFEFF/, "");
-    if (!source.trimStart().startsWith("#version 300 es")) {
-        const preview = source.trimStart().slice(0, 80).replace(/\s+/g, " ");
-        throw new Error(
-            `The local shader source "${fileName}" from ${response.url || url} is not GLSL. ` +
-                `The server may have returned the app's HTML fallback: "${preview}".`
-        );
-    }
-    return source;
 }

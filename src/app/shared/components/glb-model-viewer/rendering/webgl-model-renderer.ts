@@ -1,7 +1,7 @@
 import type { MeshGeometry, MeshTexture } from "@qirale/glb-loader";
 import { LineArtEffect, type LineArtMesh } from "@qirale/line-art";
 import { OrbitCamera } from "./orbit-camera";
-import { MODEL_FRAGMENT_SHADER, MODEL_VERTEX_SHADER } from "./model-shaders";
+import type { ModelShaderSources } from "./model-shaders";
 import { ModelDepthTarget } from "./model-depth-target";
 import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 import { createLineArtFrame, createLineArtFrameScratch } from "./line-art-frame";
@@ -126,6 +126,7 @@ export class WebGLModelRenderer {
     constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly geometry: MeshGeometry[],
+        shaders: ModelShaderSources,
         private readonly camera: OrbitCamera,
         private readonly onError: (message: string) => void
     ) {
@@ -163,8 +164,8 @@ export class WebGLModelRenderer {
         this.gl = context;
         this.program = createProgram(
             context,
-            MODEL_VERTEX_SHADER,
-            MODEL_FRAGMENT_SHADER,
+            shaders.modelVertex,
+            shaders.modelFragment,
             "the model shader program"
         );
         try {
@@ -218,7 +219,9 @@ export class WebGLModelRenderer {
                     )
                 ],
                 guideAnchor,
-                guideScreenCenter
+                guideScreenCenter,
+                shaders.orbitGuideVertex,
+                shaders.orbitGuideFragment
             );
             this.resizeCanvasToDisplaySize();
             this.depthTarget = new ModelDepthTarget(

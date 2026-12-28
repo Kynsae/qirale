@@ -3,8 +3,7 @@ import { mercatorY } from "../geometry/projection";
 import type { MapCameraView } from "./map-camera";
 import { createShaderProgram } from "./shader-program";
 import { WebGLBindings } from "./webgl-bindings";
-import USER_LOCATION_VERTEX_SHADER from "@shaders/user-location.vert.glsl";
-import USER_LOCATION_FRAGMENT_SHADER from "@shaders/user-location.frag.glsl";
+import type { MapShaderSources } from "../assets/map-assets.model";
 
 const LOCATION_VERTEX_STRIDE_BYTES = 5 * Float32Array.BYTES_PER_ELEMENT;
 const MARKER_VERTEX_STRIDE_BYTES = 4 * Float32Array.BYTES_PER_ELEMENT;
@@ -17,7 +16,7 @@ const MARKER_SCALE = 0.9;
  * Draws the user's location directly into the WebGL map scene.
  */
 export class UserLocationLayer {
-    private readonly program: WebGLProgram;
+    private program?: WebGLProgram;
     private readonly vertexArray: WebGLVertexArrayObject;
     private readonly positionBuffer: WebGLBuffer;
     private readonly markerBuffer: WebGLBuffer;
@@ -34,12 +33,6 @@ export class UserLocationLayer {
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings
     ) {
-        this.program = createShaderProgram(
-            gl,
-            USER_LOCATION_VERTEX_SHADER,
-            USER_LOCATION_FRAGMENT_SHADER
-        );
-
         const vertexArray = gl.createVertexArray();
         const positionBuffer = gl.createBuffer();
         const markerBuffer = gl.createBuffer();
@@ -47,7 +40,6 @@ export class UserLocationLayer {
             if (vertexArray) gl.deleteVertexArray(vertexArray);
             if (positionBuffer) gl.deleteBuffer(positionBuffer);
             if (markerBuffer) gl.deleteBuffer(markerBuffer);
-            gl.deleteProgram(this.program);
             throw new Error("Could not allocate the WebGL2 user-location marker.");
         }
         this.vertexArray = vertexArray;
@@ -80,6 +72,17 @@ export class UserLocationLayer {
         gl.vertexAttribPointer(2, 4, gl.FLOAT, false, MARKER_VERTEX_STRIDE_BYTES, 0);
         gl.vertexAttribDivisor(2, 0);
         gl.bindVertexArray(null);
+    }
+
+    /**
+     * Compiles the user-location shaders.
+     */
+    loadShaders(shaders: MapShaderSources): void {
+        this.program = createShaderProgram(
+            this.gl,
+            shaders.userLocationVertex,
+            shaders.userLocationFragment
+        );
     }
 
     /**
@@ -126,9 +129,9 @@ export class UserLocationLayer {
      * Draws the current layer.
      */
     draw(view: MapCameraView): void {
-        if (!this.hasLocation) return;
-
         const program = this.program;
+        if (!program || !this.hasLocation) return;
+
         const isGlobe = view.mode === "globe";
         this.gl.useProgram(program);
         this.bindings.setUniform1i(program, "u_isGlobe", isGlobe ? 1 : 0);
@@ -152,7 +155,7 @@ export class UserLocationLayer {
             Math.max(view.globeRadiusPixels, 1)
         );
 
-        if (isGlobe) this.setGlobeMarkerGeometry(view);
+        if (isGlobe) this.setGlobeMarkerGeometry(view, program);
 
         this.gl.bindVertexArray(this.vertexArray);
         this.gl.enable(this.gl.BLEND);
@@ -161,7 +164,7 @@ export class UserLocationLayer {
         if (isGlobe) {
             this.bindings.setUniform1f(program, "u_wrapOffset", 0);
             this.gl.drawArraysInstanced(this.gl.POINTS, 0, 1, 1);
-            this.drawExtrudedGlobeMarker();
+            this.drawExtrudedGlobeMarker(program);
         } else {
             for (const wrapOffset of view.wrapOffsets) {
                 this.bindings.setUniform1f(program, "u_wrapOffset", wrapOffset);
@@ -180,17 +183,15 @@ export class UserLocationLayer {
         this.gl.deleteVertexArray(this.vertexArray);
         this.gl.deleteBuffer(this.positionBuffer);
         this.gl.deleteBuffer(this.markerBuffer);
-        this.gl.deleteProgram(this.program);
+        if (this.program) this.gl.deleteProgram(this.program);
     }
 
-    private drawExtrudedGlobeMarker(): void {
-        const program = this.program;
+    private drawExtrudedGlobeMarker(program: WebGLProgram): void {
         this.bindings.setUniform1i(program, "u_drawExtrusion", 1);
         this.gl.drawArraysInstanced(this.gl.TRIANGLES, 0, this.markerVertexCount, 1);
     }
 
-    private setGlobeMarkerGeometry(view: MapCameraView): void {
-        const program = this.program;
+    private setGlobeMarkerGeometry(view: MapCameraView, program: WebGLProgram): void {
         const globeRadiusPixels = Math.max(view.globeRadiusPixels, 1);
         const pixelsToGlobeUnits = view.pixelRatio / globeRadiusPixels;
 

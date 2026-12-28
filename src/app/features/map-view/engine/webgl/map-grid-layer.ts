@@ -2,10 +2,7 @@ import type { MapCameraView } from "./map-camera";
 import { mercatorY } from "../geometry/projection";
 import { createShaderProgram } from "./shader-program";
 import { WebGLBindings } from "./webgl-bindings";
-import GRID_GLOBE_VERTEX_SHADER from "@shaders/grid-globe.vert.glsl";
-import GRID_GLOBE_FRAGMENT_SHADER from "@shaders/grid-globe.frag.glsl";
-import GRID_MERCATOR_VERTEX_SHADER from "@shaders/grid-mercator.vert.glsl";
-import GRID_MERCATOR_FRAGMENT_SHADER from "@shaders/grid-mercator.frag.glsl";
+import type { MapShaderSources } from "../assets/map-assets.model";
 
 const GRID_INTERVAL_LEVELS_DEGREES = [5, 10, 15, 20, 30, 45, 90];
 const GRID_TARGET_SPACING_CSS_PIXELS = 280;
@@ -28,8 +25,8 @@ interface GridPositions {
  * Draws a latitude/longitude graticule in globe and Mercator views.
  */
 export class MapGridLayer {
-    private readonly globeProgram: WebGLProgram;
-    private readonly mercatorProgram: WebGLProgram;
+    private globeProgram?: WebGLProgram;
+    private mercatorProgram?: WebGLProgram;
     private readonly globeBuffer: WebGLBuffer;
     private readonly mercatorBuffer: WebGLBuffer;
     private readonly lineDataBuffer: WebGLBuffer;
@@ -43,17 +40,6 @@ export class MapGridLayer {
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings
     ) {
-        this.globeProgram = createShaderProgram(
-            gl,
-            GRID_GLOBE_VERTEX_SHADER,
-            GRID_GLOBE_FRAGMENT_SHADER
-        );
-        this.mercatorProgram = createShaderProgram(
-            gl,
-            GRID_MERCATOR_VERTEX_SHADER,
-            GRID_MERCATOR_FRAGMENT_SHADER
-        );
-
         const globeBuffer = gl.createBuffer();
         const mercatorBuffer = gl.createBuffer();
         const lineDataBuffer = gl.createBuffer();
@@ -61,8 +47,6 @@ export class MapGridLayer {
             if (globeBuffer) gl.deleteBuffer(globeBuffer);
             if (mercatorBuffer) gl.deleteBuffer(mercatorBuffer);
             if (lineDataBuffer) gl.deleteBuffer(lineDataBuffer);
-            gl.deleteProgram(this.globeProgram);
-            gl.deleteProgram(this.mercatorProgram);
             throw new Error("Could not allocate the WebGL2 map grid.");
         }
         this.globeBuffer = globeBuffer;
@@ -71,9 +55,32 @@ export class MapGridLayer {
     }
 
     /**
+     * Compiles the grid shaders.
+     */
+    loadShaders(shaders: MapShaderSources): void {
+        const globeProgram = createShaderProgram(
+            this.gl,
+            shaders.gridGlobeVertex,
+            shaders.gridGlobeFragment
+        );
+        try {
+            this.mercatorProgram = createShaderProgram(
+                this.gl,
+                shaders.gridMercatorVertex,
+                shaders.gridMercatorFragment
+            );
+            this.globeProgram = globeProgram;
+        } catch (error) {
+            this.gl.deleteProgram(globeProgram);
+            throw error;
+        }
+    }
+
+    /**
      * Draws the current layer.
      */
     draw(view: MapCameraView): void {
+        if (!this.globeProgram || !this.mercatorProgram) return;
         const gridIntervalDegrees = selectGridInterval(view);
         if (gridIntervalDegrees !== this.gridIntervalDegrees) {
             this.updateGridPositions(gridIntervalDegrees);
@@ -94,8 +101,8 @@ export class MapGridLayer {
         this.gl.deleteBuffer(this.globeBuffer);
         this.gl.deleteBuffer(this.mercatorBuffer);
         this.gl.deleteBuffer(this.lineDataBuffer);
-        this.gl.deleteProgram(this.globeProgram);
-        this.gl.deleteProgram(this.mercatorProgram);
+        if (this.globeProgram) this.gl.deleteProgram(this.globeProgram);
+        if (this.mercatorProgram) this.gl.deleteProgram(this.mercatorProgram);
     }
 
     /**
@@ -119,6 +126,7 @@ export class MapGridLayer {
      */
     private drawGlobe(view: MapCameraView): void {
         const program = this.globeProgram;
+        if (!program) return;
         this.gl.useProgram(program);
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
@@ -140,6 +148,7 @@ export class MapGridLayer {
      */
     private drawMercator(view: MapCameraView): void {
         const program = this.mercatorProgram;
+        if (!program) return;
         this.gl.useProgram(program);
         this.bindings.setUniform2f(program, "u_center", view.centerLongitude, view.centerLatitude);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);

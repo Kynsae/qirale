@@ -13,6 +13,7 @@ import { publicAssetUrl } from "../../../core/utils/public-asset-url";
 import { BarLoader } from "../bar-loader/bar-loader";
 import { OrbitCamera } from "./rendering/orbit-camera";
 import { OrbitControls } from "./rendering/orbit-controls";
+import { loadModelShaderSources } from "./rendering/model-shaders";
 import { WebGLModelRenderer } from "./rendering/webgl-model-renderer";
 
 /**
@@ -79,13 +80,17 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
         const controller = new AbortController();
         this.loadController = controller;
         try {
-            const geometry = await this.loader.load(this.src(), { signal: controller.signal });
+            const [geometry, shaders] = await Promise.all([
+                this.loader.load(this.src(), { signal: controller.signal }),
+                loadModelShaderSources(controller.signal)
+            ]);
             if (this.isStaleLoad(version, controller)) return;
 
             const camera = new OrbitCamera();
             const renderer = new WebGLModelRenderer(
                 this.canvas().nativeElement,
                 geometry,
+                shaders,
                 camera,
                 (message) => this.error.set(message)
             );
@@ -105,6 +110,7 @@ export class GlbModelViewer implements AfterViewInit, OnChanges, OnDestroy {
             this.loading.set(false);
         } catch (error: unknown) {
             if (this.isStaleLoad(version, controller)) return;
+            controller.abort();
             this.destroyViewer();
             this.loading.set(false);
             this.error.set(

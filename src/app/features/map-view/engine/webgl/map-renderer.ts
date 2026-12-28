@@ -248,6 +248,9 @@ export class MapRenderer implements MapRendererPort {
      */
     loadAssets(assets: MapAssets): void {
         if (this.isDestroyed || this.isFailed) return;
+        this.gridLayer.loadShaders(assets.shaders);
+        this.satelliteCoverageLayer.loadShaders(assets.shaders);
+        this.userLocationLayer.loadShaders(assets.shaders);
         this.surfaceLayer.loadAssets(assets);
         this.satelliteLayer.loadAssets(assets.shaders);
         this.labelLayer.loadAssets(assets.cities, assets.countryLabels);

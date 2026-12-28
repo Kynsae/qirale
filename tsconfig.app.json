@@ -5,8 +5,7 @@
     "paths": {
       // npm's prestart/prebuild hooks compile the workspace ESM and declarations first.
       "@qirale/line-art": ["./packages/line-art/dist/index"],
-      "@qirale/glb-loader": ["./packages/glb-loader/dist/index"],
-      "@shaders/*": ["./public/shaders/*"]
+      "@qirale/glb-loader": ["./packages/glb-loader/dist/index"]
     }
   },
   "include": ["src/**/*.ts"]

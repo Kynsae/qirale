@@ -1,8 +1,7 @@
 import type { MapCameraView } from "./map-camera";
 import { createShaderProgram } from "./shader-program";
 import { WebGLBindings } from "./webgl-bindings";
-import COVERAGE_GLOBE_FRAGMENT_SHADER from "@shaders/coverage-globe.frag.glsl";
-import COVERAGE_MERCATOR_FRAGMENT_SHADER from "@shaders/coverage-mercator.frag.glsl";
+import type { MapShaderSources } from "../assets/map-assets.model";
 
 type CoverageColor = [number, number, number, number];
 
@@ -35,8 +34,8 @@ export interface SatelliteCoveragePosition {
  * Draws only Earth surface pixels inside the selected satellite's line-of-sight footprint.
  */
 export class SatelliteCoverageLayer {
-    private readonly globeProgram: WebGLProgram;
-    private readonly mercatorProgram: WebGLProgram;
+    private globeProgram?: WebGLProgram;
+    private mercatorProgram?: WebGLProgram;
     private opacity = 0;
     private transitionStartOpacity = 0;
     private targetOpacity = 0;
@@ -57,17 +56,29 @@ export class SatelliteCoverageLayer {
         private readonly gl: WebGL2RenderingContext,
         private readonly bindings: WebGLBindings,
         private readonly screenQuadBuffer: WebGLBuffer
-    ) {
-        this.globeProgram = createShaderProgram(
-            gl,
+    ) {}
+
+    /**
+     * Compiles the coverage shaders.
+     */
+    loadShaders(shaders: MapShaderSources): void {
+        const globeProgram = createShaderProgram(
+            this.gl,
             COVERAGE_VERTEX_SHADER,
-            COVERAGE_GLOBE_FRAGMENT_SHADER
+            shaders.coverageGlobeFragment
         );
-        this.mercatorProgram = createShaderProgram(
-            gl,
-            COVERAGE_VERTEX_SHADER,
-            COVERAGE_MERCATOR_FRAGMENT_SHADER
-        );
+        try {
+            const mercatorProgram = createShaderProgram(
+                this.gl,
+                COVERAGE_VERTEX_SHADER,
+                shaders.coverageMercatorFragment
+            );
+            this.globeProgram = globeProgram;
+            this.mercatorProgram = mercatorProgram;
+        } catch (error) {
+            this.gl.deleteProgram(globeProgram);
+            throw error;
+        }
     }
 
     /**
@@ -289,6 +300,7 @@ export class SatelliteCoverageLayer {
         color: CoverageColor,
         strokeOpacity: number
     ): void {
+        if (view.mode === "globe" ? !this.globeProgram : !this.mercatorProgram) return;
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         const startRadiusKm = chordRadiusKmFromCoverageCosine(startCoverageCosine);
@@ -367,8 +379,8 @@ export class SatelliteCoverageLayer {
      * Releases resources held by this object.
      */
     destroy(): void {
-        this.gl.deleteProgram(this.globeProgram);
-        this.gl.deleteProgram(this.mercatorProgram);
+        if (this.globeProgram) this.gl.deleteProgram(this.globeProgram);
+        if (this.mercatorProgram) this.gl.deleteProgram(this.mercatorProgram);
     }
 
     /**
@@ -389,6 +401,7 @@ export class SatelliteCoverageLayer {
         strokeOpacity: number
     ): void {
         const program = this.globeProgram;
+        if (!program) return;
         this.gl.useProgram(program);
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
@@ -445,6 +458,7 @@ export class SatelliteCoverageLayer {
         strokeOpacity: number
     ): void {
         const program = this.mercatorProgram;
+        if (!program) return;
         this.gl.useProgram(program);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
         this.bindings.setUniform2f(

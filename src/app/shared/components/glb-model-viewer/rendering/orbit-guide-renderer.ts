@@ -1,14 +1,6 @@
 import { OrbitCamera } from "./orbit-camera";
 import type { OrbitGuideSegment } from "./orbit-guide-geometry";
-import { BASE_ORTHOGRAPHIC_HALF_HEIGHT } from "./camera-projection";
 import { createProgram } from "./webgl-program";
-import orbitGuideVertexShaderSource from "@shaders/orbit-guide.vert.glsl";
-import ORBIT_GUIDE_FRAGMENT_SHADER from "@shaders/orbit-guide.frag.glsl";
-
-const ORBIT_GUIDE_VERTEX_SHADER = orbitGuideVertexShaderSource.replace(
-    "__BASE_ORTHOGRAPHIC_HALF_HEIGHT__",
-    BASE_ORTHOGRAPHIC_HALF_HEIGHT.toFixed(1)
-);
 
 const FLOATS_PER_SEGMENT = 10;
 const BYTES_PER_FLOAT = Float32Array.BYTES_PER_ELEMENT;
@@ -54,13 +46,15 @@ export class OrbitGuideRenderer {
         private readonly gl: WebGL2RenderingContext,
         segments: readonly OrbitGuideSegment[],
         private readonly anchor: [number, number, number],
-        private readonly screenCenter: [number, number]
+        private readonly screenCenter: [number, number],
+        vertexShader: string,
+        fragmentShader: string
     ) {
         if (segments.length === 0) throw new RangeError("Orbit guide segments are required.");
         this.program = createProgram(
             gl,
-            ORBIT_GUIDE_VERTEX_SHADER,
-            ORBIT_GUIDE_FRAGMENT_SHADER,
+            vertexShader,
+            fragmentShader,
             "the orbit guide shader program"
         );
         const vertexArray = gl.createVertexArray();
