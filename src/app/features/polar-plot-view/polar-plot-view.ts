@@ -42,7 +42,7 @@ import {
     topocentricToPlotPoint,
     type TopocentricProjector
 } from "./engine/polar-projection";
-import { PolarPlotCamera } from "./polar-plot-camera";
+import { PolarPlotCamera, type PolarPlotPanBounds } from "./polar-plot-camera";
 import {
     SATELLITE_APPEARANCE,
     getSatelliteParticleAppearance
@@ -52,6 +52,7 @@ import { SatelliteDecayStore } from "../satellite-decay/satellite-decay.store";
 
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const HIT_RADIUS = 12;
+const POINTER_DRAG_THRESHOLD = 3;
 const ELEVATION_RING_ELEVATIONS = [30, 60] as const;
 const AZIMUTH_SPOKE_STEP = 45;
 const GRID_CIRCLE_GAP = 1;
@@ -206,6 +207,13 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     private lastMarkerAppearanceFrameTime = 0;
     private pointerClientX: number | null = null;
     private pointerClientY: number | null = null;
+    private panPointerId: number | null = null;
+    private panStartClientX = 0;
+    private panStartClientY = 0;
+    private panLastClientX = 0;
+    private panLastClientY = 0;
+    private panGestureStarted = false;
+    private suppressNextClick = false;
     private gridStyles: GridStyles | null = null;
 
     /**
@@ -233,6 +241,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             this.simulationClockManager.currentTime();
             this.simulationClockManager.isPlaying();
             this.polarCamera.zoom();
+            this.polarCamera.pan();
             this.requestDraw();
         });
     }
@@ -278,18 +287,69 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
     protected onPointerMove(event: PointerEvent): void {
         this.pointerClientX = event.clientX;
         this.pointerClientY = event.clientY;
+
+        if (this.panPointerId === event.pointerId) {
+            const deltaX = this.panGestureStarted
+                ? event.clientX - this.panLastClientX
+                : event.clientX - this.panStartClientX;
+            const deltaY = this.panGestureStarted
+                ? event.clientY - this.panLastClientY
+                : event.clientY - this.panStartClientY;
+            const distance = Math.hypot(
+                event.clientX - this.panStartClientX,
+                event.clientY - this.panStartClientY
+            );
+
+            if (this.panGestureStarted || distance >= POINTER_DRAG_THRESHOLD) {
+                this.panGestureStarted = true;
+                this.panLastClientX = event.clientX;
+                this.panLastClientY = event.clientY;
+                this.polarCamera.panBy(deltaX, deltaY, this.getPanBounds());
+                this.hoveredMarker.set(null);
+                this.canvas().nativeElement.style.cursor = "grabbing";
+                this.requestDraw();
+                return;
+            }
+        }
+
         this.updateHoveredMarker(true);
         this.requestDraw();
+    }
+
+    /** Starts a primary-pointer gesture that can pan the plot. */
+    protected onPointerDown(event: PointerEvent): void {
+        if (event.button !== 0 || this.panPointerId !== null) return;
+
+        this.panPointerId = event.pointerId;
+        this.panStartClientX = event.clientX;
+        this.panStartClientY = event.clientY;
+        this.panLastClientX = event.clientX;
+        this.panLastClientY = event.clientY;
+        this.panGestureStarted = false;
+        const canvas = this.canvas().nativeElement;
+        canvas.setPointerCapture(event.pointerId);
+        canvas.style.cursor = "grabbing";
+    }
+
+    /** Finishes a pan gesture after pointer release. */
+    protected onPointerUp(event: PointerEvent): void {
+        this.finishPanGesture(event, true);
+    }
+
+    /** Cancels a pan gesture if the browser interrupts pointer input. */
+    protected onPointerCancel(event: PointerEvent): void {
+        this.finishPanGesture(event, false);
     }
 
     /**
      * Handles pointer leave events.
      */
     protected onPointerLeave(): void {
+        if (this.panPointerId !== null) return;
         this.pointerClientX = null;
         this.pointerClientY = null;
         this.hoveredMarker.set(null);
-        this.canvas().nativeElement.style.cursor = "default";
+        this.canvas().nativeElement.style.cursor = "grab";
         this.requestDraw();
     }
 
@@ -297,6 +357,10 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
      * Handles click events.
      */
     protected onClick(event: MouseEvent): void {
+        if (this.suppressNextClick) {
+            this.suppressNextClick = false;
+            return;
+        }
         const marker = this.findMarkerAt(event);
         if (marker) {
             const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
@@ -305,9 +369,15 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 return;
             }
             this.satellitePositions.selectSatellite(marker.catalogIndex);
-        } else {
+        } else if (!this.isOutsidePolarPlot(event)) {
             this.satellitePositions.clearSelectedSatellite();
         }
+    }
+
+    /** Recenters the plot when double-clicking outside the horizon ring. */
+    protected onDoubleClick(event: MouseEvent): void {
+        if (!this.isOutsidePolarPlot(event)) return;
+        this.polarCamera.resetPan();
     }
 
     /**
@@ -366,6 +436,37 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         });
     }
 
+    /** Finishes pointer tracking and keeps a drag from selecting a satellite. */
+    private finishPanGesture(event: PointerEvent, suppressClick: boolean): void {
+        if (this.panPointerId !== event.pointerId) return;
+
+        this.suppressNextClick = suppressClick && this.panGestureStarted;
+        this.panPointerId = null;
+        this.panGestureStarted = false;
+        this.pointerClientX = event.clientX;
+        this.pointerClientY = event.clientY;
+        this.updateHoveredMarker(true);
+        this.requestDraw();
+    }
+
+    /** Lets the outer horizon ring reach, but not cross, the viewport center. */
+    private getPanBounds(): PolarPlotPanBounds {
+        return { maxDistance: this.getHorizonRadius() };
+    }
+
+    /** Returns the current horizon circle radius in CSS pixels. */
+    private getHorizonRadius(): number {
+        return Math.max(1, Math.min(this.width, this.height) * 0.42 * this.polarCamera.zoom());
+    }
+
+    /** Checks whether a pointer position falls outside the horizon ring. */
+    private isOutsidePolarPlot(event: MouseEvent): boolean {
+        const bounds = this.canvas().nativeElement.getBoundingClientRect();
+        const deltaX = event.clientX - bounds.left - this.centerX();
+        const deltaY = event.clientY - bounds.top - this.centerY();
+        return Math.hypot(deltaX, deltaY) > this.getHorizonRadius();
+    }
+
     protected centerX = signal(0);
     protected centerY = signal(0);
 
@@ -379,12 +480,11 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         this.drawFrame += 1;
         context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
         context.clearRect(0, 0, this.width, this.height);
-        this.centerX.set(this.width / 2 + this.centerOffsetX);
-        this.centerY.set(this.height / 2 - this.centerOffsetY);
-        const horizonRadius = Math.max(
-            1,
-            Math.min(this.width, this.height) * 0.42 * this.polarCamera.zoom()
-        );
+        const horizonRadius = this.getHorizonRadius();
+        this.polarCamera.clampPan(this.getPanBounds());
+        const pan = this.polarCamera.pan();
+        this.centerX.set(this.width / 2 + this.centerOffsetX + pan.x);
+        this.centerY.set(this.height / 2 - this.centerOffsetY + pan.y);
         this.drawGrid(context, this.centerX(), this.centerY(), horizonRadius);
 
         const observer = this.location();
@@ -1533,7 +1633,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             this.pointerClientY - canvasBounds.top,
             true
         );
-        this.canvas().nativeElement.style.cursor = marker ? "pointer" : "default";
+        this.canvas().nativeElement.style.cursor = marker ? "pointer" : "grab";
         if (!marker) {
             this.hoveredMarker.set(null);
             return;

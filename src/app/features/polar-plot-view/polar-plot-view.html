@@ -1,8 +1,12 @@
 <canvas
     #plotCanvas
     (click)="onClick($event)"
+    (dblclick)="onDoubleClick($event)"
     (pointerleave)="onPointerLeave()"
+    (pointerdown)="onPointerDown($event)"
     (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerCancel($event)"
     (wheel)="onWheel($event)"
     class="polar-plot__canvas"
 >
