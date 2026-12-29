@@ -23,6 +23,7 @@ uniform float u_revealProgress;
 out vec3 v_globeViewPosition;
 flat out vec3 v_satelliteColor;
 flat out float v_satelliteVisible;
+flat out uint v_catalogIndex;
 flat out float v_orbitReveal;
 
 void main() {
@@ -60,6 +61,7 @@ void main() {
   vec4 satelliteColor = texelFetch(u_satelliteColors, colorCoordinate, 0);
   v_satelliteColor = satelliteColor.rgb;
   v_satelliteVisible = satelliteColor.a;
+  v_catalogIndex = a_catalogIndex;
   if (u_revealProgress >= 1.0) {
     v_orbitReveal = 1.0;
   } else {

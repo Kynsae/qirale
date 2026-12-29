@@ -39,6 +39,7 @@ const SATELLITE_STATE_STRIDE = 4;
 const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3.5;
 const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
 const ALL_ORBIT_REVEAL_DURATION_MS = 600;
+const ALL_ORBIT_SELECTION_TRANSITION_DURATION_MS = 250;
 const SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS = 3000;
 const SELECTED_ORBIT_HIGHLIGHT_SPEED_VARIATION = 0.4;
 const ORBIT_SEGMENT_VERTEX_STRIDE = 13;
@@ -146,6 +147,8 @@ export class SatelliteLayer {
     private hiddenSatelliteCatalogIndices: ReadonlySet<number> = new Set();
     private satelliteDrawOrderPositions = new Uint32Array(0);
     private selectedSatelliteCatalogIndex: number | null = null;
+    private previousSelectedOrbitCatalogIndex: number | null = null;
+    private orbitSelectionTransitionStartedAt = 0;
     private lastSatelliteAppearanceFrameTime = 0;
     private satelliteSamplesTextureHeightCapacity = [0, 0];
     private satelliteSamplesTextureUploadBuffer = new Float32Array(0);
@@ -253,6 +256,13 @@ export class SatelliteLayer {
     public get hasActiveAnimations(): boolean {
         if (this.appearanceAnimationActive) return true;
         const time = performance.now();
+        if (
+            this.allOrbitMeshes.length > 0 &&
+            time - this.orbitSelectionTransitionStartedAt <
+            ALL_ORBIT_SELECTION_TRANSITION_DURATION_MS
+        ) {
+            return true;
+        }
         return this.allOrbitMeshes.some(
             (mesh) => time - mesh.revealStartedAt < ALL_ORBIT_REVEAL_DURATION_MS
         );
@@ -922,6 +932,8 @@ export class SatelliteLayer {
      */
     public setSelectedSatelliteCatalogIndex(catalogIndex: number | null): void {
         if (this.selectedSatelliteCatalogIndex === catalogIndex) return;
+        this.previousSelectedOrbitCatalogIndex = this.selectedSatelliteCatalogIndex;
+        this.orbitSelectionTransitionStartedAt = performance.now();
         this.selectedSatelliteCatalogIndex = catalogIndex;
         this.hoveredSatelliteIndex = -1;
         this.lastHoverCheckTime = 0;
@@ -1504,6 +1516,28 @@ export class SatelliteLayer {
         this.bindings.setUniform1i(program, "u_satelliteColors", 0);
         this.bindings.setUniform1i(program, "u_colorTextureWidth", this.satelliteColorTextureWidth);
         this.bindings.setUniform1i(program, "u_colorizeEnabled", this.colorizeEnabled ? 1 : 0);
+        this.bindings.setUniform1i(
+            program,
+            "u_previousSelectedCatalogIndex",
+            this.previousSelectedOrbitCatalogIndex ?? -1
+        );
+        this.bindings.setUniform1i(
+            program,
+            "u_selectedCatalogIndex",
+            this.selectedSatelliteCatalogIndex ?? -1
+        );
+        this.bindings.setUniform1f(
+            program,
+            "u_selectionTransition",
+            smoothstep(
+                clamp(
+                    (time - this.orbitSelectionTransitionStartedAt) /
+                        ALL_ORBIT_SELECTION_TRANSITION_DURATION_MS,
+                    0,
+                    1
+                )
+            )
+        );
 
         this.gl.activeTexture(this.gl.TEXTURE0);
         this.gl.bindTexture(this.gl.TEXTURE_2D, this.satelliteColorTexture);
