@@ -68,6 +68,7 @@ export class MapControls {
     protected readonly colorizeSelection = this.colorize.selection;
     protected readonly GRADIENT_COLORS = GRADIENT_COLORS;
     protected readonly formatColorizeValue = formatColorizeValue;
+    protected readonly TooltipAlignment = TooltipAlignment;
     protected readonly mapApi = inject(MapApi);
     private readonly polarPlotCamera = inject(PolarPlotCamera);
     protected readonly simulationClockManager = inject(SimulationClockManager);
@@ -155,25 +156,22 @@ export class MapControls {
     }
 
     /**
-     * Handles time control mouse enter events.
+     * Shows a control tooltip using the requested alignment and optional spacing.
      */
-    protected onTimeControlMouseEnter(event: MouseEvent, text: string): void {
+    protected onControlMouseEnter(
+        event: MouseEvent,
+        text: string,
+        alignment: TooltipAlignment,
+        padding?: number
+    ): void {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        this.tooltipManager.show(text, rect, TooltipAlignment.TOP);
+        this.tooltipManager.show(text, rect, alignment, padding);
     }
 
     /**
-     * Handles map tool mouse enter events.
+     * Hides a control tooltip when the pointer leaves.
      */
-    protected onMapToolMouseEnter(event: MouseEvent, text: string): void {
-        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        this.tooltipManager.show(text, rect, TooltipAlignment.BOTTOM);
-    }
-
-    /**
-     * Handles time control mouse leave events.
-     */
-    protected onTimeControlMouseLeave(): void {
+    protected onControlMouseLeave(): void {
         this.tooltipManager.hide();
     }
 

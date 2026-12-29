@@ -24,14 +24,13 @@
             <app-svg-viewer
                 (click)="toggleSelectedSatelliteTracking()"
                 (mouseenter)="
-                    onMapToolMouseEnter(
+                    onControlMouseEnter(
                         $event,
-                        isSelectedSatelliteTracked()
-                            ? 'Stop following the satellite.'
-                            : 'Follow the satellite along its orbit.'
+                        'Follow the satellite along its orbit.',
+                        TooltipAlignment.BOTTOM
                     )
                 "
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseleave)="onControlMouseLeave()"
                 [class.box__el--disabled]="!satellitePositions.selectedSatellite()"
                 [class.box__el--tracking]="isSelectedSatelliteTracked()"
                 class="icon-xs box__el"
@@ -40,8 +39,10 @@
 
             <app-svg-viewer
                 (click)="openOrbitPrediction(tools, $event)"
-                (mouseenter)="onMapToolMouseEnter($event, 'Predict satellite orbit')"
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseenter)="
+                    onControlMouseEnter($event, 'Predict satellite orbit', TooltipAlignment.BOTTOM)
+                "
+                (mouseleave)="onControlMouseLeave()"
                 [class.box__el--tracking]="isOrbitPredictionActive()"
                 class="icon-xs box__el"
                 icon="orbit_predict"
@@ -49,6 +50,10 @@
 
             <app-svg-viewer
                 (click)="openColorizeMenu(tools, $event)"
+                (mouseenter)="
+                    onControlMouseEnter($event, 'Colorize the satellites', TooltipAlignment.BOTTOM)
+                "
+                (mouseleave)="onControlMouseLeave()"
                 [class.box__el--tracking]="colorizeSelection() !== null"
                 class="icon-xs box__el"
                 icon="analytics"
@@ -123,14 +128,15 @@
             <div
                 (click)="simulationClockManager.togglePlayback()"
                 (mouseenter)="
-                    onTimeControlMouseEnter(
+                    onControlMouseEnter(
                         $event,
                         simulationClockManager.isPlaying()
                             ? 'Pause simulation'
-                            : 'Resume simulation'
+                            : 'Resume simulation',
+                        TooltipAlignment.TOP
                     )
                 "
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseleave)="onControlMouseLeave()"
                 class="box__el"
             >
                 <app-svg-viewer
@@ -141,8 +147,10 @@
 
             <app-svg-viewer
                 (click)="simulationClockManager.decreaseRate()"
-                (mouseenter)="onTimeControlMouseEnter($event, 'Decrease playback speed')"
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseenter)="
+                    onControlMouseEnter($event, 'Decrease playback speed', TooltipAlignment.TOP)
+                "
+                (mouseleave)="onControlMouseLeave()"
                 [class.box__el--disabled]="!simulationClockManager.canDecreaseRate()"
                 class="icon-xs box__el"
                 icon="speed_backward"
@@ -152,8 +160,10 @@
 
             <app-svg-viewer
                 (click)="simulationClockManager.increaseRate()"
-                (mouseenter)="onTimeControlMouseEnter($event, 'Increase playback speed')"
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseenter)="
+                    onControlMouseEnter($event, 'Increase playback speed', TooltipAlignment.TOP)
+                "
+                (mouseleave)="onControlMouseLeave()"
                 [class.box__el--disabled]="!simulationClockManager.canIncreaseRate()"
                 class="icon-xs box__el"
                 icon="speed_forward"
@@ -161,8 +171,10 @@
 
             <app-svg-viewer
                 (click)="simulationClockManager.reset()"
-                (mouseenter)="onTimeControlMouseEnter($event, 'Reset time to now')"
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseenter)="
+                    onControlMouseEnter($event, 'Reset time to now', TooltipAlignment.TOP)
+                "
+                (mouseleave)="onControlMouseLeave()"
                 [class.box__el--disabled]="resetTimeDisabled()"
                 class="icon-xs box__el"
                 icon="reset"
@@ -172,8 +184,10 @@
 
             <p
                 (click)="openDatePicker(timeControl, $event)"
-                (mouseenter)="onTimeControlMouseEnter($event, 'Simulation date')"
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseenter)="
+                    onControlMouseEnter($event, 'Simulation date', TooltipAlignment.TOP)
+                "
+                (mouseleave)="onControlMouseLeave()"
                 class="box__el"
             >
                 {{ formatClockDate(simulationClockManager.currentTime()) }}
@@ -183,8 +197,10 @@
 
             <p
                 (click)="openTimePicker(timeControl, $event)"
-                (mouseenter)="onTimeControlMouseEnter($event, 'Simulation time')"
-                (mouseleave)="onTimeControlMouseLeave()"
+                (mouseenter)="
+                    onControlMouseEnter($event, 'Simulation time', TooltipAlignment.TOP)
+                "
+                (mouseleave)="onControlMouseLeave()"
                 class="box__el"
             >
                 {{ formatClockTime(simulationClockManager.currentTime()) }}
