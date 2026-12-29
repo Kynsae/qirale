@@ -30,7 +30,7 @@ bool isGlobeFragmentVisible(float orbitViewZ) {
 }
 
 float orbitOpacityForSelection(uint catalogIndex, int selectedCatalogIndex) {
-  if (selectedCatalogIndex < 0 || catalogIndex == uint(selectedCatalogIndex)) return 0.1;
+  if (selectedCatalogIndex < 0 || catalogIndex == uint(selectedCatalogIndex)) return 0.09;
   return 0.01;
 }
 
