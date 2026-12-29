@@ -8,9 +8,6 @@
                     type="button"
                     class="context-menu__item"
                     [class.context-menu__item--disabled]="menu.type === 'toggle' && !menu.active()"
-                    [attr.aria-pressed]="menu.type === 'toggle' ? menu.active() : null"
-                    [attr.aria-haspopup]="menu.id === 'orbits' ? 'menu' : null"
-                    [attr.aria-expanded]="menu.id === 'orbits' ? orbitDropdownOpen() : null"
                     (click)="onMenuClick(menu, $event)"
                 >
                     @if (menu.icon) {

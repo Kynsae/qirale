@@ -332,6 +332,11 @@ export class SatPanel implements AfterViewInit, OnDestroy {
                 icon: "cube",
                 items: [
                     {
+                        name: "epoch",
+                        description: "Time elapsed since the satellite's orbital parameters epoch.",
+                        value: this.formatEpochAge(satellite?.epoch, now)
+                    },
+                    {
                         name: "mean anomaly",
                         description: "Orbital angle used to locate the satellite at its epoch.",
                         value: satellite?.meanAnomaly
@@ -404,6 +409,32 @@ export class SatPanel implements AfterViewInit, OnDestroy {
         ];
 
         return `${day} ${monthNames[month - 1]} ${year}`;
+    }
+
+    /**
+     * Formats the elapsed time since a Unix timestamp in days, hours, and minutes.
+     */
+    protected formatEpochAge(
+        epoch: number | null | undefined,
+        currentTimeMs: number
+    ): string | null {
+        if (epoch === null || epoch === undefined) return null;
+
+        const epochMs = epoch * 1000;
+        if (!Number.isFinite(epochMs) || !Number.isFinite(currentTimeMs)) return null;
+
+        const elapsedMinutes = Math.floor(Math.abs(currentTimeMs - epochMs) / 60_000);
+        const days = Math.floor(elapsedMinutes / (24 * 60));
+        const hours = Math.floor((elapsedMinutes % (24 * 60)) / 60);
+        const minutes = elapsedMinutes % 60;
+        const largestUnit =
+            days > 0
+                ? `${days} DAY${days === 1 ? "" : "S"}`
+                : hours > 0
+                  ? `${hours} HOUR${hours === 1 ? "" : "S"}`
+                  : `${minutes} MINUTE${minutes === 1 ? "" : "S"}`;
+
+        return `${currentTimeMs < epochMs ? "IN " : ""}${largestUnit}`;
     }
 
     /**

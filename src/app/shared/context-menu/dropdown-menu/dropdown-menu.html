@@ -5,7 +5,6 @@
                 type="button"
                 class="option"
                 [class.option--active]="selectedKey() === null"
-                [attr.aria-pressed]="selectedKey() === null"
                 (click)="select(null)"
             >
                 NONE
@@ -17,7 +16,6 @@
                 type="button"
                 class="option"
                 [class.option--active]="selectedKey() === option.key"
-                [attr.aria-pressed]="selectedKey() === option.key"
                 (click)="select(option.key)"
             >
                 {{ option.label }}
