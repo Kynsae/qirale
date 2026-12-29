@@ -12,12 +12,14 @@ import { MapApi } from "../map-view/state/map-api";
 import { SatelliteCatalogStore } from "../satellite-catalog/state/satellite-catalog.store";
 import { SimulationClockManager } from "../../core/services/simulation-clock-manager";
 import type { Satellite } from "../../core/models/satellite/satellite.model";
+import { ResponsiveManager } from "../../core/services/responsive-manager";
+import { MobileMapControls } from "../mobile-map-controls/mobile-map-controls";
 
 /**
  * Defines the dashboard class.
  */
 @Component({
-    imports: [MapView, PolarPlotView, SearchPanel, SatPanel, MapControls],
+    imports: [MapView, PolarPlotView, SearchPanel, SatPanel, MapControls, MobileMapControls],
     selector: "app-dashboard",
     styleUrl: "./dashboard.scss",
     templateUrl: "./dashboard.html"
@@ -30,6 +32,8 @@ export class Dashboard {
     private readonly satelliteCatalog = inject(SatelliteCatalogStore);
     private readonly simulationClockManager = inject(SimulationClockManager);
     private readonly router = inject(Router);
+    protected readonly responsiveManager = inject(ResponsiveManager);
+
     private readonly pendingUrl = signal<string | null>(null);
     private applyingUrl = false;
     protected readonly mapApi = inject(MapApi);

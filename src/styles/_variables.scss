@@ -2,6 +2,12 @@
  * Defines global CSS design tokens.
 */
 
+@media (max-width: 845px) {
+    :root {
+        --border-radius: 20px !important;
+    }
+}
+
 @media (max-width: 968px) {
     :root {
         --space-md: 24px !important;

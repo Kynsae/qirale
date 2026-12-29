@@ -1,26 +1,32 @@
 <div class="interface">
-    <div class="body">
-        <app-search-panel [(isOpen)]="searchPanelOpen"></app-search-panel>
+    @if (responsiveManager.isMobile()) {
+        <app-map-view [viewActive]="mapApi.activeView() !== 'polar'"></app-map-view>
+        
+        <app-mobile-map-controls></app-mobile-map-controls>
+    } 
+    @else {
+        <div class="body">
+            <app-search-panel [(isOpen)]="searchPanelOpen"></app-search-panel>
 
-        <div class="viewport">
-            <app-map-view [viewActive]="mapApi.activeView() !== 'polar'"></app-map-view>
+            <div class="viewport">
+                <app-map-view [viewActive]="mapApi.activeView() !== 'polar'"></app-map-view>
 
-            @defer (when mapApi.activeView() === "polar") {
-                <app-polar-plot-view
-                    [viewActive]="mapApi.activeView() === 'polar'"
-                ></app-polar-plot-view>
-            } @placeholder {
-                <div></div>
-            }
+                @defer (when mapApi.activeView() === "polar") {
+                    <app-polar-plot-view
+                        [viewActive]="mapApi.activeView() === 'polar'"
+                    ></app-polar-plot-view>
+                } @placeholder {
+                    <div></div>
+                }
 
-            <app-map-controls
-                class="map-controls"
-                [searchPanelOpen]="searchPanelOpen()"
-                (searchFocused)="searchPanelOpen.set(true)"
-                (searchCloseRequested)="searchPanelOpen.set(false)"
-            ></app-map-controls>
+                <app-map-controls
+                    [searchPanelOpen]="searchPanelOpen()"
+                    (searchFocused)="searchPanelOpen.set(true)"
+                    (searchCloseRequested)="searchPanelOpen.set(false)"
+                ></app-map-controls>
+            </div>
+
+            <app-sat-panel [satellite]="selectedSatellite()"></app-sat-panel>
         </div>
-
-        <app-sat-panel [satellite]="selectedSatellite()"></app-sat-panel>
-    </div>
+    }
 </div>

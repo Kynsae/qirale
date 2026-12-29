@@ -1,0 +1,11 @@
+<div class="wrapper">
+    <div class="container">
+        @for (value of VALUES; track $index) {
+            <div class="bar">
+                @if (value % 10 == 0) {
+                    <p class="label">{{ value }}</p>
+                }
+            </div>
+        }
+    </div>
+</div>

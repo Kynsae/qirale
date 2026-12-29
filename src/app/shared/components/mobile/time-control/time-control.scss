@@ -1,0 +1,117 @@
+@use "transitions" as *;
+
+$time-button-padding: 6px;
+
+* {
+    will-change: all;
+}
+
+:host {
+    width: 100%;
+    max-width: 500px;
+
+    display: flex;
+    justify-content: center;
+    pointer-events: none !important;
+
+    & > * {
+        pointer-events: auto;
+    }
+}
+
+.container {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: var(--space-sm);
+
+    padding: var(--space-sm);
+
+    background-color: var(--surface-050);
+    border: 1px solid var(--surface-200);
+    backdrop-filter: blur(5px);
+    border-radius: var(--border-radius);
+
+    transition: modal(flex-grow);
+    
+    &--expand {
+        flex-grow: 1;
+
+        .time {
+            font-size: 15px;
+
+            &__button {
+                padding: $time-button-padding;
+            }
+
+            &__cursor {
+                opacity: 1;
+            }
+        }
+
+        .icon-mobile {
+            width: var(--icon-mobile-size);
+            opacity: 1;
+        }
+    }
+}
+
+.header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.time {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    transition: modal(font-size, gap);
+
+    &__button {
+        padding: 0;
+        transition: modal(padding);
+    }
+
+    &__cursor {
+        position: absolute;
+        top: 50%;
+
+        width: 4ch;
+        height: 4ch;
+
+        background-color: var(--surface-300);
+        border-radius: var(--border-radius-sm);
+
+        opacity: 0;
+        transition: modal(opacity, transform, left, right);
+        z-index: -1;
+
+        &--left {
+            left: 0;
+            transform: translate(calc(-1ch + $time-button-padding), -50%);
+        }
+
+        &--center {
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        &--right {
+            left: 100%;
+            transform: translate(calc(-50% - 1ch - $time-button-padding), -50%);
+        }
+    }
+}
+
+.icon-mobile {
+    left: var(--space-sm);
+    width: 0;
+    min-width: 0;
+    flex-shrink: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: main(opacity, width);
+}

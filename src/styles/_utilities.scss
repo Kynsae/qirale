@@ -17,3 +17,10 @@
     width: 1lh;
     height: 1lh;
 }
+
+.icon-mobile {
+    --icon-mobile-size: 22px;
+
+    width: var(--icon-mobile-size);
+    height: var(--icon-mobile-size);
+}

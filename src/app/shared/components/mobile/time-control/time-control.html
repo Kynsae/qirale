@@ -1,0 +1,30 @@
+<div class="container" (click)="open()" [class.container--expand]="isOpen()">
+    <div class="header">
+        <app-svg-viewer class="icon-mobile" icon="reset"/>
+
+        <div class="time">
+            <div 
+                class="time__cursor"
+                [class.time__cursor--left]="timeSelection() == 'hours'"
+                [class.time__cursor--center]="timeSelection() == 'minutes'"
+                [class.time__cursor--right]="timeSelection() == 'seconds'"
+            ></div>
+
+            <div (click)="selectTime('hours')" class="time__button">
+                13
+            </div>
+            :
+            <div (click)="selectTime('minutes')" class="time__button">
+                46
+            </div>
+            :
+            <div (click)="selectTime('seconds')" class="time__button">
+                02
+            </div>
+        </div>
+
+        <app-svg-viewer (click)="close($event)" class="icon-mobile" icon="close"/>
+    </div>
+
+    <app-step-slider></app-step-slider>
+</div>
