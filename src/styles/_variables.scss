@@ -9,6 +9,9 @@
 }
 
 :root {
+    --breakpoint-wide: 1240px;
+    --breakpoint-tablet: 968px;
+
     --surface-000: #000000;
     --surface-050: rgb(0 0 0 / 80%);
     --surface-100: rgb(219 219 255 / 5.4902%);
