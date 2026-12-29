@@ -226,6 +226,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             this.satellitePositions.selectedSatelliteCatalogIndex();
             this.satellitePositions.followedSatelliteCatalogIndex();
             this.satellitePositions.selectedOrbit();
+            this.satellitePositions.orbitRevolutions();
             this.satelliteCatalog.satellites();
             this.satelliteDecay.decayedCatalogIndices();
             this.location();
@@ -1183,6 +1184,8 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const easedRevealProgress = revealProgress * revealProgress * (3 - 2 * revealProgress);
         const sampleCount = orbitCache.positions.length;
         const simulationTime = this.simulationClockManager.getCurrentTime();
+        const predictionEndTime =
+            simulationTime + this.satellitePositions.orbitRevolutions() * orbit.periodMs;
         /**
          * Projects a satellite position into the visible polar plot area.
          */
@@ -1333,7 +1336,12 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         /**
          * Draws a satellite orbit path on the polar plot.
          */
-        const drawPath = (startIndex: number, endIndex: number, opacity: number) => {
+        const drawPath = (
+            startIndex: number,
+            endIndex: number,
+            opacity: number,
+            endTime = Number.POSITIVE_INFINITY
+        ) => {
             context.beginPath();
             let segmentOpen = false;
             for (let revealIndex = startIndex; revealIndex <= endIndex; revealIndex += 1) {
@@ -1342,6 +1350,18 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
                 if (!point) {
                     segmentOpen = false;
                     continue;
+                }
+                if (point.timestamp > endTime) {
+                    const previous = pathPoints[pathIndex - 1];
+                    if (segmentOpen && previous && previous.timestamp < endTime) {
+                        const progress =
+                            (endTime - previous.timestamp) / (point.timestamp - previous.timestamp);
+                        context.lineTo(
+                            previous.x + (point.x - previous.x) * progress,
+                            previous.y + (point.y - previous.y) * progress
+                        );
+                    }
+                    break;
                 }
                 if (revealIndex > revealEndIndex) {
                     const previous = pathPoints[pathIndex - 1];
@@ -1364,8 +1384,41 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
             context.globalAlpha = opacity;
             context.stroke();
         };
-        drawPath(futureStart, activePassLength - 1, SELECTED_ORBIT_FUTURE_OPACITY);
+        drawPath(
+            futureStart,
+            activePassLength - 1,
+            SELECTED_ORBIT_FUTURE_OPACITY,
+            predictionEndTime
+        );
         drawPath(0, pastEnd, SELECTED_ORBIT_OPACITY);
+
+        context.beginPath();
+        let futurePassOpen = false;
+        for (let pathIndex = passEnd + 1; pathIndex < pathLength; pathIndex += 1) {
+            const point = pathPoints[pathIndex];
+            if (!point) {
+                futurePassOpen = false;
+                continue;
+            }
+            if (point.timestamp > predictionEndTime) {
+                const previous = pathPoints[pathIndex - 1];
+                if (futurePassOpen && previous && previous.timestamp < predictionEndTime) {
+                    const progress =
+                        (predictionEndTime - previous.timestamp) /
+                        (point.timestamp - previous.timestamp);
+                    context.lineTo(
+                        previous.x + (point.x - previous.x) * progress,
+                        previous.y + (point.y - previous.y) * progress
+                    );
+                }
+                break;
+            }
+            if (futurePassOpen) context.lineTo(point.x, point.y);
+            else context.moveTo(point.x, point.y);
+            futurePassOpen = true;
+        }
+        context.globalAlpha = SELECTED_ORBIT_FUTURE_OPACITY;
+        context.stroke();
         context.restore();
         return revealProgress < 1;
     }
