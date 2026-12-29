@@ -1,4 +1,5 @@
 import { Service, signal } from "@angular/core";
+import { clamp } from "../../core/utils/math";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
@@ -26,7 +27,7 @@ export class PolarPlotCamera {
      */
     public zoomBy(factor: number): void {
         if (!Number.isFinite(factor) || factor <= 0) return;
-        this.zoomState.update((zoom) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor)));
+        this.zoomState.update((zoom) => clamp(zoom * factor, MIN_ZOOM, MAX_ZOOM));
     }
 
     /** Moves the plot while keeping it inside the supplied pan bounds. */
@@ -67,8 +68,9 @@ export class PolarPlotCamera {
 /** Keeps the plot's circular pan displacement within the horizon radius. */
 function constrainPan(pan: { x: number; y: number }, maxDistance: number): typeof pan {
     const distance = Math.hypot(pan.x, pan.y);
-    if (distance <= maxDistance || distance === 0) return pan;
+    const constrainedDistance = clamp(distance, 0, maxDistance);
+    if (constrainedDistance === distance || distance === 0) return pan;
 
-    const scale = maxDistance / distance;
+    const scale = constrainedDistance / distance;
     return { x: pan.x * scale, y: pan.y * scale };
 }
