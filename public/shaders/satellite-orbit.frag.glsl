@@ -12,6 +12,7 @@ uniform vec2 u_centerOffset;
 uniform vec2 u_viewportSize;
 uniform float u_orbitPhase;
 uniform float u_highlightOpacity;
+uniform vec3 u_orbitColor;
 out vec4 outColor;
 
 bool isGlobeFragmentVisible(float orbitViewZ) {
@@ -33,6 +34,6 @@ void main() {
   float sharpLeadingGlow = 1.0 - step(0.01, forwardDistance);
   float diffuseTrailingGlow = exp(-backwardDistance * 14.0) * 0.55;
   float glow = max(sharpLeadingGlow, diffuseTrailingGlow) * u_highlightOpacity;
-  vec3 orbitColor = mix(vec3(0.25, 0.72, 1.0), vec3(1.0), glow);
+  vec3 orbitColor = mix(u_orbitColor, vec3(1.0), glow);
   outColor = vec4(orbitColor, (0.82 + glow * 0.1) * edgeAlpha);
 }

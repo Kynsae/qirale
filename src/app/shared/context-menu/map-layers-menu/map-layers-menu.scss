@@ -6,8 +6,17 @@
     font-size: 11px;
 }
 
-.context-menu__label {
-    margin-right: var(--space-md);
+.context-menu__scope {
+    color: var(--surface-500);
+    font-size: 11px;
+}
+
+.context-menu__orbit-chevron {
+    transition: main(transform);
+
+    &--open {
+        transform: rotate(90deg);
+    }
 }
 
 .context-menu__item {
@@ -16,6 +25,12 @@
     gap: var(--space-xs);
     width: 100%;
 
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     padding: var(--space-xs);
     box-sizing: border-box;
     border-radius: 10px;

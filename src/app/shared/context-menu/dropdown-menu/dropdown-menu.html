@@ -1,17 +1,27 @@
 <app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
     <div class="container" [style.max-height.px]="maxHeight()">
-        <div class="option" [class.option--active]="selectedKey() === null" (click)="select(null)">
-            NONE
-        </div>
+        @if (showNoneOption()) {
+            <button
+                type="button"
+                class="option"
+                [class.option--active]="selectedKey() === null"
+                [attr.aria-pressed]="selectedKey() === null"
+                (click)="select(null)"
+            >
+                NONE
+            </button>
+        }
 
         @for (option of options(); track option.key) {
-            <div
+            <button
+                type="button"
                 class="option"
                 [class.option--active]="selectedKey() === option.key"
+                [attr.aria-pressed]="selectedKey() === option.key"
                 (click)="select(option.key)"
             >
                 {{ option.label }}
-            </div>
+            </button>
         }
     </div>
 </app-base-context-menu>

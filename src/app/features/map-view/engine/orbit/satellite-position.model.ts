@@ -106,6 +106,26 @@ export interface SatelliteOrbit {
 }
 
 /**
+ * Describes sampled one-revolution paths for the satellite catalog.
+ */
+export interface SatelliteOrbitBatch {
+    /** Identifies one complete refresh of the catalog orbit set. */
+    buildId: number;
+    batchIndex: number;
+    sampleTime: number;
+    minLongitude: number;
+    maxLongitude: number;
+    catalogIndices: Uint32Array;
+    /** Starting vertex offset for each orbit in the packed positions array. */
+    orbitSampleOffsets: Uint32Array;
+    /** Number of vertices in each orbit path. */
+    orbitSampleCounts: Uint16Array;
+    positions: Float32Array;
+}
+
+export type OrbitDisplayMode = "selected" | "all";
+
+/**
  * Default and supported future orbit prediction horizon.
  */
 export const ORBIT_PREDICTION_MIN_REVOLUTIONS = 1.0;
@@ -132,6 +152,16 @@ export type SatellitePropagationRequest =
           requestId: number;
           catalogIndex: number;
           revolutions: number;
+      }
+    | {
+          type: "allOrbits";
+          catalogRevision: number;
+          requestId: number;
+      }
+    | {
+          type: "clearAllOrbits";
+          catalogRevision: number;
+          requestId: number;
       }
     | {
           type: "clearOrbit";
@@ -192,6 +222,19 @@ export type SatellitePropagationResponse =
           catalogRevision: number;
           requestId: number;
           orbit: SatelliteOrbit;
+      }
+    | {
+          type: "allOrbits";
+          catalogRevision: number;
+          requestId: number;
+          batch: SatelliteOrbitBatch;
+      }
+    | {
+          type: "allOrbitsCompleted";
+          catalogRevision: number;
+          requestId: number;
+          buildId: number;
+          batchCount: number;
       }
     | { type: "error"; catalogRevision: number; message: string };
 

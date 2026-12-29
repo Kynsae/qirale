@@ -3,6 +3,7 @@ import type { MapViewMode } from "../../models/map-view-mode";
 import {
     SATELLITE_POSITION_STRIDE,
     type SatelliteOrbit,
+    type SatelliteOrbitBatch,
     type SatellitePositionSnapshot,
     type SatellitePositionStreamEvent
 } from "../orbit/satellite-position.model";
@@ -263,9 +264,15 @@ export class MapRenderer implements MapRendererPort {
         this.satelliteLayer.setPositions(snapshot);
     }
 
-    public setSatelliteColors(colors: Uint8Array): void {
+    public setSatelliteColors(colors: Uint8Array, colorizeEnabled: boolean): void {
         if (this.isDestroyed || this.isFailed) return;
-        this.satelliteLayer.setSatelliteColors(colors);
+        this.satelliteLayer.setSatelliteColors(colors, colorizeEnabled);
+    }
+
+    /** Updates satellite visibility without rebuilding the cached orbit paths. */
+    public setActiveSatelliteCatalogIndices(indices: ReadonlySet<number>): void {
+        if (this.isDestroyed || this.isFailed) return;
+        this.satelliteLayer.setActiveSatelliteCatalogIndices(indices);
     }
 
     /** Sets the selected satellite decay estimate and the catalog rows hidden after decay. */
@@ -497,6 +504,12 @@ export class MapRenderer implements MapRendererPort {
     public setSelectedOrbit(orbit: SatelliteOrbit | null): void {
         if (this.isDestroyed || this.isFailed) return;
         this.satelliteLayer.setSelectedOrbit(orbit, this.camera.mode);
+    }
+
+    /** Sets the active-satellite orbit paths rendered beneath the selected path. */
+    public setAllOrbits(batches: readonly SatelliteOrbitBatch[]): void {
+        if (this.isDestroyed || this.isFailed) return;
+        this.satelliteLayer.setAllOrbits(batches);
     }
 
     /**

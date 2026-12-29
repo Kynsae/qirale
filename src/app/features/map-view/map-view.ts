@@ -73,7 +73,8 @@ export class MapView implements AfterViewInit, OnDestroy {
     public constructor() {
         effect(() => {
             const colors = this.colorize.colorization().colors;
-            if (this.mapApi.ready()) this.renderer?.setSatelliteColors(colors);
+            const colorizeEnabled = this.colorize.selection() !== null;
+            if (this.mapApi.ready()) this.renderer?.setSatelliteColors(colors, colorizeEnabled);
         });
         this.satellitePositions.positionStream
             .pipe(takeUntilDestroyed())
@@ -89,6 +90,14 @@ export class MapView implements AfterViewInit, OnDestroy {
         effect(() => {
             const selectedOrbit = this.satellitePositions.selectedOrbit();
             if (this.assetsReady()) this.renderer?.setSelectedOrbit(selectedOrbit);
+        });
+        effect(() => {
+            const allOrbits = this.satellitePositions.allOrbits();
+            if (this.assetsReady()) this.renderer?.setAllOrbits(allOrbits);
+        });
+        effect(() => {
+            const activeCatalogIndices = this.satellitePositions.activeSatelliteCatalogIndices();
+            this.renderer?.setActiveSatelliteCatalogIndices(activeCatalogIndices);
         });
         effect(() => {
             const selectedCatalogIndex = this.satellitePositions.selectedSatelliteCatalogIndex();
@@ -179,6 +188,9 @@ export class MapView implements AfterViewInit, OnDestroy {
             this.renderer.setSimulationTime(this.simulationClockManager.currentTime());
             this.renderer.setOrbitRevolutions(this.satellitePositions.orbitRevolutions());
             this.renderer.setSatellitePositions(this.satellitePositions.positions());
+            this.renderer.setActiveSatelliteCatalogIndices(
+                this.satellitePositions.activeSatelliteCatalogIndices()
+            );
             this.renderer.setDecayState(
                 this.satelliteDecay.selectedPrediction(),
                 this.satelliteDecay.decayedCatalogIndices()

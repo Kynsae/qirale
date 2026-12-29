@@ -26,6 +26,7 @@ export class DropdownMenu {
     public readonly options = input<readonly DropdownMenuOption[]>([]);
     public readonly selectedKey = input<string | null | undefined>(undefined);
     public readonly maxHeight = input(240);
+    public readonly showNoneOption = input(true);
 
     protected select(key: string | null): void {
         this.menuRef.close({ selectedKey: key });

@@ -27,6 +27,7 @@ export class BaseContextMenu {
     public readonly isOpen = input.required<boolean>();
     public readonly x = input.required<number>();
     public readonly y = input.required<number>();
+    public readonly width = input<number | null>(null);
 
     /**
      * Creates a new base context menu instance.

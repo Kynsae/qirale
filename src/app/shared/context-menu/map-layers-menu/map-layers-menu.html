@@ -1,26 +1,41 @@
-<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()">
+<app-base-context-menu [isOpen]="isOpen()" [x]="x()" [y]="y()" [width]="200">
     @for (section of sections(); track section.id) {
         <div class="context-menu__items">
             <p class="context-menu__section-name">{{ section.name }}</p>
 
             @for (menu of section.actions; track menu.id) {
-                <div
+                <button
+                    type="button"
                     class="context-menu__item"
                     [class.context-menu__item--disabled]="menu.type === 'toggle' && !menu.active()"
-                    (click)="onMenuClick(menu)"
+                    [attr.aria-pressed]="menu.type === 'toggle' ? menu.active() : null"
+                    [attr.aria-haspopup]="menu.id === 'orbits' ? 'menu' : null"
+                    [attr.aria-expanded]="menu.id === 'orbits' ? orbitDropdownOpen() : null"
+                    (click)="onMenuClick(menu, $event)"
                 >
                     @if (menu.icon) {
                         <app-svg-viewer class="icon-xs" [icon]="menu.icon" />
                     }
 
-                    <p class="context-menu__label">{{ menu.label }}</p>
+                    <span class="context-menu__label">{{ menu.label }}</span>
 
                     <div class="shortcuts">
                         @for (shortcut of menu.shortcut; track $index) {
-                            <p class="shortcuts__label">{{ shortcut }}</p>
+                            <span class="shortcuts__label">{{ shortcut }}</span>
                         }
                     </div>
-                </div>
+
+                    @if (menu.id === 'orbits') {
+                        <span class="context-menu__scope">
+                            {{ orbitScope() === 'selected' ? 'SELECTED' : 'ALL' }}
+                        </span>
+                        <app-svg-viewer
+                            class="icon-xs context-menu__orbit-chevron"
+                            [class.context-menu__orbit-chevron--open]="orbitDropdownOpen()"
+                            icon="chevron_right"
+                        />
+                    }
+                </button>
             }
         </div>
     }

@@ -22,6 +22,8 @@ export interface MapShaderSources {
     satelliteFragment: string;
     orbitVertex: string;
     orbitFragment: string;
+    allOrbitsVertex: string;
+    allOrbitsFragment: string;
     gridGlobeVertex: string;
     gridGlobeFragment: string;
     gridMercatorVertex: string;

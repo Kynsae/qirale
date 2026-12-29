@@ -237,6 +237,12 @@ export class MapControls {
             name: "SATELLITES",
             actions: [
                 {
+                    id: "orbits",
+                    label: "ORBITS",
+                    icon: "orbit",
+                    action: () => undefined
+                },
+                {
                     id: "coverage",
                     label: "COVERAGE",
                     icon: "cone",
@@ -407,8 +413,9 @@ export class MapControls {
     }
 
     protected readonly mapLayersMenuOpen = computed(() => {
-        const state = this.contextMenuManager.state();
-        return state?.component === MapLayersMenu && state.isOpen();
+        return this.contextMenuManager
+            .stack()
+            .some((menu) => menu.component === MapLayersMenu && menu.isOpen());
     });
 
     /**

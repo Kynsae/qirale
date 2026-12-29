@@ -11,6 +11,7 @@ import {
     type SatRec
 } from "satellite.js";
 import { buildSatelliteRecords } from "./satellite-records";
+import { buildSatelliteOrbitBatches } from "./satellite-orbit-sampling";
 import { packSatellitePositionBridge, packSatellitePositions } from "./satellite-position-geometry";
 import { earthFixedToMercator } from "../geometry/projection";
 import type {
@@ -69,6 +70,9 @@ let selectedOrbitRequestId = 0;
 let selectedOrbitRevolutions = ORBIT_PREDICTION_MAX_REVOLUTIONS;
 let lastOrbitCenterTime = 0;
 let lastOrbitDurationMs = 0;
+let allOrbitsEnabled = false;
+let allOrbitsRequestId = 0;
+let allOrbitsGeneration = 0;
 let activeSatellitesRevision = 0;
 let catalogReady = false;
 let documentUpdatesPaused = false;
@@ -165,8 +169,8 @@ workerScope.onmessage = ({ data }): void => {
             atomicPositionUpdateRequired = true;
         }
         if (data.timeJump || timeDiscontinuity) exactPositionPreviewRequired = true;
-        // Refresh every position at the new playback epoch. The sample window depends on rate,
-        // so keep the old complete snapshot visible until the new complete one is ready.
+        // Rebuild paths only when the clock jumps; continuous Earth rotation is handled in the
+        // all-orbit shader while the cached osculating orbit geometry stays fixed.
         if (positionEpochChanged) {
             lastOrbitCenterTime = 0;
             if (selectedOrbitCatalogIndex !== null) {
@@ -176,6 +180,9 @@ workerScope.onmessage = ({ data }): void => {
                     selectedOrbitRevolutions,
                     correctedSimulationTime
                 );
+            }
+            if (allOrbitsEnabled) {
+                void publishAllOrbits(allOrbitsRequestId, correctedSimulationTime);
             }
         }
 
@@ -204,6 +211,20 @@ workerScope.onmessage = ({ data }): void => {
     }
 
     if (data.catalogRevision !== activeCatalogRevision) return;
+    if (data.type === "allOrbits") {
+        if (data.requestId < allOrbitsRequestId) return;
+        allOrbitsEnabled = true;
+        allOrbitsRequestId = data.requestId;
+        void publishAllOrbits(data.requestId);
+        return;
+    }
+    if (data.type === "clearAllOrbits") {
+        if (data.requestId < allOrbitsRequestId) return;
+        allOrbitsRequestId = data.requestId;
+        allOrbitsEnabled = false;
+        allOrbitsGeneration += 1;
+        return;
+    }
     if (data.type === "orbit") {
         selectedOrbitCatalogIndex = data.catalogIndex;
         selectedOrbitRequestId = data.requestId;
@@ -615,6 +636,64 @@ function publishOrbit(
     );
 }
 
+/** Publishes sampled paths for every valid satellite in the catalog. */
+async function publishAllOrbits(
+    requestId: number,
+    sampleTime = getCurrentSimulationTime()
+): Promise<void> {
+    if (!catalogReady || !allOrbitsEnabled || requestId !== allOrbitsRequestId) return;
+
+    const generation = ++allOrbitsGeneration;
+    const catalogRevision = activeCatalogRevision;
+    const isCurrentBuild = (): boolean =>
+        generation === allOrbitsGeneration &&
+        allOrbitsEnabled &&
+        requestId === allOrbitsRequestId &&
+        catalogRevision === activeCatalogRevision;
+
+    try {
+        const result = await buildSatelliteOrbitBatches({
+            catalogRecordIndices,
+            records: satelliteRecords,
+            buildId: generation,
+            sampleTime,
+            isCurrent: isCurrentBuild,
+            yieldTurn: yieldWorkerTurn,
+            postBatch: (batch) => {
+                workerScope.postMessage(
+                    {
+                        type: "allOrbits",
+                        catalogRevision,
+                        requestId,
+                        batch
+                    },
+                    [
+                        batch.catalogIndices.buffer,
+                        batch.orbitSampleOffsets.buffer,
+                        batch.orbitSampleCounts.buffer,
+                        batch.positions.buffer
+                    ]
+                );
+            }
+        });
+        if (!result || !isCurrentBuild()) return;
+        workerScope.postMessage({
+            type: "allOrbitsCompleted",
+            catalogRevision,
+            requestId,
+            buildId: generation,
+            batchCount: result.batchCount
+        });
+    } catch (error) {
+        if (generation === allOrbitsGeneration) {
+            reportError(
+                catalogRevision,
+                error instanceof Error ? error.message : "Could not sample catalog satellite orbits."
+            );
+        }
+    }
+}
+
 /**
  * Rebuilds orbital records for the active satellite catalog.
  */
@@ -862,6 +941,9 @@ function stopRuntime(): void {
     selectedOrbitRevolutions = ORBIT_PREDICTION_MAX_REVOLUTIONS;
     lastOrbitCenterTime = 0;
     lastOrbitDurationMs = 0;
+    allOrbitsEnabled = false;
+    allOrbitsRequestId = 0;
+    allOrbitsGeneration += 1;
     lastPositionSampleTime = undefined;
     lastPositionSampleDurationMs = undefined;
     lastPublishedPositionRevision = -1;

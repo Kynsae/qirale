@@ -8,6 +8,7 @@ import {
     SATELLITE_POSITION_STRIDE,
     SATELLITE_POSITION_TEXTURE_TEXELS_PER_SATELLITE,
     type SatelliteOrbit,
+    type SatelliteOrbitBatch,
     type SatellitePositionChunk,
     type SatellitePositionSnapshot,
     type SatellitePositionStreamEvent
@@ -69,6 +70,16 @@ interface OrbitMesh {
     mode: MapCameraView["mode"];
 }
 
+/** GPU buffers used to draw every active satellite orbit in one indexed draw. */
+interface AllOrbitMesh {
+    batch: SatelliteOrbitBatch;
+    vertexArray: WebGLVertexArrayObject;
+    vertexBuffer: WebGLBuffer;
+    indexBuffer: WebGLBuffer;
+    catalogIndexBuffer: WebGLBuffer;
+    indexCount: number;
+}
+
 /**
  * Describes the hover options contract.
  */
@@ -89,6 +100,7 @@ export class SatelliteLayer {
      */
     private satelliteProgram?: WebGLProgram;
     private orbitProgram?: WebGLProgram;
+    private allOrbitsProgram?: WebGLProgram;
     private readonly satelliteVertexArray: WebGLVertexArrayObject;
     private readonly satelliteDrawOrderBuffer: WebGLBuffer;
     private readonly satelliteSamplesTextures: [WebGLTexture, WebGLTexture];
@@ -96,6 +108,7 @@ export class SatelliteLayer {
     private readonly satelliteOpacityBuffer: WebGLBuffer;
     private readonly satelliteTimingBuffer: WebGLBuffer;
     private readonly satelliteColorBuffer: WebGLBuffer;
+    private readonly satelliteColorTexture: WebGLTexture;
     private readonly satelliteSamplesPerTextureRow: number;
     private readonly satelliteSamplesTextureWidth: number;
     private readonly maxTextureSize: number;
@@ -104,6 +117,7 @@ export class SatelliteLayer {
      * SATELLITE STATE
      */
     private selectedOrbit?: OrbitMesh;
+    private allOrbitMeshes: AllOrbitMesh[] = [];
     private decayPrediction: SatelliteDecayPrediction | null = null;
     private readonly interpolatedOrbitPositionScratch: InterpolatedSatellitePosition = {
         globeX: 0,
@@ -126,6 +140,7 @@ export class SatelliteLayer {
     private satelliteValidPositionMask: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
     private satelliteCatalogIndices: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
     private catalogColors: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
+    private activeSatelliteCatalogIndices: ReadonlySet<number> | null = null;
     private hiddenSatelliteCatalogIndices: ReadonlySet<number> = new Set();
     private satelliteDrawOrderPositions = new Uint32Array(0);
     private selectedSatelliteCatalogIndex: number | null = null;
@@ -142,6 +157,10 @@ export class SatelliteLayer {
     private satelliteSampleTime = 0;
     private satelliteSampleDurationMs = 1000;
     private satelliteSampleTimings: Float32Array<ArrayBufferLike> = new Float32Array(0);
+    private colorizeEnabled = false;
+    private satelliteColorTextureWidth = 1;
+    private satelliteColorTextureHeight = 1;
+    private satelliteColorTextureAllocated = false;
     private satellitePositionBatchId = -1;
     private simulationTime = Date.now();
     private predictionRevolutions = ORBIT_PREDICTION_DEFAULT_REVOLUTIONS;
@@ -187,13 +206,26 @@ export class SatelliteLayer {
         this.satelliteOpacityBuffer = resources.opacityBuffer;
         this.satelliteTimingBuffer = resources.timingBuffer;
         this.satelliteColorBuffer = resources.colorBuffer;
+        const satelliteColorTexture = gl.createTexture();
+        if (!satelliteColorTexture) {
+            throw new Error("Could not allocate the satellite color texture.");
+        }
+        this.satelliteColorTexture = satelliteColorTexture;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, satelliteColorTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        this.uploadSatelliteColorTexture();
     }
 
     /**
      * Checks whether the rendering resources are ready.
      */
     public get isReady(): boolean {
-        return Boolean(this.satelliteProgram && this.orbitProgram);
+        return Boolean(this.satelliteProgram && this.orbitProgram && this.allOrbitsProgram);
     }
 
     /**
@@ -352,14 +384,212 @@ export class SatelliteLayer {
             shaders.orbitVertex,
             shaders.orbitFragment
         );
+        this.allOrbitsProgram = createShaderProgram(
+            this.gl,
+            shaders.allOrbitsVertex,
+            shaders.allOrbitsFragment
+        );
+    }
+
+    /** Installs compact path data for all currently active satellites. */
+    public setAllOrbits(batches: readonly SatelliteOrbitBatch[]): void {
+        const nextMeshes: AllOrbitMesh[] = [];
+        for (const batch of batches) {
+            const existingMesh = this.allOrbitMeshes.find((mesh) => mesh.batch === batch);
+            if (existingMesh) {
+                nextMeshes.push(existingMesh);
+                continue;
+            }
+
+            const mesh = this.createAllOrbitMesh(batch);
+            if (mesh) nextMeshes.push(mesh);
+        }
+
+        for (const mesh of this.allOrbitMeshes) {
+            if (!nextMeshes.includes(mesh)) this.deleteAllOrbitMeshResources(mesh);
+        }
+        this.allOrbitMeshes = nextMeshes;
+        this.onInvalidate();
+    }
+
+    private createAllOrbitMesh(batch: SatelliteOrbitBatch): AllOrbitMesh | null {
+        if (batch.catalogIndices.length === 0) return null;
+
+        if (
+            batch.orbitSampleOffsets.length !== batch.catalogIndices.length ||
+            batch.orbitSampleCounts.length !== batch.catalogIndices.length ||
+            batch.positions.length % SATELLITE_ORBIT_POSITION_STRIDE !== 0 ||
+            !this.allOrbitsProgram
+        ) {
+            return null;
+        }
+
+        const vertexCount = batch.positions.length / SATELLITE_ORBIT_POSITION_STRIDE;
+        for (let orbitIndex = 0; orbitIndex < batch.catalogIndices.length; orbitIndex += 1) {
+            const sampleOffset = batch.orbitSampleOffsets[orbitIndex];
+            const sampleCount = batch.orbitSampleCounts[orbitIndex];
+            if (sampleCount < 2 || sampleOffset + sampleCount > vertexCount) return null;
+        }
+
+        const vertexArray = this.gl.createVertexArray();
+        const vertexBuffer = this.gl.createBuffer();
+        const indexBuffer = this.gl.createBuffer();
+        const catalogIndexBuffer = this.gl.createBuffer();
+        if (!vertexArray || !vertexBuffer || !indexBuffer || !catalogIndexBuffer) {
+            if (vertexArray) this.gl.deleteVertexArray(vertexArray);
+            if (vertexBuffer) this.gl.deleteBuffer(vertexBuffer);
+            if (indexBuffer) this.gl.deleteBuffer(indexBuffer);
+            if (catalogIndexBuffer) this.gl.deleteBuffer(catalogIndexBuffer);
+            throw new Error("Could not allocate active satellite orbit buffers.");
+        }
+
+        this.gl.bindVertexArray(vertexArray);
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, vertexBuffer);
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, batch.positions, this.gl.STATIC_DRAW);
+        const stride = SATELLITE_ORBIT_POSITION_STRIDE * Float32Array.BYTES_PER_ELEMENT;
+        const program = this.allOrbitsProgram;
+        const eciLocation = this.bindings.getAttributeLocation(program, "a_eci");
+        const mapLocation = this.bindings.getAttributeLocation(program, "a_map");
+        this.gl.enableVertexAttribArray(eciLocation);
+        this.gl.vertexAttribPointer(eciLocation, 3, this.gl.FLOAT, false, stride, 0);
+        this.gl.enableVertexAttribArray(mapLocation);
+        this.gl.vertexAttribPointer(
+            mapLocation,
+            2,
+            this.gl.FLOAT,
+            false,
+            stride,
+            3 * Float32Array.BYTES_PER_ELEMENT
+        );
+        const catalogIndexLocation = this.bindings.getAttributeLocation(program, "a_catalogIndex");
+        const catalogIndicesByVertex = new Uint32Array(vertexCount);
+        for (let orbitIndex = 0; orbitIndex < batch.catalogIndices.length; orbitIndex += 1) {
+            const start = batch.orbitSampleOffsets[orbitIndex];
+            const end = start + batch.orbitSampleCounts[orbitIndex];
+            catalogIndicesByVertex.fill(batch.catalogIndices[orbitIndex], start, end);
+        }
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, catalogIndexBuffer);
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, catalogIndicesByVertex, this.gl.STATIC_DRAW);
+        this.gl.enableVertexAttribArray(catalogIndexLocation);
+        this.gl.vertexAttribIPointer(catalogIndexLocation, 1, this.gl.UNSIGNED_INT, 0, 0);
+        this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+        this.gl.bindVertexArray(null);
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
+
+        const mesh = {
+            batch,
+            vertexArray,
+            vertexBuffer,
+            indexBuffer,
+            catalogIndexBuffer,
+            indexCount: 0
+        };
+        this.uploadAllOrbitIndices(mesh);
+        return mesh;
     }
 
     /** Sets RGB colors indexed by satellite catalog index. */
-    public setSatelliteColors(colors: Uint8Array): void {
-        if (this.catalogColors === colors) return;
+    public setSatelliteColors(colors: Uint8Array, colorizeEnabled: boolean): void {
+        const colorsChanged = this.catalogColors !== colors;
+        if (!colorsChanged && this.colorizeEnabled === colorizeEnabled) return;
         this.catalogColors = colors;
-        this.uploadSatelliteColors();
+        this.colorizeEnabled = colorizeEnabled;
+        if (colorsChanged) {
+            this.uploadSatelliteColors();
+            this.uploadSatelliteColorTexture();
+        }
         this.onInvalidate();
+    }
+
+    public setActiveSatelliteCatalogIndices(indices: ReadonlySet<number>): void {
+        if (
+            this.activeSatelliteCatalogIndices &&
+            sameNumberSet(this.activeSatelliteCatalogIndices, indices)
+        ) {
+            return;
+        }
+        this.activeSatelliteCatalogIndices = new Set(indices);
+        this.uploadSatelliteColorTexture();
+        this.onInvalidate();
+    }
+
+    private uploadSatelliteColorTexture(): void {
+        let colorCount = Math.max(1, Math.floor(this.catalogColors.length / 3));
+        if (this.activeSatelliteCatalogIndices) {
+            for (const catalogIndex of this.activeSatelliteCatalogIndices) {
+                colorCount = Math.max(colorCount, catalogIndex + 1);
+            }
+        }
+        const width = Math.min(colorCount, this.maxTextureSize);
+        const height = Math.ceil(colorCount / width);
+        if (height > this.maxTextureSize) {
+            throw new Error("The satellite color texture exceeds the WebGL2 texture size limit.");
+        }
+
+        const textureColors = new Uint8Array(width * height * 4);
+        textureColors.fill(255);
+        for (let catalogIndex = 0; catalogIndex < colorCount; catalogIndex += 1) {
+            const colorOffset = catalogIndex * 3;
+            const textureOffset = catalogIndex * 4;
+            if (colorOffset + 2 < this.catalogColors.length) {
+                textureColors[textureOffset] = this.catalogColors[colorOffset]!;
+                textureColors[textureOffset + 1] = this.catalogColors[colorOffset + 1]!;
+                textureColors[textureOffset + 2] = this.catalogColors[colorOffset + 2]!;
+            }
+            textureColors[textureOffset + 3] =
+                this.activeSatelliteCatalogIndices === null ||
+                this.activeSatelliteCatalogIndices.has(catalogIndex)
+                    ? 255
+                    : 0;
+        }
+        this.gl.activeTexture(this.gl.TEXTURE0);
+        this.gl.bindTexture(this.gl.TEXTURE_2D, this.satelliteColorTexture);
+        this.gl.pixelStorei(this.gl.UNPACK_ALIGNMENT, 1);
+        if (
+            this.satelliteColorTextureAllocated &&
+            width === this.satelliteColorTextureWidth &&
+            height === this.satelliteColorTextureHeight
+        ) {
+            this.gl.texSubImage2D(
+                this.gl.TEXTURE_2D,
+                0,
+                0,
+                0,
+                width,
+                height,
+                this.gl.RGBA,
+                this.gl.UNSIGNED_BYTE,
+                textureColors
+            );
+        } else {
+            this.gl.texImage2D(
+                this.gl.TEXTURE_2D,
+                0,
+                this.gl.RGBA8,
+                width,
+                height,
+                0,
+                this.gl.RGBA,
+                this.gl.UNSIGNED_BYTE,
+                textureColors
+            );
+            this.satelliteColorTextureAllocated = true;
+        }
+        this.gl.pixelStorei(this.gl.UNPACK_ALIGNMENT, 4);
+        this.gl.bindTexture(this.gl.TEXTURE_2D, null);
+        this.satelliteColorTextureWidth = width;
+        this.satelliteColorTextureHeight = height;
+    }
+
+    private getOrbitColor(catalogIndex: number): readonly [number, number, number] {
+        if (!this.colorizeEnabled) return [0.25, 0.72, 1];
+        const offset = catalogIndex * 3;
+        if (offset + 2 >= this.catalogColors.length) return [128 / 255, 128 / 255, 128 / 255];
+        return [
+            this.catalogColors[offset]! / 255,
+            this.catalogColors[offset + 1]! / 255,
+            this.catalogColors[offset + 2]! / 255
+        ];
     }
 
     private uploadSatelliteColors(): void {
@@ -725,8 +955,50 @@ export class SatelliteLayer {
         ) {
             this.resetHover();
         }
+        for (const mesh of this.allOrbitMeshes) this.uploadAllOrbitIndices(mesh);
         this.hoverCheckPending = true;
         this.onInvalidate();
+    }
+
+    /** Rebuilds visible orbit segment indexes after hidden satellites change. */
+    private uploadAllOrbitIndices(mesh: AllOrbitMesh): void {
+        const { batch } = mesh;
+        let indexCount = 0;
+        for (let orbitIndex = 0; orbitIndex < batch.catalogIndices.length; orbitIndex += 1) {
+            if (this.hiddenSatelliteCatalogIndices.has(batch.catalogIndices[orbitIndex])) continue;
+            indexCount += (batch.orbitSampleCounts[orbitIndex] - 1) * 2;
+        }
+
+        const indices = new Uint32Array(indexCount);
+        let indexOffset = 0;
+        for (let orbitIndex = 0; orbitIndex < batch.catalogIndices.length; orbitIndex += 1) {
+            if (this.hiddenSatelliteCatalogIndices.has(batch.catalogIndices[orbitIndex])) continue;
+            const orbitVertexStart = batch.orbitSampleOffsets[orbitIndex];
+            const segmentsPerOrbit = batch.orbitSampleCounts[orbitIndex] - 1;
+            for (let segment = 0; segment < segmentsPerOrbit; segment += 1) {
+                indices[indexOffset] = orbitVertexStart + segment;
+                indices[indexOffset + 1] = orbitVertexStart + segment + 1;
+                indexOffset += 2;
+            }
+        }
+
+        this.gl.bindVertexArray(mesh.vertexArray);
+        this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
+        this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, indices, this.gl.STATIC_DRAW);
+        this.gl.bindVertexArray(null);
+        mesh.indexCount = indexCount;
+    }
+
+    private deleteAllOrbitMeshes(): void {
+        for (const mesh of this.allOrbitMeshes) this.deleteAllOrbitMeshResources(mesh);
+        this.allOrbitMeshes = [];
+    }
+
+    private deleteAllOrbitMeshResources(mesh: AllOrbitMesh): void {
+        this.gl.deleteVertexArray(mesh.vertexArray);
+        this.gl.deleteBuffer(mesh.vertexBuffer);
+        this.gl.deleteBuffer(mesh.indexBuffer);
+        this.gl.deleteBuffer(mesh.catalogIndexBuffer);
     }
 
     /**
@@ -1114,6 +1386,8 @@ export class SatelliteLayer {
      * @param time - Time used by this operation.
      */
     public drawOrbit(view: MapCameraView, time: number): void {
+        this.drawAllOrbits(view);
+
         const orbit = this.selectedOrbit;
         const program = this.orbitProgram;
         if (!orbit || !program || this.hiddenSatelliteCatalogIndices.has(orbit.catalogIndex)) {
@@ -1136,8 +1410,9 @@ export class SatelliteLayer {
         }
 
         this.gl.useProgram(program);
+        const currentGmst = gstime(new Date(this.simulationTime));
         this.bindings.setUniform1i(program, "u_isGlobe", view.mode === "globe" ? 1 : 0);
-        this.bindings.setUniform1f(program, "u_globeGmst", gstime(new Date(this.simulationTime)));
+        this.bindings.setUniform1f(program, "u_globeGmst", currentGmst);
         this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
         this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
         this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
@@ -1171,6 +1446,14 @@ export class SatelliteLayer {
                 (Math.PI * 2);
         this.bindings.setUniform1f(program, "u_orbitPhase", easedOrbitProgress);
         this.bindings.setUniform1f(program, "u_highlightOpacity", 1);
+        const orbitColor = this.getOrbitColor(orbit.catalogIndex);
+        this.bindings.setUniform3f(
+            program,
+            "u_orbitColor",
+            orbitColor[0],
+            orbitColor[1],
+            orbitColor[2]
+        );
         this.bindings.setUniform1f(
             program,
             "u_lineWidth",
@@ -1188,6 +1471,68 @@ export class SatelliteLayer {
         }
         this.gl.disable(this.gl.BLEND);
         this.gl.bindVertexArray(null);
+    }
+
+    /** Draws cached catalog paths beneath the selected path, shifted to the current Earth rotation. */
+    private drawAllOrbits(view: MapCameraView): void {
+        const program = this.allOrbitsProgram;
+        if (!program || this.allOrbitMeshes.length === 0) return;
+
+        const currentGmst = gstime(new Date(this.simulationTime));
+        this.gl.useProgram(program);
+        this.bindings.setUniform1i(program, "u_isGlobe", view.mode === "globe" ? 1 : 0);
+        this.bindings.setUniform1f(program, "u_globeGmst", currentGmst);
+        this.bindings.setUniformMatrix3fv(program, "u_rotation", view.rotation);
+        this.bindings.setUniform2f(program, "u_globeScale", view.globeScaleX, view.globeScaleY);
+        this.bindings.setUniform2f(program, "u_mapScale", view.mapScaleX, view.mapScaleY);
+        this.bindings.setUniform2f(program, "u_center", view.centerLongitude, 0);
+        this.bindings.setUniform2f(
+            program,
+            "u_centerOffset",
+            view.centerOffsetClipX,
+            view.centerOffsetClipY
+        );
+        this.bindings.setUniform1f(program, "u_centerMercatorY", view.centerMercatorY);
+        this.bindings.setUniform2f(program, "u_viewportSize", view.width, view.height);
+        this.bindings.setUniform1i(program, "u_satelliteColors", 0);
+        this.bindings.setUniform1i(program, "u_colorTextureWidth", this.satelliteColorTextureWidth);
+        this.bindings.setUniform1i(program, "u_colorizeEnabled", this.colorizeEnabled ? 1 : 0);
+
+        this.gl.activeTexture(this.gl.TEXTURE0);
+        this.gl.bindTexture(this.gl.TEXTURE_2D, this.satelliteColorTexture);
+        this.gl.enable(this.gl.BLEND);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        for (const mesh of this.allOrbitMeshes) {
+            if (mesh.indexCount === 0) continue;
+            const batchGmst = gstime(new Date(mesh.batch.sampleTime));
+            const gmstDelta = Math.atan2(
+                Math.sin(currentGmst - batchGmst),
+                Math.cos(currentGmst - batchGmst)
+            );
+            const longitudeShift = -gmstDelta;
+            this.bindings.setUniform1f(program, "u_gmstDelta", gmstDelta);
+            this.gl.bindVertexArray(mesh.vertexArray);
+            const wrapOffsets =
+                view.mode === "globe"
+                    ? [0]
+                    : getOrbitWrapOffsetsForLongitudeRange(
+                          view,
+                          mesh.batch.minLongitude + longitudeShift,
+                          mesh.batch.maxLongitude + longitudeShift
+                      );
+            for (const offset of wrapOffsets) {
+                this.bindings.setUniform1f(program, "u_wrapOffset", offset);
+                this.gl.drawElements(
+                    this.gl.LINES,
+                    mesh.indexCount,
+                    this.gl.UNSIGNED_INT,
+                    0
+                );
+            }
+        }
+        this.gl.disable(this.gl.BLEND);
+        this.gl.bindVertexArray(null);
+        this.gl.bindTexture(this.gl.TEXTURE_2D, null);
     }
 
     /**
@@ -1380,6 +1725,7 @@ export class SatelliteLayer {
     public destroy(): void {
         if (this.satelliteProgram) this.gl.deleteProgram(this.satelliteProgram);
         if (this.orbitProgram) this.gl.deleteProgram(this.orbitProgram);
+        if (this.allOrbitsProgram) this.gl.deleteProgram(this.allOrbitsProgram);
         this.gl.deleteVertexArray(this.satelliteVertexArray);
         this.gl.deleteBuffer(this.satelliteDrawOrderBuffer);
         for (const texture of this.satelliteSamplesTextures) this.gl.deleteTexture(texture);
@@ -1387,10 +1733,12 @@ export class SatelliteLayer {
         this.gl.deleteBuffer(this.satelliteOpacityBuffer);
         this.gl.deleteBuffer(this.satelliteTimingBuffer);
         this.gl.deleteBuffer(this.satelliteColorBuffer);
+        this.gl.deleteTexture(this.satelliteColorTexture);
         if (this.selectedOrbit) {
             this.gl.deleteVertexArray(this.selectedOrbit.vertexArray);
             this.gl.deleteBuffer(this.selectedOrbit.buffer);
         }
+        this.deleteAllOrbitMeshes();
     }
 
     /**
@@ -2118,6 +2466,14 @@ function getOrbitWrapOffsets(view: MapCameraView, positions: Float32Array): numb
         maxLongitude = Math.max(maxLongitude, longitude);
     }
 
+    return getOrbitWrapOffsetsForLongitudeRange(view, minLongitude, maxLongitude);
+}
+
+function getOrbitWrapOffsetsForLongitudeRange(
+    view: MapCameraView,
+    minLongitude: number,
+    maxLongitude: number
+): number[] {
     const minVisibleRelativeLongitude = (-1 - view.centerOffsetClipX) / view.mapScaleX;
     const maxVisibleRelativeLongitude = (1 - view.centerOffsetClipX) / view.mapScaleX;
     const firstWrap = Math.ceil(

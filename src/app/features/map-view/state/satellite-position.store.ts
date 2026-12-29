@@ -3,7 +3,9 @@ import { Subject } from "rxjs";
 import type { Satellite } from "../../../core/models/satellite/satellite.model";
 import { packSatelliteOrbitCatalog } from "../engine/orbit/satellite-orbit-data";
 import type {
+    OrbitDisplayMode,
     SatelliteOrbit,
+    SatelliteOrbitBatch,
     SatellitePositionSnapshot,
     SatellitePositionStreamEvent,
     SatellitePropagationRequest,
@@ -50,6 +52,12 @@ export class SatellitePositionStore implements OnDestroy {
     readonly isTracking = computed(() => this.followedSatelliteCatalogIndexState() !== null);
     private readonly selectedOrbitState = signal<SatelliteOrbit | null>(null);
     readonly selectedOrbit = this.selectedOrbitState.asReadonly();
+    private readonly allOrbitsState = signal<readonly SatelliteOrbitBatch[]>([]);
+    readonly allOrbits = this.allOrbitsState.asReadonly();
+    private readonly orbitDisplayModeState = signal<OrbitDisplayMode>("selected");
+    readonly orbitDisplayMode = this.orbitDisplayModeState.asReadonly();
+    private readonly activeSatelliteCatalogIndicesState = signal<ReadonlySet<number>>(new Set());
+    readonly activeSatelliteCatalogIndices = this.activeSatelliteCatalogIndicesState.asReadonly();
     private readonly orbitRevolutionsState = signal(ORBIT_PREDICTION_DEFAULT_REVOLUTIONS);
     readonly orbitRevolutions = this.orbitRevolutionsState.asReadonly();
     /**
@@ -60,6 +68,9 @@ export class SatellitePositionStore implements OnDestroy {
     private catalogRevision = 0;
     private activeSatellitesRevision = 0;
     private orbitRequestId = 0;
+    private allOrbitRequestId = 0;
+    private displayedAllOrbitRequestId = -1;
+    private displayedAllOrbitBuildId = -1;
     private activePositionBatchId = -1;
     private catalogReady = false;
     private clockRevision = 0;
@@ -123,6 +134,13 @@ export class SatellitePositionStore implements OnDestroy {
         this.catalogRevision += 1;
         this.catalogReady = false;
         this.orbitRequestId += 1;
+        this.allOrbitRequestId += 1;
+        this.displayedAllOrbitRequestId = -1;
+        this.displayedAllOrbitBuildId = -1;
+        this.allOrbitsState.set([]);
+        this.activeSatellites = [];
+        this.activeSatelliteIds.clear();
+        this.activeSatelliteCatalogIndicesState.set(new Set());
         this.activePositionBatchId = -1;
         this.positions.set(null);
         this.selectedSatelliteState.set(null);
@@ -155,6 +173,12 @@ export class SatellitePositionStore implements OnDestroy {
         this.activeSatellites = satellites;
         this.activeSatelliteIds.clear();
         satellites.forEach((satellite) => this.activeSatelliteIds.add(satellite.id));
+        const activeCatalogIndices = new Set<number>();
+        for (const satellite of satellites) {
+            const catalogIndex = this.indexById.get(satellite.id);
+            if (catalogIndex !== undefined) activeCatalogIndices.add(catalogIndex);
+        }
+        this.activeSatelliteCatalogIndicesState.set(activeCatalogIndices);
         const selectedSatelliteCatalogIndex = this.selectedSatelliteCatalogIndexState();
         const selectedSatellite =
             selectedSatelliteCatalogIndex === null
@@ -185,6 +209,22 @@ export class SatellitePositionStore implements OnDestroy {
             });
         }
         this.sendActiveSatellites();
+    }
+
+    /** Sets which orbit paths are shown on the map. */
+    public setOrbitDisplayMode(mode: OrbitDisplayMode): void {
+        if (this.orbitDisplayModeState() === mode) return;
+
+        this.orbitDisplayModeState.set(mode);
+        this.allOrbitsState.set([]);
+        this.displayedAllOrbitRequestId = -1;
+        this.displayedAllOrbitBuildId = -1;
+        if (mode === "all") {
+            this.requestAllOrbits();
+            return;
+        }
+
+        this.clearAllOrbits();
     }
 
     /**
@@ -317,6 +357,7 @@ export class SatellitePositionStore implements OnDestroy {
             this.catalogReady = true;
             this.sendActiveSatellites();
             this.requestSelectedOrbit();
+            if (this.orbitDisplayModeState() === "all") this.requestAllOrbits();
             return;
         }
 
@@ -328,6 +369,36 @@ export class SatellitePositionStore implements OnDestroy {
         if (response.type === "orbit") {
             if (response.requestId === this.orbitRequestId) {
                 this.selectedOrbitState.set(response.orbit);
+            }
+            return;
+        }
+
+        if (response.type === "allOrbits") {
+            if (
+                response.requestId === this.allOrbitRequestId &&
+                this.orbitDisplayModeState() === "all" &&
+                this.displayedAllOrbitRequestId === response.requestId &&
+                response.batch.buildId >= this.displayedAllOrbitBuildId
+            ) {
+                this.displayedAllOrbitBuildId = response.batch.buildId;
+                this.allOrbitsState.update((batches) => {
+                    if (response.batch.batchIndex > batches.length) return batches;
+                    const nextBatches = [...batches];
+                    nextBatches[response.batch.batchIndex] = response.batch;
+                    return nextBatches;
+                });
+            }
+            return;
+        }
+
+        if (response.type === "allOrbitsCompleted") {
+            if (
+                response.requestId === this.allOrbitRequestId &&
+                this.orbitDisplayModeState() === "all" &&
+                this.displayedAllOrbitRequestId === response.requestId &&
+                response.buildId === this.displayedAllOrbitBuildId
+            ) {
+                this.allOrbitsState.update((batches) => batches.slice(0, response.batchCount));
             }
             return;
         }
@@ -438,6 +509,33 @@ export class SatellitePositionStore implements OnDestroy {
             hasPositionSnapshot: (this.positions()?.positions.length ?? 0) > 0
         };
         this.worker.postMessage(request, [activeSatelliteIndices.buffer]);
+    }
+
+    /** Requests orbit paths for the current active satellite filter. */
+    private requestAllOrbits(): void {
+        if (!this.worker || !this.catalogReady || this.orbitDisplayModeState() !== "all") return;
+
+        const requestId = ++this.allOrbitRequestId;
+        this.displayedAllOrbitRequestId = requestId;
+        this.displayedAllOrbitBuildId = -1;
+        this.allOrbitsState.set([]);
+        this.worker.postMessage({
+            type: "allOrbits",
+            catalogRevision: this.catalogRevision,
+            requestId
+        });
+    }
+
+    /** Cancels pending all-orbit propagation in the worker. */
+    private clearAllOrbits(): void {
+        const requestId = ++this.allOrbitRequestId;
+        this.displayedAllOrbitRequestId = -1;
+        this.displayedAllOrbitBuildId = -1;
+        this.worker?.postMessage({
+            type: "clearAllOrbits",
+            catalogRevision: this.catalogRevision,
+            requestId
+        });
     }
 
     /**
