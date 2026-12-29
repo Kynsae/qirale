@@ -10,7 +10,7 @@
         class="container"
         [style.transform]="'translate3d(-' + (trackPosition() * STEP_SIZE + 1) + 'px, 0, 0)'"
     >
-        @for (tick of VALUES; track $index) {
+        @for (tick of VALUES(); track $index) {
             <div class="item">
                 @if (tick % 10 == 0) {
                     <div class="bar bar--accent"></div>

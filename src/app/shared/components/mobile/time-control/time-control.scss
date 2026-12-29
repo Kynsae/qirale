@@ -2,10 +2,6 @@
 
 $time-button-padding: 6px;
 
-* {
-    will-change: all;
-}
-
 :host {
     width: 100%;
     max-width: 500px;
@@ -24,7 +20,7 @@ $time-button-padding: 6px;
     align-items: center;
     flex-direction: column;
 
-    padding: var(--space-sm);
+    padding: var(--space-xs) var(--space-sm);
 
     background-color: var(--surface-050);
     border: 1px solid var(--surface-200);

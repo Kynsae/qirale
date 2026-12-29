@@ -1,4 +1,14 @@
-import { Component, computed, model, OnDestroy, signal } from "@angular/core";
+import {
+    Component,
+    computed,
+    input,
+    model,
+    OnChanges,
+    OnDestroy,
+    output,
+    signal,
+    SimpleChanges
+} from "@angular/core";
 
 @Component({
     imports: [],
@@ -6,26 +16,31 @@ import { Component, computed, model, OnDestroy, signal } from "@angular/core";
     styleUrl: "./step-slider.scss",
     templateUrl: "./step-slider.html"
 })
-export class StepSlider implements OnDestroy {
-    protected readonly VALUE_COUNT = 60;
-    protected readonly VALUES = Array.from(
-        { length: this.VALUE_COUNT * 3 },
-        (_, index) => index % this.VALUE_COUNT
-    );
+export class StepSlider implements OnChanges, OnDestroy {
+    public readonly max = input(59);
+    public readonly resetKey = input<unknown>();
+    protected readonly valueCount = computed(() => Math.max(1, Math.floor(this.max()) + 1));
+    protected readonly VALUES = computed(() => {
+        const count = this.valueCount();
+        return Array.from({ length: count * 3 }, (_, index) => index % count);
+    });
     protected readonly STEP_SIZE = 10;
     protected readonly isDragging = signal(false);
     public readonly value = model<number>(0);
+    public readonly wrapChange = output<number>();
     protected readonly selectedValue = computed(() => this.clampValue(this.value()));
     protected readonly trackPosition = computed(() => {
         const position = this.motionPosition();
-        return this.VALUE_COUNT + this.modulo(position ?? this.selectedValue(), this.VALUE_COUNT);
+        const count = this.valueCount();
+        return count + this.modulo(position ?? this.selectedValue(), count);
     });
 
     private dragStartX = 0;
-    private dragStartPosition = this.VALUE_COUNT;
+    private dragStartPosition = 0;
     private activePointerId: number | null = null;
+    private activeSlider: HTMLElement | null = null;
     private readonly motionPosition = signal<number | null>(null);
-    private dragTargetPosition = this.VALUE_COUNT;
+    private dragTargetPosition = 0;
     private lastPointerX = 0;
     private lastPointerTime = 0;
     private pointerVelocity = 0;
@@ -35,11 +50,16 @@ export class StepSlider implements OnDestroy {
     private settleTarget: number | null = null;
     private animationFrameId: number | null = null;
     private lastFrameTime = 0;
+    private lastCycle: number | null = null;
+
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes["max"] || changes["resetKey"]) this.resetMotion();
+    }
 
     protected onPointerDown(event: PointerEvent): void {
         if (event.button !== 0 || this.isDragging()) return;
 
-        const position = this.motionPosition() ?? this.VALUE_COUNT + this.selectedValue();
+        const position = this.motionPosition() ?? this.valueCount() + this.selectedValue();
         this.stopAnimation();
         this.inertiaActive = false;
         this.inertiaVelocity = 0;
@@ -48,12 +68,14 @@ export class StepSlider implements OnDestroy {
 
         const slider = event.currentTarget as HTMLElement;
         this.activePointerId = event.pointerId;
+        this.activeSlider = slider;
         this.dragStartX = event.clientX;
         this.lastPointerX = event.clientX;
         this.lastPointerTime = event.timeStamp;
         this.dragStartPosition = position;
         this.dragTargetPosition = position;
         this.pointerVelocity = 0;
+        this.lastCycle = Math.floor(Math.round(position) / this.valueCount());
         this.motionPosition.set(position);
         this.isDragging.set(true);
 
@@ -92,6 +114,7 @@ export class StepSlider implements OnDestroy {
         const slider = event.currentTarget as HTMLElement;
         if (slider.hasPointerCapture(event.pointerId)) slider.releasePointerCapture(event.pointerId);
         this.activePointerId = null;
+        this.activeSlider = null;
         this.isDragging.set(false);
 
         const position = this.motionPosition() ?? this.dragStartPosition;
@@ -103,7 +126,7 @@ export class StepSlider implements OnDestroy {
     }
 
     private clampValue(value: number): number {
-        return Math.max(0, Math.min(this.VALUE_COUNT - 1, Math.round(value)));
+        return Math.max(0, Math.min(this.valueCount() - 1, Math.round(value)));
     }
 
     private updateDrag(event: PointerEvent): void {
@@ -130,7 +153,7 @@ export class StepSlider implements OnDestroy {
         const elapsed = this.lastFrameTime === 0 ? 16 : Math.min(time - this.lastFrameTime, 40);
         this.lastFrameTime = time;
 
-        let position = this.motionPosition() ?? this.VALUE_COUNT + this.selectedValue();
+        let position = this.motionPosition() ?? this.valueCount() + this.selectedValue();
         if (this.isDragging()) {
             const difference = this.dragTargetPosition - position;
             position += difference * (1 - Math.exp(-elapsed / 35));
@@ -183,7 +206,15 @@ export class StepSlider implements OnDestroy {
     }
 
     private updateValue(position: number): void {
-        const value = this.modulo(Math.round(position), this.VALUE_COUNT);
+        const count = this.valueCount();
+        const roundedPosition = Math.round(position);
+        const cycle = Math.floor(roundedPosition / count);
+        if (this.lastCycle !== null && cycle !== this.lastCycle) {
+            this.wrapChange.emit(cycle - this.lastCycle);
+        }
+        this.lastCycle = cycle;
+
+        const value = this.modulo(roundedPosition, count);
         if (this.value() !== value) this.value.set(value);
     }
 
@@ -199,5 +230,21 @@ export class StepSlider implements OnDestroy {
         if (this.animationFrameId !== null) cancelAnimationFrame(this.animationFrameId);
         this.animationFrameId = null;
         this.lastFrameTime = 0;
+    }
+
+    private resetMotion(): void {
+        this.stopAnimation();
+        if (this.activePointerId !== null && this.activeSlider?.hasPointerCapture(this.activePointerId)) {
+            this.activeSlider.releasePointerCapture(this.activePointerId);
+        }
+        this.activePointerId = null;
+        this.activeSlider = null;
+        this.isDragging.set(false);
+        this.motionPosition.set(null);
+        this.inertiaVelocity = 0;
+        this.releaseRemainder = 0;
+        this.inertiaActive = false;
+        this.settleTarget = null;
+        this.lastCycle = null;
     }
 }

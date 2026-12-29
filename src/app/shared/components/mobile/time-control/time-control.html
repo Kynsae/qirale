@@ -1,9 +1,9 @@
 <div class="container" (click)="open()" [class.container--expand]="isOpen()">
     <div class="header">
-        <app-svg-viewer class="icon-mobile" icon="reset"/>
+        <app-svg-viewer (click)="reset($event)" class="icon-mobile" icon="reset"/>
 
         <div class="time">
-            <div 
+            <div
                 class="time__cursor"
                 [class.time__cursor--left]="timeSelection() == 'hours'"
                 [class.time__cursor--center]="timeSelection() == 'minutes'"
@@ -11,20 +11,27 @@
             ></div>
 
             <div (click)="selectTime('hours')" class="time__button">
-                13
+                {{ displayHours() }}
             </div>
             :
             <div (click)="selectTime('minutes')" class="time__button">
-                46
+                {{ displayMinutes() }}
             </div>
             :
             <div (click)="selectTime('seconds')" class="time__button">
-                02
+                {{ displaySeconds() }}
             </div>
         </div>
 
         <app-svg-viewer (click)="close($event)" class="icon-mobile" icon="close"/>
     </div>
 
-    <app-step-slider [(value)]="value" class="slider"></app-step-slider>
+    <app-step-slider
+        [value]="selectedTimeValue()"
+        [max]="timeSelection() === 'hours' ? 23 : 59"
+        [resetKey]="timeSelection()"
+        (wrapChange)="carryTime($event)"
+        (valueChange)="setSelectedTime($event)"
+        class="slider"
+    ></app-step-slider>
 </div>
