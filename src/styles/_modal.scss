@@ -5,10 +5,6 @@
 @use "transitions" as *;
 
 .modal {
-    &__container {
-        padding: calc(var(--space-sm) + 4px);
-    }
-
     &__header {
         margin-bottom: calc(var(--space-lg) + var(--space-sm));
 
@@ -52,10 +48,6 @@
 
         &--right {
             right: var(--space-md);
-        }
-
-        &--left {
-            left: var(--space-sm);
         }
 
         &:hover {

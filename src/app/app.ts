@@ -19,7 +19,6 @@ import { SplashScreen } from "./features/splash-screen/splash-screen";
         ContextMenuHost,
         SplashScreen
     ],
-    styleUrl: "./app.scss",
     templateUrl: "./app.html"
 })
 export class App {

@@ -1,7 +1,6 @@
 import { Component, computed, input, model } from "@angular/core";
 
 @Component({
-    imports: [],
     selector: "app-segment-button",
     styleUrl: "./segment-button.scss",
     templateUrl: "./segment-button.html"

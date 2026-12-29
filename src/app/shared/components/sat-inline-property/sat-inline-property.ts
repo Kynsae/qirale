@@ -6,7 +6,6 @@ import { TooltipAlignment, TooltipManager } from "../../../core/services/tooltip
  * Defines the sat inline property class.
  */
 @Component({
-    imports: [],
     selector: "app-sat-inline-property",
     styleUrl: "./sat-inline-property.scss",
     templateUrl: "./sat-inline-property.html"

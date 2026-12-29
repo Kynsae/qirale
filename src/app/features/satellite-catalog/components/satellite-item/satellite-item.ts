@@ -5,7 +5,6 @@ import type { Satellite } from "../../../../core/models/satellite/satellite.mode
  * Defines the satellite item class.
  */
 @Component({
-    imports: [],
     selector: "app-satellite-item",
     styleUrl: "./satellite-item.scss",
     templateUrl: "./satellite-item.html"

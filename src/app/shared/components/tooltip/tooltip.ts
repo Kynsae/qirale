@@ -5,7 +5,6 @@ import { TooltipAlignment, TooltipManager } from "../../../core/services/tooltip
  * Defines the tooltip class.
  */
 @Component({
-    imports: [],
     selector: "app-tooltip",
     styleUrl: "./tooltip.scss",
     templateUrl: "./tooltip.html"

@@ -53,30 +53,6 @@
     }
 }
 
-.element {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    padding: var(--space-sm);
-    box-sizing: border-box;
-
-    &__header {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        gap: var(--space-xs);
-        padding: var(--space-sm);
-        box-sizing: border-box;
-        color: var(--surface-500);
-        list-style: none;
-        cursor: pointer;
-
-        &::-webkit-details-marker {
-            display: none;
-        }
-    }
-}
-
 .box {
     &::details-content {
         display: grid;

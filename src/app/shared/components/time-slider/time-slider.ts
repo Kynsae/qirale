@@ -5,7 +5,6 @@ import { SimulationClockManager } from "../../../core/services/simulation-clock-
  * Defines the time slider class.
  */
 @Component({
-    imports: [],
     selector: "app-time-slider",
     styleUrl: "./time-slider.scss",
     templateUrl: "./time-slider.html"
