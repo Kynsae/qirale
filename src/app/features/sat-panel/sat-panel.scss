@@ -1,5 +1,15 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .panel {
+        width: 200px !important;
+    }
+
+    .container--show {
+        width: 200px !important;
+    }
+}
+
 .container {
     position: relative;
 

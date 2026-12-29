@@ -188,12 +188,12 @@
                     onControlMouseEnter($event, 'Simulation date', TooltipAlignment.TOP)
                 "
                 (mouseleave)="onControlMouseLeave()"
-                class="box__el"
+                class="box__el time-control__date"
             >
                 {{ formatClockDate(simulationClockManager.currentTime()) }}
             </p>
 
-            <div class="v-separator"></div>
+            <div class="v-separator time-control__date"></div>
 
             <p
                 (click)="openTimePicker(timeControl, $event)"

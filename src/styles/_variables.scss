@@ -1,6 +1,12 @@
 /**
  * Defines global CSS design tokens.
- */
+*/
+
+@media (max-width: 968px) {
+    :root {
+        --space-md: 24px !important;
+    }
+}
 
 :root {
     --surface-000: #000000;

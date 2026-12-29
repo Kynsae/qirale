@@ -1,5 +1,15 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .toolbar--search-open {
+        --search-box-width: 200px !important;
+    }
+
+    .time-control__date {
+        display: none;
+    }
+}
+
 .time-control {
     position: absolute;
     left: 50%;

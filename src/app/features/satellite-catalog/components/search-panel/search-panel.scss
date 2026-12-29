@@ -1,5 +1,15 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .panel {
+        width: 200px !important;
+    }
+
+    .container {
+        width: 200px !important;
+    }
+}
+
 .container {
     width: 240px;
     height: 100%;
@@ -12,7 +22,7 @@
     pointer-events: all;
 
     &--close {
-        width: 0px;
+        width: 0px !important;
 
         .panel--bottom {
             pointer-events: none;
