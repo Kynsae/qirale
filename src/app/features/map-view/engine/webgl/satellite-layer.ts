@@ -38,6 +38,7 @@ const SATELLITE_HOVER_CHECK_INTERVAL_MS = 1000 / 10;
 const SATELLITE_STATE_STRIDE = 4;
 const SELECTED_ORBIT_LINE_WIDTH_CSS_PIXELS = 3.5;
 const SELECTED_ORBIT_REVEAL_DURATION_MS = 800;
+const ALL_ORBIT_REVEAL_DURATION_MS = 600;
 const SELECTED_ORBIT_HIGHLIGHT_TRAVEL_MS = 3000;
 const SELECTED_ORBIT_HIGHLIGHT_SPEED_VARIATION = 0.4;
 const ORBIT_SEGMENT_VERTEX_STRIDE = 13;
@@ -73,6 +74,7 @@ interface OrbitMesh {
 /** GPU buffers used to draw every active satellite orbit in one indexed draw. */
 interface AllOrbitMesh {
     batch: SatelliteOrbitBatch;
+    revealStartedAt: number;
     vertexArray: WebGLVertexArrayObject;
     vertexBuffer: WebGLBuffer;
     indexBuffer: WebGLBuffer;
@@ -249,7 +251,11 @@ export class SatelliteLayer {
      * Checks whether active animations is available.
      */
     public get hasActiveAnimations(): boolean {
-        return this.appearanceAnimationActive;
+        if (this.appearanceAnimationActive) return true;
+        const time = performance.now();
+        return this.allOrbitMeshes.some(
+            (mesh) => time - mesh.revealStartedAt < ALL_ORBIT_REVEAL_DURATION_MS
+        );
     }
 
     /**
@@ -478,6 +484,7 @@ export class SatelliteLayer {
 
         const mesh = {
             batch,
+            revealStartedAt: performance.now(),
             vertexArray,
             vertexBuffer,
             indexBuffer,
@@ -1386,7 +1393,7 @@ export class SatelliteLayer {
      * @param time - Time used by this operation.
      */
     public drawOrbit(view: MapCameraView, time: number): void {
-        this.drawAllOrbits(view);
+        this.drawAllOrbits(view, time);
 
         const orbit = this.selectedOrbit;
         const program = this.orbitProgram;
@@ -1474,7 +1481,7 @@ export class SatelliteLayer {
     }
 
     /** Draws cached catalog paths beneath the selected path, shifted to the current Earth rotation. */
-    private drawAllOrbits(view: MapCameraView): void {
+    private drawAllOrbits(view: MapCameraView, time: number): void {
         const program = this.allOrbitsProgram;
         if (!program || this.allOrbitMeshes.length === 0) return;
 
@@ -1504,6 +1511,11 @@ export class SatelliteLayer {
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         for (const mesh of this.allOrbitMeshes) {
             if (mesh.indexCount === 0) continue;
+            this.bindings.setUniform1f(
+                program,
+                "u_revealProgress",
+                clamp((time - mesh.revealStartedAt) / ALL_ORBIT_REVEAL_DURATION_MS, 0, 1)
+            );
             const batchGmst = gstime(new Date(mesh.batch.sampleTime));
             const gmstDelta = Math.atan2(
                 Math.sin(currentGmst - batchGmst),

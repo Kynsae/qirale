@@ -5,6 +5,7 @@ precision highp int;
 in vec3 v_globeViewPosition;
 flat in vec3 v_satelliteColor;
 flat in float v_satelliteVisible;
+flat in float v_orbitReveal;
 
 uniform int u_isGlobe;
 uniform int u_colorizeEnabled;
@@ -28,5 +29,5 @@ void main() {
   if (v_satelliteVisible < 0.5) discard;
   if (u_isGlobe == 1 && !isGlobeFragmentVisible(v_globeViewPosition.z)) discard;
   vec3 orbitColor = u_colorizeEnabled == 1 ? v_satelliteColor : vec3(0.25, 0.72, 1.0);
-  outColor = vec4(orbitColor, 0.05);
+  outColor = vec4(orbitColor, 0.05 * v_orbitReveal);
 }

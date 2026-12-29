@@ -5,15 +5,23 @@ import {
     type SatelliteOrbitBatch
 } from "./satellite-position.model";
 
+// The renderer requires at least two samples to create an orbit path.
 const MIN_SAMPLES_PER_REVOLUTION = 2;
 // Safety limit for pathological orbital elements; the chord-error target is best-effort above it.
-const MAX_SAMPLES_PER_REVOLUTION = 128;
-const MAX_CHORD_DEVIATION_EARTH_RADII = 0.012;
-const FIRST_BATCH_CAPACITY = 128;
+const MAX_SAMPLES_PER_REVOLUTION = 120;
+// Target maximum path chord error, measured in Earth radii.
+const MAX_CHORD_DEVIATION_EARTH_RADII = 0.014;
+// Orbit slots in the first, smaller batch sent to the renderer.
+const FIRST_BATCH_CAPACITY = 512;
+// Orbit slots in each batch after the first one.
 const BATCH_CAPACITY = 1024;
-const MAX_BATCH_POSITION_COUNT = 65_536;
-const SAMPLE_YIELD_BUDGET = 512;
-const SAMPLE_YIELD_DURATION_MS = 8;
+// Maximum packed position vertices in one transferable batch.
+const MAX_BATCH_POSITION_COUNT = 76_536;
+// Maximum sampling work units before yielding control to other worker tasks.
+const SAMPLE_YIELD_BUDGET = 2048;
+// Maximum elapsed time between worker yields, in milliseconds.
+const SAMPLE_YIELD_DURATION_MS = 100;
+// Radians in one full revolution.
 const TWO_PI = 2 * Math.PI;
 
 type OrbitVector = { x: number; y: number; z: number };

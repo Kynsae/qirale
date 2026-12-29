@@ -18,10 +18,12 @@ uniform float u_wrapOffset;
 uniform float u_gmstDelta;
 uniform sampler2D u_satelliteColors;
 uniform int u_colorTextureWidth;
+uniform float u_revealProgress;
 
 out vec3 v_globeViewPosition;
 flat out vec3 v_satelliteColor;
 flat out float v_satelliteVisible;
+flat out float v_orbitReveal;
 
 void main() {
   vec4 clipPosition;
@@ -58,4 +60,12 @@ void main() {
   vec4 satelliteColor = texelFetch(u_satelliteColors, colorCoordinate, 0);
   v_satelliteColor = satelliteColor.rgb;
   v_satelliteVisible = satelliteColor.a;
+  if (u_revealProgress >= 1.0) {
+    v_orbitReveal = 1.0;
+  } else {
+    // Stagger satellites across the batch reveal so a whole batch does not fade at once.
+    uint revealBucket = ((a_catalogIndex % 251u) * 73u + 19u) % 251u;
+    float revealStart = float(revealBucket) * (0.75 / 250.0);
+    v_orbitReveal = smoothstep(revealStart, revealStart + 0.25, u_revealProgress);
+  }
 }
