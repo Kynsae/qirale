@@ -29,6 +29,7 @@
     <app-step-slider
         [value]="selectedTimeValue()"
         [max]="timeSelection() === 'hours' ? 23 : 59"
+        [labelStep]="timeSelection() === 'hours' ? 6 : 10"
         [resetKey]="timeSelection()"
         (wrapChange)="carryTime($event)"
         (valueChange)="setSelectedTime($event)"

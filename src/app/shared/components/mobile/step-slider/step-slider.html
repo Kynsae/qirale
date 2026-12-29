@@ -12,7 +12,7 @@
     >
         @for (tick of VALUES(); track $index) {
             <div class="item">
-                @if (tick % 10 == 0) {
+                @if (tick % labelStep() == 0) {
                     <div class="bar bar--accent"></div>
                     <p class="label">{{ tick }}</p>
                     <div class="bar bar--accent"></div>

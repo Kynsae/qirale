@@ -18,6 +18,7 @@ import {
 })
 export class StepSlider implements OnChanges, OnDestroy {
     public readonly max = input(59);
+    public readonly labelStep = input(10);
     public readonly resetKey = input<unknown>();
     protected readonly valueCount = computed(() => Math.max(1, Math.floor(this.max()) + 1));
     protected readonly VALUES = computed(() => {
