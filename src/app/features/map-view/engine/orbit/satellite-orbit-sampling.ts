@@ -6,11 +6,11 @@ import {
 } from "./satellite-position.model";
 
 // The renderer requires at least two samples to create an orbit path.
-const MIN_SAMPLES_PER_REVOLUTION = 2;
+const MIN_SAMPLES_PER_REVOLUTION = 1;
 // Safety limit for pathological orbital elements; the chord-error target is best-effort above it.
 const MAX_SAMPLES_PER_REVOLUTION = 120;
 // Target maximum path chord error, measured in Earth radii.
-const MAX_CHORD_DEVIATION_EARTH_RADII = 0.014;
+const MAX_CHORD_DEVIATION_EARTH_RADII = 0.015;
 // Orbit slots in the first, smaller batch sent to the renderer.
 const FIRST_BATCH_CAPACITY = 512;
 // Orbit slots in each batch after the first one.
