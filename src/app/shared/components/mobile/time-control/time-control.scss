@@ -27,10 +27,11 @@ $time-button-padding: 6px;
     backdrop-filter: blur(5px);
     border-radius: var(--border-radius);
 
-    transition: modal(flex-grow);
+    transition: modal(flex-grow, padding);
     
     &--expand {
         flex-grow: 1;
+        padding: var(--space-sm);
 
         .time {
             font-size: 15px;
@@ -113,7 +114,12 @@ $time-button-padding: 6px;
     flex-shrink: 0;
     overflow: hidden;
     opacity: 0;
-    transition: main(opacity, width);
+    transition: main(opacity, width, color);
+
+    &--hidden {
+        pointer-events: none;
+        color: var(--surface-500);
+    }
 }
 
 .slider {

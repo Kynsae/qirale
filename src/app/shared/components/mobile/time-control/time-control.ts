@@ -4,6 +4,7 @@ import { SVGViewer } from "../../icon/svg-viewer";
 import { StepSlider } from "../step-slider/step-slider";
 
 type TimeUnit = "hours" | "minutes" | "seconds";
+const REAL_TIME_TOLERANCE_MS = 100;
 
 @Component({
     imports: [SVGViewer, StepSlider],
@@ -16,6 +17,14 @@ export class TimeControl {
 
     protected readonly isOpen = signal<boolean>(false);
     protected readonly timeSelection = signal<TimeUnit>("hours");
+    protected readonly isRealTime = computed(() => {
+        const currentTime = this.simulationClockManager.currentTime();
+        return (
+            this.simulationClockManager.isPlaying() &&
+            this.simulationClockManager.rate() === 1 &&
+            Math.abs(currentTime - Date.now()) <= REAL_TIME_TOLERANCE_MS
+        );
+    });
     protected readonly currentTimeParts = computed(() => {
         const date = new Date(this.simulationClockManager.currentTime());
         return {
@@ -54,8 +63,9 @@ export class TimeControl {
     }
 
     protected selectTime(time: TimeUnit): void {
-        this.timeSelection.set(time);
-        this.isOpen.set(true);
+        if (this.isOpen()) {
+            this.timeSelection.set(time);
+        }
     }
 
     protected setSelectedTime(value: number): void {

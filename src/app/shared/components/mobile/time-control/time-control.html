@@ -1,6 +1,11 @@
 <div class="container" (click)="open()" [class.container--expand]="isOpen()">
     <div class="header">
-        <app-svg-viewer (click)="reset($event)" class="icon-mobile" icon="reset"/>
+        <app-svg-viewer
+            (click)="reset($event)"
+            [class.icon-mobile--hidden]="isRealTime()"
+            class="icon-mobile"
+            icon="reset"
+        />
 
         <div class="time">
             <div
