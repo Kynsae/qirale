@@ -6,7 +6,7 @@
   </h1>
 
   <p>
-    Satellites and space debris tracking. It calculates object positions from published orbital data and displays them on a globe, a 2D map, or a local polar sky plot. Search the catalog, inspect an object, and explore its motion through time.
+    Track satellites and space debris from published orbital data. View calculated positions on a globe, a 2D map, or a local polar sky plot. Search the catalog, inspect objects, and explore their motion through time.
   </p>
 </div>
 
@@ -14,17 +14,22 @@
 ## About The Project
 
 ### Follow and predict orbits
-Follow a selected object across the map or globe, and draw its predicted path.
+Follow a selected object on the globe or map and display its predicted orbit.
 
 ![QIRALE](docs/images/app_1.webp)
 
 ### Compare the catalog
-Color satellites by categories or by values such as altitude and speed. Legends show categories and numeric ranges.
+Color satellites by category or by values such as altitude and speed. Legends show categories and numeric ranges.
 
 ![Colorize](docs/images/app_5.webp)
 
+### See all orbits
+Show predicted orbital paths for the whole catalog at once. This view can be resource-intensive.
+
+![All satellite orbits](docs/images/app_6.webp)
+
 ### Decay Prediction (BETA)
-For a selected object with a predicted decay.
+View the estimated decay time and location for objects with a decay prediction.
 
 ![Impact Prediction](docs/images/app_2.webp)
 
@@ -34,18 +39,18 @@ See some satellites in 3D inside your browser.
 ![Satellite 3D Models](docs/images/app_3.webp)
 
 ### Skymap
-See satellites above the horizon at your location with polar sky plot.
+See satellites above the horizon at your location on a polar sky plot.
 
 ![Skymap](docs/images/app_4.webp)
 
 
 ### And More
 
-- <b>Find objects fast: </b>Search by name or COSPAR and NORAD identifiers. Filter, Sort.
+- <b>Find objects fast: </b>Search by name or COSPAR/NORAD identifier, then filter and sort results.
 
-- <b>Move through time: </b>Choose a simulation date and time, change speed, or reset to now.
+- <b>Move through time: </b>Choose a simulation date and time, change playback speed, or reset to now.
 
-- <b>Detailed object data: </b>Find as much information you may want to for each object.
+- <b>Detailed object data: </b>Inspect catalog information and calculated orbital details for each object.
 
 - <b>Customize map layers: </b>Toggle satellite coverage, the coordinate grid, sunlight, and geographic labels to add context to the globe and map.
 
@@ -55,7 +60,7 @@ See satellites above the horizon at your location with polar sky plot.
 
 - Node.js and npm
 - A browser with WebGL2 support
-- Python 3.11+ only if rebuilding the satellite catalog
+- Python 3.10+ only if rebuilding the satellite catalog
 
 From the repository root, install the dependencies and start the development server:
 
@@ -66,9 +71,9 @@ npm start
 
 Open [http://localhost:4200](http://localhost:4200) in your browser.
 
-### Making The Data
+### Building the satellite catalog
 
-Local development uses the checked-in catalog files in `public/data/satellites/`, these files are not maintained and must not be used for production.
+Local development uses the checked-in catalog files in `public/data/satellites/`. They are snapshots and are not maintained for production; the deployed app reads the refreshed catalog from the CDN.
 
 To build or update the checked-in satellite catalog see
 [Build the satellite catalog](docs/satellite-data-refresh.md#build-the-satellite-catalog).
@@ -104,11 +109,10 @@ operational decisions.
 
 ### Decay estimates
 
-Decay estimates extend the published orbital elements with SGP4 and identify a predicted
-descending crossing of 100 km altitude, using a calculation horizon of up to five years from the
-element epoch.
+Decay estimates propagate published orbital elements with SGP4 and search up to five years from
+the element epoch for a descending crossing of the 100 km altitude threshold.
 
-For now the model is highly inacurrate and will be reworked over time.
+This estimate is highly uncertain, and the model is still under development.
 
 
 ## Contributing
@@ -128,9 +132,9 @@ applicable terms; those datasets are not covered by Qirale's license.
 
 ## Privacy
 
-Qirale does not use trackers or cookies. It does not collect personal data or track your activity.
+Qirale does not use trackers or cookies, and the app does not collect personal data or track your activity.
 
-Location access is optional. If you choose to provide your location, it is stored in your browser's local storage and used locally to calculate satellite passes. Your coordinates are never transmitted to qirale servers or any third parties.
+Location access is optional. If you provide your location, it is stored in your browser's local storage and used locally to calculate satellite passes and current orbital metrics. Your coordinates are not sent to Qirale or third parties.
 
 The app does request satellite data and map assets from Qirale's hosting and CDN providers. These services receive standard information associated with web requests.
 
