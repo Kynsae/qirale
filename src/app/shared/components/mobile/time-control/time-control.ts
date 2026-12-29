@@ -12,6 +12,7 @@ export class TimeControl {
     protected readonly isOpen = signal<boolean>(false);
     protected readonly timeSelection = signal<string>("hours");
     protected readonly cursorAlignment = signal<string>("hours");
+    protected readonly value = signal<number>(0);
 
     protected open(): void {
         if (!this.isOpen()) {
@@ -25,6 +26,8 @@ export class TimeControl {
     }
 
     protected selectTime(time: string): void {
-        this.timeSelection.set(time);
+        if (this.isOpen()) {
+            this.timeSelection.set(time);
+        }
     }
 }

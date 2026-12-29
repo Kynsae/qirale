@@ -1,9 +1,25 @@
-<div class="wrapper">
-    <div class="container">
-        @for (value of VALUES; track $index) {
-            <div class="bar">
-                @if (value % 10 == 0) {
-                    <p class="label">{{ value }}</p>
+<div
+    class="wrapper"
+    [class.wrapper--dragging]="isDragging()"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerEnd($event)"
+    (pointercancel)="onPointerCancel($event)"
+>
+    <div
+        class="container"
+        [style.transform]="'translate3d(-' + (trackPosition() * STEP_SIZE + 1) + 'px, 0, 0)'"
+    >
+        @for (tick of VALUES; track $index) {
+            <div class="item">
+                @if (tick % 10 == 0) {
+                    <div class="bar bar--accent"></div>
+                    <p class="label">{{ tick }}</p>
+                    <div class="bar bar--accent"></div>
+                }
+                @else {
+                    <div class="bar"></div>
+                    <div class="bar"></div>
                 }
             </div>
         }
