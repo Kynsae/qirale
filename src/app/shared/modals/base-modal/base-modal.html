@@ -4,19 +4,29 @@
     (click)="onClose()"
 ></div>
 
-<div
-    class="base-modal"
-    [class.base-modal--borderless]="borderless()"
-    [class.base-modal--nopadding]="noPadding()"
-    [class.base-modal--visible]="isOpen()"
->
-    <ng-content></ng-content>
+@if (responsiveManager.isMobile()) {
+    <div 
+        class="mobile-modal"
+        [class.mobile-modal--visible]="isOpen()"
+    >
+        <ng-content></ng-content>
+    </div>
+}
+@else {
+    <div
+        class="base-modal"
+        [class.base-modal--borderless]="borderless()"
+        [class.base-modal--nopadding]="noPadding()"
+        [class.base-modal--visible]="isOpen()"
+    >
+        <ng-content></ng-content>
 
-    @if (closeIcon() && canDismiss) {
-        <app-svg-viewer
-            class="modal__action-button modal__action-button--right"
-            icon="close"
-            (click)="onClose()"
-        ></app-svg-viewer>
-    }
-</div>
+        @if (closeIcon() && canDismiss) {
+            <app-svg-viewer
+                class="modal__action-button modal__action-button--right"
+                icon="close"
+                (click)="onClose()"
+            ></app-svg-viewer>
+        }
+    </div>
+}

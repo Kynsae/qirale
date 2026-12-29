@@ -14,8 +14,12 @@
     
     padding: var(--space-md);
     box-sizing: border-box;
+
+    & > * {
+        pointer-events: auto;
+    }
 }
 
-.container > * {
-    pointer-events: auto;
+.tools-menu {
+    margin-top: auto;
 }

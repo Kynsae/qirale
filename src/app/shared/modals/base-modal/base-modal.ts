@@ -1,6 +1,7 @@
 import { Component, inject, input } from "@angular/core";
 import { SVGViewer } from "../../components/icon/svg-viewer";
 import { ModalRef } from "../../../core/services/modal-manager";
+import { ResponsiveManager } from "../../../core/services/responsive-manager";
 
 /**
  * Global shell for modals. Read docs/modal-readme.md for more information.
@@ -15,6 +16,7 @@ export class BaseModal {
     /**
      * SERVICES
      */
+    protected readonly responsiveManager = inject(ResponsiveManager);
     private readonly modalRef = inject<ModalRef<void>>(ModalRef);
     protected readonly canDismiss = this.modalRef.canDismiss;
 

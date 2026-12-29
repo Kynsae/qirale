@@ -1,5 +1,37 @@
 @use "transitions" as *;
 
+/**
+ * MOBILE VERSION
+ */
+
+.mobile-modal {
+    position: fixed;
+    width: calc(100vw - var(--space-md));
+    max-width: 500px;
+    left: 50%;
+    bottom: var(--space-sm);
+    height: 100px;
+
+    transform: translate(-50%, 0);
+
+    background-color: var(--surface-100);
+    backdrop-filter: blur(5px);
+    border: 1px solid var(--surface-200);
+    border-radius: var(--border-radius);
+
+    opacity: 0;
+    z-index: 21;
+
+    &--visible {
+        opacity: 1;
+    }
+}
+
+
+/**
+ * DESKTOP VERSION
+ */
+
 .base-modal__background {
     position: fixed;
     width: 100vw;
@@ -15,7 +47,6 @@
     &--visible {
         opacity: 1;
         pointer-events: auto;
-        backdrop-filter: blur(3px);
         transform: translateZ(0);
     }
 }
