@@ -19,7 +19,7 @@
     </div>
 
     <div class="list">
-        @for (layer of LAYERS; track $index) {
+        @for (layer of LAYERS_SATELLITE; track $index) {
             <div class="list__el">
                 <app-svg-viewer class="icon-mobile" [icon]="layer.icon"/>
 
@@ -28,7 +28,23 @@
                 <app-switch-button></app-switch-button>
             </div>
 
-            @if ($index < LAYERS.length - 1) {
+            @if ($index < LAYERS_SATELLITE.length - 1) {
+                <div class="h-separator"></div>
+            }
+        }
+    </div>
+
+    <div class="list">
+        @for (layer of LAYERS_MAP; track $index) {
+            <div class="list__el">
+                <app-svg-viewer class="icon-mobile" [icon]="layer.icon"/>
+
+                <p class="list__label">{{ layer.name }}</p>
+
+                <app-switch-button></app-switch-button>
+            </div>
+
+            @if ($index < LAYERS_MAP.length - 1) {
                 <div class="h-separator"></div>
             }
         }

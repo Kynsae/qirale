@@ -45,7 +45,7 @@ export class MapLayersModal {
         }
     ];
 
-    protected readonly LAYERS: LayerElement[] = [
+    protected readonly LAYERS_SATELLITE: LayerElement[] = [
         {
             icon: "orbit",
             name: "ORBITS",
@@ -55,7 +55,10 @@ export class MapLayersModal {
             icon: "cone",
             name: "COVERAGE",
             active: false
-        },
+        }
+    ];
+
+    protected readonly LAYERS_MAP: LayerElement[] = [
         {
             icon: "grid",
             name: "GRID",
@@ -66,6 +69,11 @@ export class MapLayersModal {
             name: "SUNLIGHT",
             active: false
         },
+        {
+            icon: "text",
+            name: "LABELS",
+            active: false
+        }
     ];
 
     protected setMapView(view: DashboardView): void {

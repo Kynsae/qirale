@@ -1,6 +1,7 @@
 .map-modes {
     display: flex;
     gap: var(--space-sm);
+    margin-bottom: var(--space-md);
 
     &__el {
         width: 100%;
@@ -17,7 +18,7 @@
     &__preview {
         width: 100%;
         aspect-ratio: 5/4;
-        border-radius: var(--border-radius-md);
+        border-radius: var(--border-radius-sm);
         background-color: var(--surface-100);
         border: 1px solid var(--surface-100);
         margin-bottom: var(--space-xs);
@@ -29,8 +30,8 @@
 }
 
 .list {
-    margin-top: var(--space-md);
-    border-radius: var(--border-radius-md);
+    margin-top: var(--space-sm);
+    border-radius: var(--border-radius-sm);
     background-color: var(--surface-100);
     
     padding: var(--space-sm);

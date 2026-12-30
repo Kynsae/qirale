@@ -89,12 +89,14 @@ export class App {
                 root.style.setProperty("--app-viewport-height", `${viewport.height}px`);
                 root.style.setProperty("--safari-controls-top-inset", `${topPadding}px`);
                 root.style.setProperty("--safari-controls-bottom-inset", `${bottomPadding}px`);
+                root.style.setProperty("--safari-page-scroll-offset", `${window.scrollY}px`);
             });
         };
 
         viewport.addEventListener("resize", updateViewportInsets);
         viewport.addEventListener("scroll", updateViewportInsets);
         window.addEventListener("resize", updateViewportInsets);
+        window.addEventListener("scroll", updateViewportInsets);
         updateViewportInsets();
     }
 }
