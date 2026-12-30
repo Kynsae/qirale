@@ -3,6 +3,7 @@ import { BaseModal } from "../base-modal/base-modal";
 import { ModalRef } from "../../../core/services/modal-manager";
 import { SVGViewer } from "../../components/icon/svg-viewer";
 import { AppIconName } from "../../../core/constants/app-icons.data";
+import { SwitchButton } from "../../components/switch-button/switch-button";
 
 interface LayerElement {
     icon: AppIconName;
@@ -11,7 +12,7 @@ interface LayerElement {
 }
 
 @Component({
-    imports: [BaseModal, SVGViewer],
+    imports: [BaseModal, SVGViewer, SwitchButton],
     selector: "app-map-layers-modal",
     styleUrl: "./map-layers-modal.scss",
     templateUrl: "./map-layers-modal.html"
@@ -23,15 +24,15 @@ export class MapLayersModal {
     protected readonly MAP_MODES = [
         {
             name: "3D GLOBE",
-            preview: ""
+            preview: "images/map.webp"
         },
         {
-            name: "3D GLOBE",
-            preview: ""
+            name: "2D MAP",
+            preview: "images/map.webp"
         },
         {
-            name: "3D GLOBE",
-            preview: ""
+            name: "SKY VIEW",
+            preview: "images/map.webp"
         }
     ];
 
