@@ -48,7 +48,6 @@ const SATELLITE_DECAY_AREA_COLOR: [number, number, number, number] = [1, 74 / 25
 const SATELLITE_DECAY_OUTLINE_COLOR: [number, number, number, number] = [1, 74 / 255, 33 / 255, 0];
 const SATELLITE_DECAY_OUTLINE_OPACITY = 0.5;
 const SATELLITE_DECAY_OUTLINE_TEXT_COLOR = "rgba(255, 74, 33, 0.5)";
-const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const DEFAULT_SUN_DIRECTION = new Float32Array([0, 0, 1]);
 
 const SCENE_BLIT_VERTEX_SHADER = `#version 300 es
@@ -621,7 +620,7 @@ export class MapRenderer implements MapRendererPort {
     private readonly resize = (): void => {
         if (this.isDestroyed || this.isFailed) return;
         const bounds = this.canvas.getBoundingClientRect();
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
+        const pixelRatio = window.devicePixelRatio || 1;
         const width = Math.max(1, Math.round(bounds.width * pixelRatio));
         const height = Math.max(1, Math.round(bounds.height * pixelRatio));
         const viewportBounds = this.viewport?.getBoundingClientRect();

@@ -50,7 +50,6 @@ import {
 import { Button } from "../../shared/components/button/button";
 import { SatelliteDecayStore } from "../satellite-decay/satellite-decay.store";
 
-const MAX_DEVICE_PIXEL_RATIO = 1.5;
 const HIT_RADIUS = 12;
 const POINTER_DRAG_THRESHOLD = 3;
 const ELEVATION_RING_ELEVATIONS = [30, 60] as const;
@@ -406,7 +405,7 @@ export class PolarPlotView implements AfterViewInit, OnDestroy {
         const bounds = canvas.getBoundingClientRect();
         this.width = Math.max(1, bounds.width);
         this.height = Math.max(1, bounds.height);
-        this.pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
+        this.pixelRatio = window.devicePixelRatio || 1;
         const pixelWidth = Math.max(1, Math.round(this.width * this.pixelRatio));
         const pixelHeight = Math.max(1, Math.round(this.height * this.pixelRatio));
         const viewportBounds = this.host.nativeElement.parentElement?.getBoundingClientRect();
