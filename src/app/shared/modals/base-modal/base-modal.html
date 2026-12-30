@@ -7,9 +7,18 @@
 @if (responsiveManager.isMobile()) {
     <div 
         class="mobile-modal"
+        [class.base-modal--nopadding]="noPadding()"
         [class.mobile-modal--visible]="isOpen()"
     >
-        <ng-content></ng-content>
+        <ng-container *ngTemplateOutlet="projected" />
+
+        @if (closeIcon() && canDismiss) {
+            <app-svg-viewer
+                class="icon-mobile mobile-action-button"
+                icon="close"
+                (click)="onClose()"
+            ></app-svg-viewer>
+        }
     </div>
 }
 @else {
@@ -19,7 +28,7 @@
         [class.base-modal--nopadding]="noPadding()"
         [class.base-modal--visible]="isOpen()"
     >
-        <ng-content></ng-content>
+        <ng-container *ngTemplateOutlet="projected" />
 
         @if (closeIcon() && canDismiss) {
             <app-svg-viewer
@@ -30,3 +39,7 @@
         }
     </div>
 }
+
+<ng-template #projected>
+    <ng-content/>
+</ng-template>

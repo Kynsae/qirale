@@ -1,4 +1,5 @@
 import { Component, inject, input } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { SVGViewer } from "../../components/icon/svg-viewer";
 import { ModalRef } from "../../../core/services/modal-manager";
 import { ResponsiveManager } from "../../../core/services/responsive-manager";
@@ -8,7 +9,7 @@ import { ResponsiveManager } from "../../../core/services/responsive-manager";
  */
 @Component({
     selector: "app-base-modal",
-    imports: [SVGViewer],
+    imports: [NgTemplateOutlet, SVGViewer],
     templateUrl: "./base-modal.html",
     styleUrl: "./base-modal.scss"
 })

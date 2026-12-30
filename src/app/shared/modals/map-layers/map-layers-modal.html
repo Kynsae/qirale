@@ -1,3 +1,34 @@
-<app-base-modal [isOpen]="isOpen()" [noPadding]="true">
-    <p>hello</p>
+<app-base-modal [isOpen]="isOpen()">
+    <div class="container">
+        <div class="modal__header modal__header--center">
+            <div class="modal__title">
+                Map Layers
+            </div>
+        </div>
+
+        <div class="map-modes">
+            @for (mode of MAP_MODES; track $index) {
+                <div class="map-modes__el">
+                    <img class="map-modes__preview" [src]="mode.preview">
+                    <p class="map-modes__name">{{ mode.name }}</p>
+                </div>
+            }
+        </div>
+
+        <div class="h-separator"></div>
+
+        <div class="list">
+            @for (layer of LAYERS; track $index) {
+                <div class="list__el">
+                    <app-svg-viewer class="icon-mobile" [icon]="layer.icon"/>
+
+                    <p>{{ layer.name }}</p>
+                </div>
+
+                @if ($index < LAYERS.length - 1) {
+                    <div class="h-separator"></div>
+                }
+            }
+        </div>
+    </div>
 </app-base-modal>

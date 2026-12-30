@@ -4,6 +4,35 @@
 
 @use "transitions" as *;
 
+/**
+ * MOBILE
+ */
+
+@media (max-width: 968px) {
+    .modal__header {
+        margin-bottom: var(--space-md) !important;
+    }
+    
+    .modal__title {
+        margin-top: calc(var(--space-sm) - 4px) !important;
+    }
+}
+
+.mobile-action-button {
+    position: absolute;
+    right: var(--space-sm);
+    top: var(--space-sm);
+
+    background-color: var(--surface-100);
+    padding: var(--space-xs);
+    border-radius: var(--border-radius-md);
+    border: 1px solid var(--surface-100);
+}
+
+/**
+ * DESKTOP
+ */
+
 .modal {
     &__header {
         margin-bottom: calc(var(--space-lg) + var(--space-sm));

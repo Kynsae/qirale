@@ -1,0 +1,39 @@
+.container {
+
+}
+
+.map-modes {
+    display: flex;
+    gap: var(--space-xs);
+
+    &__el {
+        width: 100%;
+        text-align: center;
+    }
+
+    &__preview {
+        width: 100%;
+        aspect-ratio: 5/4;
+        border-radius: var(--border-radius-md);
+        background-color: var(--surface-100);
+        margin-bottom: var(--space-xs);
+    }
+}
+
+.h-separator {
+    margin-block: var(--space-sm);
+}
+
+.list {
+    border-radius: var(--border-radius-md);
+    background-color: var(--surface-100);
+    
+    padding: var(--space-sm);
+    box-sizing: border-box;
+
+    &__el {
+        display: flex;
+        align-items: center;
+        gap: var(--space-xs);
+    }
+}
