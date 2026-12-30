@@ -1,3 +1,3 @@
 export const environment = {
-    cdnOrigin: "http://localhost:4200"
+    cdnOrigin: "http://192.168.1.25:4200"
 };
