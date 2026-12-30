@@ -2,11 +2,16 @@
  * Defines document-wide defaults.
  */
 
+:root {
+    --app-viewport-height: 100dvh;
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safari-top-inset: 0px;
+    --safari-bottom-bleed: 0px;
+}
+
 body,
 html {
     width: 100vw;
-    height: 100vh;
-    height: 100dvh;
 }
 
 body {

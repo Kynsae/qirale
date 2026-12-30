@@ -1,12 +1,8 @@
 @use "transitions" as *;
 
 .interface {
-    position: fixed;
-    top: 0;
-    left: 0;
     width: 100vw;
     height: 100vh;
-    height: 100dvh;
 
     display: flex;
     flex-direction: column;
@@ -27,4 +23,11 @@
     padding: var(--space-sm);
     box-sizing: border-box;
     pointer-events: none;
+}
+
+@media (max-width: 844px) {
+    .interface {
+        // Can be changed to adjust center of the canvas
+        height: fit-content;
+    }
 }

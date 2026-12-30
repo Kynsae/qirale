@@ -10,7 +10,7 @@
     &__canvas {
         display: block;
         width: 100vw;
-        height: 100vh;
+        height: var(--app-viewport-height);
         pointer-events: all;
         touch-action: none;
         cursor: grab;

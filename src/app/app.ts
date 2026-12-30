@@ -1,4 +1,4 @@
-import { Component, HostListener, inject } from "@angular/core";
+import { afterNextRender, Component, HostListener, inject } from "@angular/core";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { Tooltip } from "./shared/components/tooltip/tooltip";
 import { SatModelView } from "./features/sat-model-view/sat-model-view";
@@ -29,6 +29,8 @@ export class App {
             APP_LOAD_TASK_IDS.satelliteCatalog,
             APP_LOAD_TASK_IDS.mapAssets
         ]);
+
+        afterNextRender(() => this.scrollSafariPageUnderStatusBar());
     }
 
     /**
@@ -37,5 +39,25 @@ export class App {
     @HostListener("document:contextmenu", ["$event"])
     private preventNativeContextMenu(event: MouseEvent): void {
         event.preventDefault();
+    }
+
+    /**
+     * Starts a tall Safari phone page below the status bar so normal page content can paint behind it.
+     */
+    private scrollSafariPageUnderStatusBar(): void {
+        if (
+            !CSS.supports("-webkit-touch-callout", "none") ||
+            !window.matchMedia("(display-mode: browser) and (max-width: 844px)").matches ||
+            !window.matchMedia("(orientation: portrait)").matches ||
+            window.screen.height < 780
+        )
+            return;
+
+        const safeAreaTop = Number.parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue("--safe-area-top")
+        );
+        const topInset = Math.max(60, Number.isFinite(safeAreaTop) ? safeAreaTop : 0);
+        document.documentElement.style.setProperty("--safari-top-inset", `${topInset}px`);
+        if (window.scrollY < topInset) window.scrollTo(0, topInset);
     }
 }

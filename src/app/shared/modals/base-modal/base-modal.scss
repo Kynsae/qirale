@@ -44,8 +44,7 @@
 .base-modal__background {
     position: fixed;
     width: 100vw;
-    height: 100vh;
-    height: 100dvh;
+    height: var(--app-viewport-height);
     background-color: rgba(0, 0, 0, 0.55);
     z-index: 21;
 

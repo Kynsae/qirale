@@ -2,6 +2,14 @@
     pointer-events: none;
 }
 
+@supports (-webkit-touch-callout: none) {
+    @media (max-width: 844px) and (display-mode: browser) {
+        :host {
+            position: absolute;
+        }
+    }
+}
+
 .container {
     display: flex;
     align-items: center;
@@ -9,11 +17,14 @@
 
     pointer-events: none;
 
-    height: 100vh;
-    height: 100dvh;
+    height: calc(var(--app-viewport-height) + var(--safari-top-inset));
     width: 100vw;
     
-    padding: var(--space-md);
+    padding:
+        calc(var(--space-md) + max(env(safe-area-inset-top), var(--safari-top-inset)))
+        calc(var(--space-md) + env(safe-area-inset-right))
+        calc(var(--space-md) + env(safe-area-inset-bottom))
+        calc(var(--space-md) + env(safe-area-inset-left));
     box-sizing: border-box;
 
     & > * {
