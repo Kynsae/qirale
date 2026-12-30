@@ -8,6 +8,8 @@
     height: 100dvh;
     z-index: -1;
     pointer-events: all;
+    touch-action: none;
+    user-select: none;
 
     &:active {
         cursor: grabbing;

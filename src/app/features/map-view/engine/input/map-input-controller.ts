@@ -5,14 +5,20 @@ const CLICK_DRAG_THRESHOLD_CSS_PIXELS = 4;
 const DOUBLE_CLICK_INTERVAL_MS = 500;
 const DOUBLE_CLICK_DISTANCE_CSS_PIXELS = 8;
 
+interface PointerPosition {
+    x: number;
+    y: number;
+}
+
 /**
- * Owns pointer, wheel, and inertial input for the map canvas.
+ * Owns pointer, pinch, wheel, and inertial input for the map canvas.
  */
 export class MapInputController {
     /**
      * POINTER AND INERTIA STATE
      */
     private dragPointerId: number | null = null;
+    private readonly activePointers = new Map<number, PointerPosition>();
     private lastPointerX = 0;
     private lastPointerY = 0;
     private pointerDownX = 0;
@@ -21,6 +27,11 @@ export class MapInputController {
     private lastPointerTime = 0;
     private pointerVelocityX = 0;
     private pointerVelocityY = 0;
+    private gestureActive = false;
+    private gestureMoved = false;
+    private suppressClick = false;
+    private lastGestureDistance = 0;
+    private lastGestureCenter: PointerPosition | null = null;
     private inertiaVelocityX = 0;
     private inertiaVelocityY = 0;
     private inertiaLastTime = 0;
@@ -41,19 +52,37 @@ export class MapInputController {
      * @param event - Event that triggered this operation.
      */
     private readonly onPointerDown = (event: PointerEvent): void => {
-        if (event.button !== 0 || this.dragPointerId !== null) return;
+        if (event.button !== 0 || this.activePointers.has(event.pointerId)) return;
+        event.preventDefault();
         this.stopInertia();
-        this.dragPointerId = event.pointerId;
-        this.lastPointerX = event.clientX;
-        this.lastPointerY = event.clientY;
-        this.pointerDownX = event.clientX;
-        this.pointerDownY = event.clientY;
-        this.pointerMoved = false;
-        this.lastPointerTime = event.timeStamp;
+        this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        this.canvas.setPointerCapture(event.pointerId);
+
+        if (this.activePointers.size === 1) {
+            this.dragPointerId = event.pointerId;
+            this.lastPointerX = event.clientX;
+            this.lastPointerY = event.clientY;
+            this.pointerDownX = event.clientX;
+            this.pointerDownY = event.clientY;
+            this.pointerMoved = false;
+            this.lastPointerTime = event.timeStamp;
+            this.pointerVelocityX = 0;
+            this.pointerVelocityY = 0;
+            this.gestureMoved = false;
+            this.suppressClick = false;
+            return;
+        }
+
+        const isStartingGesture = !this.gestureActive;
+        this.dragPointerId = null;
+        this.pointerMoved = true;
+        this.suppressClick = true;
+        this.lastClickedSatellite = null;
         this.pointerVelocityX = 0;
         this.pointerVelocityY = 0;
-        this.canvas.setPointerCapture(event.pointerId);
-        event.preventDefault();
+        this.gestureActive = true;
+        if (isStartingGesture) this.gestureMoved = false;
+        this.resetGestureBaseline();
     };
 
     /**
@@ -61,29 +90,100 @@ export class MapInputController {
      * @param event - Event that triggered this operation.
      */
     private readonly onPointerMove = (event: PointerEvent): void => {
-        if (event.pointerId === this.dragPointerId) {
-            if (
-                !this.pointerMoved &&
-                Math.hypot(event.clientX - this.pointerDownX, event.clientY - this.pointerDownY) >=
-                    CLICK_DRAG_THRESHOLD_CSS_PIXELS
-            ) {
-                this.pointerMoved = true;
-                this.onManualPanStart();
-            }
-            const deltaX = event.clientX - this.lastPointerX;
-            const deltaY = event.clientY - this.lastPointerY;
-            const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
+        const pointer = this.activePointers.get(event.pointerId);
+        if (pointer) {
+            pointer.x = event.clientX;
+            pointer.y = event.clientY;
+        }
 
-            this.pointerVelocityX += deltaX / elapsed - this.pointerVelocityX;
-            this.pointerVelocityY += deltaY / elapsed - this.pointerVelocityY;
-            this.lastPointerX = event.clientX;
-            this.lastPointerY = event.clientY;
-            this.lastPointerTime = event.timeStamp;
-            this.onPan(deltaX, deltaY);
+        if (this.activePointers.size >= 2) {
+            this.updateGesture();
+        } else if (event.pointerId === this.dragPointerId) {
+            this.updateDrag(event);
         }
 
         this.onPointerHover(event.clientX, event.clientY);
     };
+
+    /**
+     * Updates the single-pointer drag state.
+     * @param event - Event that triggered this operation.
+     */
+    private updateDrag(event: PointerEvent): void {
+        if (
+            !this.pointerMoved &&
+            Math.hypot(event.clientX - this.pointerDownX, event.clientY - this.pointerDownY) >=
+                CLICK_DRAG_THRESHOLD_CSS_PIXELS
+        ) {
+            this.pointerMoved = true;
+            this.onManualPanStart();
+        }
+
+        const deltaX = event.clientX - this.lastPointerX;
+        const deltaY = event.clientY - this.lastPointerY;
+        const elapsed = Math.max(event.timeStamp - this.lastPointerTime, 1);
+
+        this.pointerVelocityX += deltaX / elapsed - this.pointerVelocityX;
+        this.pointerVelocityY += deltaY / elapsed - this.pointerVelocityY;
+        this.lastPointerX = event.clientX;
+        this.lastPointerY = event.clientY;
+        this.lastPointerTime = event.timeStamp;
+        this.onPan(deltaX, deltaY);
+    }
+
+    /**
+     * Applies pinch zoom and midpoint movement for the active touch pair.
+     */
+    private updateGesture(): void {
+        const gesture = this.getGestureState();
+        if (!gesture || !this.lastGestureCenter || this.lastGestureDistance <= 0) return;
+
+        const deltaX = gesture.center.x - this.lastGestureCenter.x;
+        const deltaY = gesture.center.y - this.lastGestureCenter.y;
+        const zoomFactor = gesture.distance / this.lastGestureDistance;
+        const didMove = Math.abs(deltaX) > 0 || Math.abs(deltaY) > 0;
+        const didZoom = Math.abs(zoomFactor - 1) > 0.001;
+
+        if (didMove || didZoom) {
+            if (!this.gestureMoved) {
+                this.gestureMoved = true;
+                this.onManualPanStart();
+            }
+            if (didMove) this.onPan(deltaX, deltaY);
+            if (didZoom) {
+                this.onZoom(
+                    Math.max(0.5, Math.min(2, zoomFactor)),
+                    gesture.center.x,
+                    gesture.center.y
+                );
+            }
+        }
+
+        this.lastGestureCenter = gesture.center;
+        this.lastGestureDistance = gesture.distance;
+    }
+
+    /**
+     * Captures the current pinch midpoint and distance as the gesture baseline.
+     */
+    private resetGestureBaseline(): void {
+        const gesture = this.getGestureState();
+        this.lastGestureCenter = gesture?.center ?? null;
+        this.lastGestureDistance = gesture?.distance ?? 0;
+    }
+
+    /**
+     * Returns the midpoint and distance for the first two active pointers.
+     */
+    private getGestureState(): { center: PointerPosition; distance: number } | null {
+        const [first, second] = Array.from(this.activePointers.values()).slice(0, 2);
+        if (!first || !second) return null;
+
+        return {
+            center: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+            distance: Math.hypot(second.x - first.x, second.y - first.y)
+        };
+    }
 
     /**
      * Handles pointer leave events.
@@ -95,11 +195,47 @@ export class MapInputController {
      * @param event - Event that triggered this operation.
      */
     private readonly onPointerEnd = (event: PointerEvent): void => {
-        const wasActivePointer = event.pointerId === this.dragPointerId;
-        if (!wasActivePointer) return;
+        if (!this.activePointers.has(event.pointerId)) return;
 
-        const wasClick = wasActivePointer && event.type === "pointerup" && !this.pointerMoved;
+        const endedGesture = this.gestureActive || this.activePointers.size > 1;
+        this.activePointers.delete(event.pointerId);
+
+        if (this.activePointers.size >= 2) {
+            this.gestureActive = true;
+            this.dragPointerId = null;
+            this.resetGestureBaseline();
+            return;
+        }
+
+        if (this.activePointers.size === 1 && endedGesture) {
+            const remainingPointer = Array.from(this.activePointers.entries())[0];
+            if (!remainingPointer) return;
+            const [remainingPointerId, position] = remainingPointer;
+            this.gestureActive = false;
+            this.dragPointerId = remainingPointerId;
+            this.lastPointerX = position.x;
+            this.lastPointerY = position.y;
+            this.pointerDownX = position.x;
+            this.pointerDownY = position.y;
+            this.pointerMoved = true;
+            this.lastPointerTime = event.timeStamp;
+            this.pointerVelocityX = 0;
+            this.pointerVelocityY = 0;
+            this.lastGestureCenter = null;
+            this.lastGestureDistance = 0;
+            return;
+        }
+
+        const wasActivePointer = event.pointerId === this.dragPointerId;
+        const wasClick =
+            wasActivePointer &&
+            event.type === "pointerup" &&
+            !this.pointerMoved &&
+            !this.suppressClick;
         this.dragPointerId = null;
+        this.gestureActive = false;
+        this.lastGestureCenter = null;
+        this.lastGestureDistance = 0;
 
         if (wasClick) {
             const catalogIndex = this.onClick(event.clientX, event.clientY);
@@ -131,10 +267,15 @@ export class MapInputController {
         }
 
         // Ignore releases after the pointer has been idle for more than 200ms.
-        if (event.timeStamp - this.lastPointerTime > 200) return;
-        if (Math.abs(this.pointerVelocityX) > 0.1 || Math.abs(this.pointerVelocityY) > 0.1) {
+        const releaseWasRecent = event.timeStamp - this.lastPointerTime <= 200;
+        if (
+            releaseWasRecent &&
+            (Math.abs(this.pointerVelocityX) > 0.1 || Math.abs(this.pointerVelocityY) > 0.1)
+        ) {
             this.startInertia(this.pointerVelocityX, this.pointerVelocityY);
         }
+
+        this.suppressClick = false;
     };
 
     /**
