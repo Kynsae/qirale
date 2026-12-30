@@ -30,7 +30,7 @@ export class App {
             APP_LOAD_TASK_IDS.mapAssets
         ]);
 
-        afterNextRender(() => this.scrollSafariPageUnderStatusBar());
+        afterNextRender(() => this.initializeSafariViewport());
     }
 
     /**
@@ -44,7 +44,7 @@ export class App {
     /**
      * Starts a tall Safari phone page below the status bar so normal page content can paint behind it.
      */
-    private scrollSafariPageUnderStatusBar(): void {
+    private initializeSafariViewport(): void {
         if (
             !CSS.supports("-webkit-touch-callout", "none") ||
             !window.matchMedia("(display-mode: browser) and (max-width: 844px)").matches ||
@@ -57,7 +57,44 @@ export class App {
             getComputedStyle(document.documentElement).getPropertyValue("--safe-area-top")
         );
         const topInset = Math.max(60, Number.isFinite(safeAreaTop) ? safeAreaTop : 0);
-        document.documentElement.style.setProperty("--safari-top-inset", `${topInset}px`);
+        const root = document.documentElement;
+        root.style.setProperty("--safari-top-inset", `${topInset}px`);
         if (window.scrollY < topInset) window.scrollTo(0, topInset);
+
+        const viewport = window.visualViewport;
+        if (!viewport) return;
+
+        let updateFrame = 0;
+        const updateViewportInsets = (): void => {
+            if (updateFrame !== 0) return;
+
+            updateFrame = requestAnimationFrame(() => {
+                updateFrame = 0;
+                const safeAreaTop = Number.parseFloat(
+                    getComputedStyle(root).getPropertyValue("--safe-area-top")
+                );
+                const safeAreaBottom = Number.parseFloat(
+                    getComputedStyle(root).getPropertyValue("--safe-area-bottom")
+                );
+                const topPadding = Math.max(
+                    topInset,
+                    Number.isFinite(safeAreaTop) ? safeAreaTop : 0,
+                    viewport.offsetTop
+                );
+                const bottomPadding = Math.max(
+                    Number.isFinite(safeAreaBottom) ? safeAreaBottom : 0,
+                    window.innerHeight - viewport.offsetTop - viewport.height
+                );
+
+                root.style.setProperty("--app-viewport-height", `${viewport.height}px`);
+                root.style.setProperty("--safari-controls-top-inset", `${topPadding}px`);
+                root.style.setProperty("--safari-controls-bottom-inset", `${bottomPadding}px`);
+            });
+        };
+
+        viewport.addEventListener("resize", updateViewportInsets);
+        viewport.addEventListener("scroll", updateViewportInsets);
+        window.addEventListener("resize", updateViewportInsets);
+        updateViewportInsets();
     }
 }
