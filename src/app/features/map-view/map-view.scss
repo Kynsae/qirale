@@ -15,7 +15,7 @@
 }
 
 .map-view__labels {
-    position: absolute;
+    position: fixed;
     inset: 0;
     width: 100%;
     height: 100%;
@@ -33,6 +33,10 @@
         .map-view {
             position: relative;
             height: calc(110lvh + var(--safari-top-inset) + var(--safari-bottom-bleed));
+        }
+
+        .map-view__labels {
+            position: absolute;
         }
     }
 }
