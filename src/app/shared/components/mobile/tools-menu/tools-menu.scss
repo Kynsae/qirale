@@ -1,3 +1,5 @@
+@use "transitions" as *;
+
 .container {
     display: flex;
 
@@ -5,6 +7,12 @@
     border: 1px solid var(--surface-200);
     backdrop-filter: blur(5px);
     border-radius: var(--border-radius);
+
+    transition: main(opacity);
+
+    &--hide {
+        opacity: 0;
+    }
 }
 
 .button {
