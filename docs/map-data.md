@@ -53,7 +53,7 @@ The Angular build copies the existing mesh asset from `public/`; it does not reg
 
 The source file `public/data/map/countries.csv` is served at the runtime URL `data/map/countries.csv`. `parseCountriesCsv` checks the four columns, then validates nonempty names and numeric coordinates within geographic ranges. Blank, nonnumeric, negative, and noninteger ranks are assigned `Infinity`, placing those labels last.
 
-The map layer uppercases country names, sorts them by rank, and draws country labels before city labels. Country labels become eligible at zoom 2 (ranks 0–3), zoom 4 (through rank 4), zoom 6 (through rank 5), and zoom 8.5 (all ranks). Labels outside the view or colliding with an already placed label are skipped.
+The map layer uppercases country names, sorts them by rank, and draws country labels before city labels. Country labels become eligible at zoom 2 (ranks 0–3), zoom 4 (through rank 4), zoom 6 (through rank 5), and zoom 8.5 (all ranks). Labels are projected within a 15% overscan around the viewport so their text can enter and leave through canvas clipping; labels beyond that region or colliding with an already placed label are skipped.
 
 ## Reproduce dataset creation
 

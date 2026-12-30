@@ -9,6 +9,7 @@ const CITY_LABEL_OPACITY = 0.8;
 const CITY_LABEL_OFFSET_Y = 6;
 const CITY_LABEL_COLLISION_CELL_SIZE = 64;
 const CITY_LABEL_COLLISION_PADDING = 5;
+const LABEL_VIEWPORT_OVERSCAN_RATIO = 0.15;
 const LABEL_SPRITE_CACHE_LIMIT = 2048;
 const IMPACT_AREA_LABEL_FONT_SIZE = 12;
 const IMPACT_AREA_LABEL_LINE_SPACING = 13;
@@ -259,13 +260,7 @@ export class MapLabelLayer {
                     right: point.x + textWidth / 2 + padding,
                     bottom: point.y + labelHeight / 2 + padding
                 };
-                if (
-                    bounds.left < 0 ||
-                    bounds.top < 0 ||
-                    bounds.right > view.width ||
-                    bounds.bottom > view.height ||
-                    hasCollision(bounds, collisionCells, view.pixelRatio)
-                ) {
+                if (hasCollision(bounds, collisionCells, view.pixelRatio)) {
                     continue;
                 }
 
@@ -308,13 +303,7 @@ export class MapLabelLayer {
                     right: point.x + textWidth / 2 + padding,
                     bottom: labelY + padding
                 };
-                if (
-                    bounds.left < 0 ||
-                    bounds.top < 0 ||
-                    bounds.right > view.width ||
-                    bounds.bottom > view.height ||
-                    hasCollision(bounds, collisionCells, view.pixelRatio)
-                ) {
+                if (hasCollision(bounds, collisionCells, view.pixelRatio)) {
                     continue;
                 }
 
@@ -470,7 +459,7 @@ export class MapLabelLayer {
             const visibleSurfaceZ = Math.sqrt(Math.max(0, 1 - projectedRadiusSquared));
             if (viewZ < visibleSurfaceZ - 0.0001) return null;
 
-            return {
+            const point = {
                 x:
                     (viewX * view.globeScaleX * view.width) / 2 +
                     view.width / 2 +
@@ -480,6 +469,7 @@ export class MapLabelLayer {
                     (viewY * view.globeScaleY * view.height) / 2 -
                     view.centerOffsetY
             };
+            return isWithinLabelViewport(point, view) ? point : null;
         }
 
         let closest: ScreenPoint | null = null;
@@ -498,14 +488,7 @@ export class MapLabelLayer {
                         2 -
                     view.centerOffsetY
             };
-            if (
-                candidate.x < 0 ||
-                candidate.x > view.width ||
-                candidate.y < 0 ||
-                candidate.y > view.height
-            ) {
-                continue;
-            }
+            if (!isWithinLabelViewport(candidate, view)) continue;
             const centerDistanceSquared =
                 (candidate.x - (view.width / 2 + view.centerOffsetX)) ** 2 +
                 (candidate.y - (view.height / 2 - view.centerOffsetY)) ** 2;
@@ -514,17 +497,23 @@ export class MapLabelLayer {
                 closestDistanceSquared = centerDistanceSquared;
             }
         }
-        if (
-            !closest ||
-            closest.x < 0 ||
-            closest.x > view.width ||
-            closest.y < 0 ||
-            closest.y > view.height
-        ) {
-            return null;
-        }
         return closest;
     }
+}
+
+/**
+ * Checks whether a projected label center falls within the viewport's overscan area.
+ * The canvas clips the portion outside the actual viewport as the map moves.
+ */
+function isWithinLabelViewport(point: ScreenPoint, view: MapCameraView): boolean {
+    const overscanX = view.width * LABEL_VIEWPORT_OVERSCAN_RATIO;
+    const overscanY = view.height * LABEL_VIEWPORT_OVERSCAN_RATIO;
+    return (
+        point.x >= -overscanX &&
+        point.x <= view.width + overscanX &&
+        point.y >= -overscanY &&
+        point.y <= view.height + overscanY
+    );
 }
 
 /**
