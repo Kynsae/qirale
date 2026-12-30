@@ -24,7 +24,7 @@ export class MapAssetsData {
      * Loads the requested resource.
      */
     public async load(): Promise<MapAssets> {
-        const shapefileUrl = publicAssetUrl("data/map/ne_50m_admin_0_countries.shp");
+        const meshUrl = publicAssetUrl("data/map/land-meshes.bin.gz");
 
         try {
             const [
@@ -58,7 +58,7 @@ export class MapAssetsData {
                 coverageGlobeFragment,
                 coverageMercatorFragment
             ] = await Promise.all([
-                this.buildLandMeshesInWorker(shapefileUrl),
+                this.loadLandMeshesInWorker(meshUrl),
                 loadCities(),
                 loadCountryLabels(),
                 loadShaderSource("mercator-land.vert.glsl"),
@@ -128,10 +128,8 @@ export class MapAssetsData {
         }
     }
 
-    /**
-     * Builds land meshes in worker.
-     */
-    private buildLandMeshesInWorker(shapefileUrl: string): Promise<LandMeshes> {
+    /** Loads compiled land meshes in a worker. */
+    private loadLandMeshesInWorker(meshUrl: string): Promise<LandMeshes> {
         if (typeof Worker === "undefined") {
             return Promise.reject(new Error("Web Workers are unavailable in this browser."));
         }
@@ -171,7 +169,7 @@ export class MapAssetsData {
                 reject(new Error("Could not read the map geometry worker response."));
             };
 
-            worker.postMessage(shapefileUrl);
+            worker.postMessage(meshUrl);
         });
     }
 }

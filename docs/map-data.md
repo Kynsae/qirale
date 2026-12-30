@@ -1,14 +1,14 @@
-# Map label datasets
+# Map datasets
 
-This document describes how the country-label dataset is created, how the app uses it, and how to regenerate the map datasets from the inputs checked into this repository.
+This document describes the source data, generated label and geometry assets, how the app loads them, and how to regenerate them from the inputs checked into this repository.
 
 ## Country labels from source to screen
 
 ### Inputs and provenance
 
-The conversion script reads two independent DBF inputs:
+The label CSV conversion reads two independent DBF inputs:
 
-- `data/natural-earth/ne_50m_admin_0_countries.dbf` provides country and territory features, their English names, label ranks, and label-point coordinates. It is the DBF table that accompanies the Natural Earth 1:50m Admin 0 Countries shapefile in `public/data/map/ne_50m_admin_0_countries.shp`. The map geometry loader uses the `.shp` file; this CSV conversion reads the `.dbf` only.
+- `data/natural-earth/ne_50m_admin_0_countries.dbf` provides country and territory features, their English names, label ranks, and label-point coordinates. It is the DBF table that accompanies the Natural Earth 1:50m Admin 0 Countries shapefile in `public/data/map/ne_50m_admin_0_countries.shp`. The label conversion reads the `.dbf`; the mesh generator reads the `.shp` to create the compiled geometry asset used at runtime.
 - `data/natural-earth/ne_50m_populated_places.dbf` provides city names, scale ranks, and coordinates. The city conversion reads `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`, ignoring the other fields.
 
 The checked-in DBFs under `data/natural-earth/` are the reproducible label inputs for this repository snapshot. Natural Earth can revise its downloads, so downloading a replacement archive may produce different rows. To recreate the checked-in outputs exactly, use the checked-in inputs; when updating the data, record which Natural Earth release/archive was used and update the country DBF and shapefile together.
@@ -47,27 +47,39 @@ The same command builds `cities.csv` from `ne_50m_populated_places.dbf`. It requ
 
 ### Browser loading and rendering
 
-The source file `public/data/map/countries.csv` is served at the runtime URL `data/map/countries.csv`. Running the generator is a data-preparation step; it is not part of the Angular build or app startup. `parseCountriesCsv` checks the four columns, then validates nonempty names and numeric coordinates within geographic ranges. Blank, nonnumeric, negative, and noninteger ranks are assigned `Infinity`, placing those labels last.
+The runtime fetches precompiled country meshes from `public/data/map/land-meshes.bin.gz` in a Web Worker. It decompresses and parses the typed-array payload; it does not fetch the shapefile or build geometry in the browser. The `.shp` file and `buildLandMeshes` implementation are the geometry source inputs. Map shaders are loaded individually from `public/shaders/`. The current Angular asset configuration copies the whole `public/` directory, so the source shapefile is also present in the build output even though the app does not request it.
+
+The Angular build copies the existing mesh asset from `public/`; it does not regenerate it. Whenever the country shapefile or geometry builder changes, run `npm run generate:map-assets` and commit the refreshed `land-meshes.bin.gz` with the corresponding source changes. The generated asset is required in deployments: if it is missing or has an incompatible binary format, map geometry loading fails. If it is stale but still format-compatible, the map can load with outdated geometry.
+
+The source file `public/data/map/countries.csv` is served at the runtime URL `data/map/countries.csv`. `parseCountriesCsv` checks the four columns, then validates nonempty names and numeric coordinates within geographic ranges. Blank, nonnumeric, negative, and noninteger ranks are assigned `Infinity`, placing those labels last.
 
 The map layer uppercases country names, sorts them by rank, and draws country labels before city labels. Country labels become eligible at zoom 2 (ranks 0–3), zoom 4 (through rank 4), zoom 6 (through rank 5), and zoom 8.5 (all ranks). Labels outside the view or colliding with an already placed label are skipped.
 
 ## Reproduce dataset creation
 
-Use Python 3.10 or later. The generator needs no third-party Python packages.
+Use Python 3.10 or later for the label CSV generator; it needs no third-party Python packages. The mesh generator is a separate npm command and requires the repository's Node.js project dependencies to be installed.
 
-From the repository root, first confirm the two input DBFs exist, then run:
+From the repository root, confirm these inputs exist:
+
+- `data/natural-earth/ne_50m_populated_places.dbf`
+- `data/natural-earth/ne_50m_admin_0_countries.dbf`
+- `public/data/map/ne_50m_admin_0_countries.shp`
+
+Then run:
 
 ```sh
 python3 --version
 python3 scripts/generate_map_labels.py
+npm run generate:map-assets
 ```
 
-With no arguments, the script reads the checked-in populated-places and countries DBFs, then overwrites these generated outputs:
+The Python command reads the checked-in populated-places and countries DBFs. The npm command reads the checked-in country shapefile. Together, they overwrite these generated outputs:
 
 - `public/data/map/cities.csv`
 - `public/data/map/countries.csv`
+- `public/data/map/land-meshes.bin.gz`
 
-The script prints the number of city and country rows written. It checks required DBF fields and table structure, and reports malformed included city records or skips unusable country records while processing the inputs.
+The Python script prints the number of city and country rows written. It checks required DBF fields and table structure, and reports malformed included city records or skips unusable country records while processing the inputs. The npm command prints the compressed mesh asset size.
 
 To write outputs elsewhere, for example to compare a fresh generation with the checked-in files without replacing them:
 
@@ -86,4 +98,4 @@ The script accepts `--cities-input` (also `--input`) for the populated-places DB
 
 ## Refreshing the source data
 
-The source links are listed in the repository [README](../README.md#data-sources). Download a matching Natural Earth release for populated places and Admin 0 Countries. The populated-places DBF must include `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`; the country DBF needs `NAME_EN` (or `ADMIN`), `LABEL_X`, `LABEL_Y`, and ideally `LABELRANK`. Place the DBFs under `data/natural-earth/` and the country `.shp` under `public/data/map/`. Replace the inputs, run the generator, inspect the diffs and counts, and commit the source and generated files together.
+The source links are listed in the repository [README](../README.md#data-sources). Download a matching Natural Earth release for populated places and Admin 0 Countries. The populated-places DBF must include `SCALERANK`, `NAME_EN`, `LATITUDE`, and `LONGITUDE`; the country DBF needs `NAME_EN` (or `ADMIN`), `LABEL_X`, `LABEL_Y`, and ideally `LABELRANK`. Place the DBFs under `data/natural-earth/` and the country `.shp` under `public/data/map/`. Replace the inputs, run both generators, inspect the output diffs and counts, and commit the source and generated files together.

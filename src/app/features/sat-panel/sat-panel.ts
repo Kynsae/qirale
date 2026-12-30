@@ -90,7 +90,7 @@ export class SatPanel implements AfterViewInit, OnDestroy {
 
     protected readonly satelliteTitleVisible = signal(true);
 
-    private readonly modelPreviewSource = computed(() => {
+    protected readonly previewImageSource = computed(() => {
         const satellite = this._satellite();
         const modelSource = resolveSatelliteModelSource(satellite);
         if (!modelSource) return null;
@@ -101,15 +101,7 @@ export class SatPanel implements AfterViewInit, OnDestroy {
         return publicAssetUrl(`data/satellites/previews/${modelName}.webp`);
     });
 
-    protected readonly previewImageSource = linkedSignal(() => this.modelPreviewSource());
-    protected readonly hasPreviewModel = computed(() => this.modelPreviewSource() !== null);
-
-    protected onPreviewImageError(): void {
-        const fallbackSource = publicAssetUrl("images/satellite-model-preview.png");
-        if (this.previewImageSource() !== fallbackSource) {
-            this.previewImageSource.set(fallbackSource);
-        }
-    }
+    protected readonly hasPreviewModel = computed(() => this.previewImageSource() !== null);
 
     public ngAfterViewInit(): void {
         this.titleVisibilityObserver = new IntersectionObserver(

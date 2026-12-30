@@ -15,22 +15,11 @@ export interface LandPolygon {
 }
 
 /**
- * Describes the fill draw command contract.
- */
-export interface FillDrawCommand {
-    firstVertex: number;
-    vertexCount: number;
-    water: boolean;
-}
-
-/**
  * Describes the land meshes contract.
  */
 export interface LandMeshes {
     globeSurface: Int16Array;
-    globeFillCommands: FillDrawCommand[];
     mercatorSurface: Float32Array;
-    mercatorFillCommands: FillDrawCommand[];
     countryBorderLines: Float32Array;
     countryBorderGeoLines: Int16Array;
 }

@@ -8,6 +8,7 @@
     "start": "ng serve",
     "prebuild": "npm run build:packages",
     "build": "ng build",
+    "generate:map-assets": "node scripts/build_map_assets.mjs",
     "prewatch": "npm run build:packages",
     "watch": "ng build --watch --configuration development",
     "build:line-art": "npm run build --workspace=@qirale/line-art",

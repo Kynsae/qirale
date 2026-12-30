@@ -1,5 +1,4 @@
 import type { MapAssets } from "../assets/map-assets.model";
-import type { FillDrawCommand } from "../geometry/map-geometry.model";
 import { rotateGlobePoint, type GlobePoint, type MapCameraView } from "./map-camera";
 import { WebGLBindings } from "./webgl-bindings";
 import { createShaderProgram } from "./shader-program";
@@ -23,9 +22,7 @@ interface MeshBuffer {
  */
 interface MeshCollection {
     globeSurface: MeshBuffer;
-    globeFillCommands: FillDrawCommand[];
     mercatorSurface: MeshBuffer;
-    mercatorFillCommands: FillDrawCommand[];
     countryBorderLines: MeshBuffer;
     countryBorderGeoLines: MeshBuffer;
 }
@@ -105,9 +102,7 @@ export class MapSurfaceLayer {
         );
         this.meshes = {
             globeSurface: this.createMesh(landMeshes.globeSurface, 3, true),
-            globeFillCommands: landMeshes.globeFillCommands,
             mercatorSurface: this.createMesh(landMeshes.mercatorSurface),
-            mercatorFillCommands: landMeshes.mercatorFillCommands,
             countryBorderLines: this.createMesh(landMeshes.countryBorderLines),
             countryBorderGeoLines: this.createMesh(landMeshes.countryBorderGeoLines, 3, true)
         };
@@ -220,17 +215,14 @@ export class MapSurfaceLayer {
             sunDirection[1],
             sunDirection[2]
         );
-        for (const command of meshes.globeFillCommands) {
-            if (command.water) continue;
-            this.bindings.setUniform4f(program, "u_color", LAND_COLOR);
-            this.drawMeshRange(
-                program,
-                meshes.globeSurface,
-                command.firstVertex,
-                command.vertexCount,
-                "a_spherePosition"
-            );
-        }
+        this.bindings.setUniform4f(program, "u_color", LAND_COLOR);
+        this.drawMeshRange(
+            program,
+            meshes.globeSurface,
+            0,
+            meshes.globeSurface.vertexCount,
+            "a_spherePosition"
+        );
     }
 
     /**
@@ -258,19 +250,16 @@ export class MapSurfaceLayer {
         if (sunlightProgram)
             this.setMercatorSunlightUniforms(program, dayNightAmount, sunDirection);
 
+        this.bindings.setUniform4f(program, "u_color", LAND_COLOR);
         for (const offset of view.wrapOffsets) {
             this.bindings.setUniform1f(program, "u_wrapOffset", offset);
-            for (const command of meshes.mercatorFillCommands) {
-                if (command.water) continue;
-                this.bindings.setUniform4f(program, "u_color", LAND_COLOR);
-                this.drawMeshRange(
-                    program,
-                    meshes.mercatorSurface,
-                    command.firstVertex,
-                    command.vertexCount,
-                    "a_mapPosition"
-                );
-            }
+            this.drawMeshRange(
+                program,
+                meshes.mercatorSurface,
+                0,
+                meshes.mercatorSurface.vertexCount,
+                "a_mapPosition"
+            );
         }
     }
 
