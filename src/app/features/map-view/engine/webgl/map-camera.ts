@@ -484,7 +484,10 @@ export class MapCamera {
      * Returns the minimum permitted zoom level.
      */
     private minimumZoom(): number {
-        return this.modeValue === "globe" ? MIN_GLOBE_ZOOM : MIN_MAP_ZOOM;
+        if (this.modeValue === "globe") return MIN_GLOBE_ZOOM;
+
+        const viewportAspectRatio = this.height / Math.max(this.width, 1);
+        return Math.max(MIN_MAP_ZOOM, viewportAspectRatio);
     }
 
     /**

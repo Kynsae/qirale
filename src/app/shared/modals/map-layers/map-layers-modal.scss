@@ -1,10 +1,17 @@
 .map-modes {
     display: flex;
-    gap: var(--space-xs);
+    gap: var(--space-sm);
 
     &__el {
         width: 100%;
         text-align: center;
+
+        &--active {
+            .map-modes__preview {
+                outline: 2px solid var(--accent-300);
+                outline-offset: 3px;
+            }
+        }
     }
 
     &__preview {

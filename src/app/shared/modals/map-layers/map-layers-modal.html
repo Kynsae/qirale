@@ -6,8 +6,12 @@
     </div>
 
     <div class="map-modes">
-        @for (mode of MAP_MODES; track $index) {
-            <div class="map-modes__el">
+        @for (mode of MAP_MODES; track mode.view) {
+            <div
+                (click)="setMapView(mode.view)"
+                class="map-modes__el"
+                [class.map-modes__el--active]="mapApi.activeView() === mode.view"
+            >
                 <img class="map-modes__preview" [src]="mode.preview">
                 <p class="map-modes__name">{{ mode.name }}</p>
             </div>
