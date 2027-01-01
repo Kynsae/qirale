@@ -28,6 +28,11 @@
     padding: var(--space-xs);
     border-radius: var(--border-radius-sm);
     border: 1px solid var(--surface-100);
+
+    &--left {
+        left: var(--space-sm);
+        right: auto;
+    }
 }
 
 /**

@@ -6,6 +6,12 @@ $main-view-height: 430px;
 $coordinate-view-width: 360px;
 $coordinate-view-height: 430px;
 
+@media (max-width: 968px) {
+    .space-share-modal__view {
+        padding-top: var(--space-sm) !important;
+    }
+}
+
 .modal {
     &__header {
         margin-bottom: 0;
