@@ -6,6 +6,7 @@
 
 .container {
     display: flex;
+    flex-direction: column;
     width: 100%;
 
     background-color: var(--surface-050);
@@ -53,6 +54,7 @@
 
     &__menu-icon {
         flex-shrink: 0;
+        background-color: transparent !important;
     }
 }
 
@@ -73,7 +75,7 @@
     &__el {
         all: unset;
 
-        background-color: var(--surface-050);
+        // background-color: var(--surface-050);
         border: 1px solid var(--surface-200);
         backdrop-filter: blur(5px);
         border-radius: var(--border-radius-sm);
