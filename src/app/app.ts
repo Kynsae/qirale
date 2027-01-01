@@ -8,6 +8,8 @@ import { ContextMenuHost } from "./shared/context-menu/context-menu-host/context
 import { AppLoaderManager, APP_LOAD_TASK_IDS } from "./core/services/app-loader-manager";
 import { SplashScreen } from "./features/splash-screen/splash-screen";
 
+const KEYBOARD_VIEWPORT_INSET_THRESHOLD = 150;
+
 @Component({
     selector: "app-root",
     imports: [
@@ -76,25 +78,48 @@ export class App {
                 const safeAreaBottom = Number.parseFloat(
                     getComputedStyle(root).getPropertyValue("--safe-area-bottom")
                 );
+                const viewportBottomInset =
+                    window.innerHeight - viewport.offsetTop - viewport.height;
+                const activeElement = document.activeElement;
+                const editableElementFocused =
+                    activeElement instanceof HTMLElement &&
+                    activeElement.matches(
+                        "input, textarea, select, [contenteditable]:not([contenteditable='false'])"
+                    );
+                const keyboardIsOpen =
+                    editableElementFocused &&
+                    viewportBottomInset > KEYBOARD_VIEWPORT_INSET_THRESHOLD;
                 const topPadding = Math.max(
                     topInset,
                     Number.isFinite(safeAreaTop) ? safeAreaTop : 0,
-                    viewport.offsetTop
+                    keyboardIsOpen ? 0 : viewport.offsetTop
                 );
                 const bottomPadding = Math.max(
                     Number.isFinite(safeAreaBottom) ? safeAreaBottom : 0,
-                    window.innerHeight - viewport.offsetTop - viewport.height
+                    keyboardIsOpen ? 0 : viewportBottomInset
                 );
 
-                root.style.setProperty("--app-viewport-height", `${viewport.height}px`);
+                if (!keyboardIsOpen) {
+                    root.style.setProperty("--app-viewport-height", `${viewport.height}px`);
+                }
                 root.style.setProperty("--safari-controls-top-inset", `${topPadding}px`);
                 root.style.setProperty("--safari-controls-bottom-inset", `${bottomPadding}px`);
+                root.style.setProperty(
+                    "--keyboard-inset",
+                    `${keyboardIsOpen ? viewportBottomInset : 0}px`
+                );
+                root.style.setProperty(
+                    "--safari-content-offset",
+                    `${window.scrollY + viewport.offsetTop - topInset}px`
+                );
                 root.style.setProperty("--safari-page-scroll-offset", `${window.scrollY}px`);
             });
         };
 
         viewport.addEventListener("resize", updateViewportInsets);
         viewport.addEventListener("scroll", updateViewportInsets);
+        document.addEventListener("focusin", updateViewportInsets);
+        document.addEventListener("focusout", updateViewportInsets);
         window.addEventListener("resize", updateViewportInsets);
         window.addEventListener("scroll", updateViewportInsets);
         updateViewportInsets();

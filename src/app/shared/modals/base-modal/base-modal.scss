@@ -44,6 +44,21 @@
     }
 }
 
+@supports (-webkit-touch-callout: none) {
+    @media (max-width: 844px) and (display-mode: browser) {
+        .mobile-modal:has(input:focus) {
+            position: fixed;
+            bottom: calc(
+                var(--space-md) + max(
+                    env(safe-area-inset-bottom),
+                    var(--safari-controls-bottom-inset),
+                    var(--keyboard-inset)
+                )
+            );
+        }
+    }
+}
+
 
 /**
  * DESKTOP VERSION
@@ -71,6 +86,7 @@
 @supports (-webkit-touch-callout: none) {
     @media (max-width: 844px) and (display-mode: browser) {
         .base-modal__background {
+            top: var(--safari-content-offset);
             height: calc(110lvh + var(--safari-top-inset) + var(--safari-bottom-bleed));
         }
     }

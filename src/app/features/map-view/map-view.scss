@@ -26,6 +26,7 @@
     @media (max-width: 844px) and (display-mode: browser) {
         :host {
             position: relative;
+            top: var(--safari-content-offset);
             width: 100vw;
             height: calc(110lvh + var(--safari-top-inset) + var(--safari-bottom-bleed));
         }
