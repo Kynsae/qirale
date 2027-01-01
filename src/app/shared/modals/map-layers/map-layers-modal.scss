@@ -33,6 +33,7 @@
     margin-top: var(--space-sm);
     border-radius: var(--border-radius-sm);
     background-color: var(--surface-100);
+    border: 1px solid var(--surface-100);
     
     padding: var(--space-sm);
     box-sizing: border-box;
@@ -45,5 +46,26 @@
 
     &__label {
         margin-right: auto;
+    }
+
+    &__orbit-scope {
+        display: flex;
+        align-items: center;
+        gap: var(--space-xs);
+
+        padding: var(--space-xs);
+        border: 0;
+        background: transparent;
+        color: var(--surface-500);
+        font: inherit;
+        cursor: pointer;
+    }
+
+    &__orbit-chevron {
+        transition: transform 0.2s ease;
+
+        &--open {
+            transform: rotate(90deg);
+        }
     }
 }

@@ -1,5 +1,15 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .context-menu-shell {
+        border-radius: var(--border-radius-sm) !important;
+
+        &__backdrop {
+            background-color: var(--surface-100) !important;
+        }
+    }
+}
+
 .context-menu-background {
     position: fixed;
     inset: 0;
@@ -25,20 +35,10 @@
     border: 1px solid var(--surface-300);
     border-radius: var(--border-radius);
     box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(var(--blur-interface));
 
     transform: scale(1);
     transition: main(opacity, transform);
-
-    &::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        border-radius: inherit;
-        background-color: var(--surface-050);
-        backdrop-filter: blur(var(--blur-interface));
-        pointer-events: none;
-    }
 
     &--hidden {
         opacity: 0;

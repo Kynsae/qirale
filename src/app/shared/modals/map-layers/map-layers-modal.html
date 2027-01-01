@@ -19,13 +19,37 @@
     </div>
 
     <div class="list">
+        <div class="list__el">
+            <app-svg-viewer class="icon-mobile" icon="orbit"/>
+
+            <p class="list__label">ORBITS</p>
+
+            <button
+                type="button"
+                class="list__orbit-scope"
+                (click)="openOrbitScopeMenu($event)"
+            >
+                {{ orbitScope() === "selected" ? "SELECTED" : "ALL" }}
+                <app-svg-viewer
+                    class="icon-xs list__orbit-chevron"
+                    [class.list__orbit-chevron--open]="orbitDropdownOpen()"
+                    icon="chevron_right"
+                />
+            </button>
+        </div>
+
+        <div class="h-separator"></div>
+
         @for (layer of LAYERS_SATELLITE; track $index) {
             <div class="list__el">
                 <app-svg-viewer class="icon-mobile" [icon]="layer.icon"/>
 
                 <p class="list__label">{{ layer.name }}</p>
 
-                <app-switch-button></app-switch-button>
+                <app-switch-button
+                    [active]="layer.active()"
+                    (activeChange)="setLayerEnabled(layer.layer, $event)"
+                ></app-switch-button>
             </div>
 
             @if ($index < LAYERS_SATELLITE.length - 1) {
@@ -41,7 +65,10 @@
 
                 <p class="list__label">{{ layer.name }}</p>
 
-                <app-switch-button></app-switch-button>
+                <app-switch-button
+                    [active]="layer.active()"
+                    (activeChange)="setLayerEnabled(layer.layer, $event)"
+                ></app-switch-button>
             </div>
 
             @if ($index < LAYERS_MAP.length - 1) {

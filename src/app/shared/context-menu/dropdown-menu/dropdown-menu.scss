@@ -1,5 +1,13 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .option {
+        min-width: 140px;
+        border-radius: calc(var(--border-radius-sm) - var(--space-xs)) !important;
+        padding: var(--space-sm) !important;
+    }
+}
+
 :host {
     display: contents;
 }
