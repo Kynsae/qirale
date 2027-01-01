@@ -19,8 +19,13 @@
 }
 
 .icon-mobile {
-    --icon-mobile-size: 23px;
+    --icon-mobile-size: 22px;
 
     width: var(--icon-mobile-size);
     height: var(--icon-mobile-size);
+}
+
+.icon-mobile-sm {
+    width: 19px;
+    height: 19px;
 }

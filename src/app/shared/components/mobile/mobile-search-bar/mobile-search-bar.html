@@ -1,0 +1,26 @@
+<div [class.container--hide]="hide()" class="container">
+    <!-- GRAB ISLAND -->
+    <div class="container__grab"></div>
+    
+    <!-- SEARCH MODE -->
+    <div class="search">
+        <div class="input">
+            <app-svg-viewer 
+                icon="search"
+                class="icon-mobile-sm input__icon" 
+            />
+        
+            <input 
+                type="text" 
+                placeholder="SEARCH.."
+                class="input__el" 
+            >
+        </div>
+
+        <app-svg-viewer 
+            (click)="tempTest()" 
+            icon="menu_list"
+            class="icon-mobile-sm box search__menu-icon" 
+        />
+    </div>
+</div>
