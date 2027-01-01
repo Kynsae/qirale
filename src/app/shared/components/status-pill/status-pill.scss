@@ -1,5 +1,12 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .status-pill {
+        top: 60px;
+        bottom: auto !important;
+    }
+}
+
 .status-pill {
     position: absolute;
     left: 50%;

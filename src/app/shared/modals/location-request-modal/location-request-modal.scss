@@ -1,32 +1,39 @@
 @use "transitions" as *;
 
-$main-view-width: 340px;
-$main-view-height: 430px;
+:host {
+    --main-view-width: 340px;
+    --main-view-height: 430px;
+    --coordinate-view-width: 360px;
+    --coordinate-view-height: 430px;
+}
 
-$coordinate-view-width: 360px;
-$coordinate-view-height: 430px;
 
 @media (max-width: 968px) {
+    :host {
+        --main-view-width: 100%;
+        --coordinate-view-width: 100%;
+    }
+    
     .space-share-modal__view {
-        padding-top: var(--space-sm) !important;
+        padding: var(--space-sm) !important;
     }
 }
 
 .modal {
     &__header {
-        margin-bottom: 0;
+        margin-bottom: 0 !important;
     }
 }
 
 .space-share-modal {
-    width: $main-view-width;
-    height: $main-view-height;
+    width: var(--main-view-width);
+    height: var(--main-view-height);
 
     transition: modal(width, height);
 
     &--small {
-        width: $coordinate-view-width;
-        height: $coordinate-view-height;
+        width: var(--coordinate-view-width);
+        height: var(--coordinate-view-height);
     }
 }
 
@@ -44,16 +51,16 @@ $coordinate-view-height: 430px;
     &--main {
         left: 50%;
         transform: translate(-50%, -50%);
-        width: $main-view-width;
-        height: $main-view-height;
+        width: var(--main-view-width);
+        height: var(--main-view-height);
     }
 
     &--coordinate {
         left: 100%;
         transform: translate(0, -50%);
         text-align: center;
-        width: $coordinate-view-width;
-        height: $coordinate-view-height;
+        width: var(--coordinate-view-width);
+        height: var(--coordinate-view-height);
         opacity: 0;
     }
 
@@ -87,6 +94,7 @@ $coordinate-view-height: 430px;
 
     &__icon {
         width: 45px;
+        height: 45px;
         color: var(--accent-400);
         fill: var(--accent-300);
 

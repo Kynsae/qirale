@@ -1,5 +1,11 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .text-input {
+        border-radius: var(--border-radius-sm) !important;
+    }
+}
+
 .text-input {
     display: flex;
     align-items: center;

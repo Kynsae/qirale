@@ -34,7 +34,11 @@
             <div class="modal__header modal__header--center">
                 <app-svg-viewer
                     (click)="switchView('main')"
-                    class="modal__action-button"
+                    [class]="
+                        responsiveManager.isMobile()
+                            ? 'icon-mobile mobile-action-button mobile-action-button--left'
+                            : 'modal__action-button'
+                    "
                     icon="arrow_left"
                 />
 

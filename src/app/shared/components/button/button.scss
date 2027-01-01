@@ -1,5 +1,11 @@
 @use "transitions" as *;
 
+@media (max-width: 968px) {
+    .button {
+        border-radius: var(--border-radius-sm) !important;
+    }
+}
+
 .button {
     position: relative;
     width: 100%;
@@ -9,6 +15,7 @@
     border-radius: var(--border-radius-md);
     border: 1px solid transparent;
     font-family: "JetBrains-Regular", "arial";
+    font-size: 14px;
 
     transition: main(background-color, border-color, opacity, outline-color, color);
 

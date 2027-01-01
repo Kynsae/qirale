@@ -5,6 +5,7 @@ import { Button } from "../../components/button/button";
 import { SVGViewer } from "../../components/icon/svg-viewer";
 import { TextInput } from "../../components/text-input/text-input";
 import { AppStatusManager } from "../../../core/services/app-status-manager";
+import { ResponsiveManager } from "../../../core/services/responsive-manager";
 import type { GPSCoordinates } from "../../../core/models/geo/gps-coordinates.model";
 
 /**
@@ -32,6 +33,7 @@ export class LocationRequestModal {
      */
     private readonly modalRef = inject<ModalRef<GPSCoordinates>>(ModalRef);
     private readonly appStatusManager = inject(AppStatusManager);
+    protected readonly responsiveManager = inject(ResponsiveManager);
 
     /**
      * INPUTS
